@@ -2,6 +2,20 @@
 
 Generated from release tags and Conventional Commits.
 
+## v1.9.0+261129.1632.f33dd — 2026-11-29
+
+Documented test instance for consumers: local file data and network-free start; dashboard tests on Vitest 5, vue-tsc 3 and audit fixes for the dev tooling
+
+### Other changes
+
+- Vitest 5.1.2 statt 2.1.9 (T-72) (`7e5d5fe`)
+- Audit-Befunde der Entwicklungswerkzeuge behoben, vue-tsc 3 (T-159) (`234357d`)
+
+### Documentation
+
+- Testinstanz für Konsumenten als zugesagter Startweg (T-99) (`24502eb`)
+- Paketliste heißt plugins.packages (T-99) (`e5b8006`)
+
 ## v1.8.0+261128.1710.f304e — 2026-11-28
 
 make output via CLITheme with the version in the help header (make version and tags removed); make setup rebuilds a dead .venv with python3 from PATH
