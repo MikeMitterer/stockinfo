@@ -39,6 +39,6 @@
     "typescript-eslint": "^8.69.0",
     "vite": "^6.4.0",
     "vitest": "^5.1.2",
-    "vue-tsc": "^2.2.0"
+    "vue-tsc": "^3.3.14"
   }
 }
