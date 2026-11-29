@@ -24,6 +24,7 @@ Tests halten die laufende App gegen dieses Artefakt.
 - [Der `details`-Container](#der-details-container)
 - [Der Vertrag ist abfragbar, nicht nur dokumentiert](#der-vertrag-ist-abfragbar-nicht-nur-dokumentiert)
 - [Asset-Typen aus der Plugin-Konfiguration](#asset-typen-aus-der-plugin-konfiguration)
+- [Testinstanz für Konsumenten](#testinstanz-für-konsumenten)
 - [Wie man den Vertrag prüft](#wie-man-den-vertrag-prüft)
 
 ## Warum es das gibt
@@ -366,6 +367,98 @@ gesperrten Migration gilt wie für andere Fachendpunkte der HTTP-503-Riegel.
 
 [↑ Übersicht](#übersicht)
 
+## Testinstanz für Konsumenten
+
+**Ein Konsument startet für seine eigenen Prüfungen ein echtes StockInfo mit
+eigenen Testdaten, ohne Netz und mit Wegwerf-Datenbank.** Es antworten die
+echten Routen mit echter Validierung, echtem Cache und SQLite. Dafür braucht
+der Konsument nur, was hier steht, und keines von StockInfos Modulen.
+
+Zugesagt sind diese Bausteine:
+
+| Baustein | Zusage |
+|---|---|
+| Startbefehl | `uvicorn app.main:app --app-dir <Checkout>` mit der Python-Umgebung des Checkouts |
+| `DATABASE_PATH` | zeigt auf eine Datei im Testordner; dieser Ordner ist das Datenverzeichnis |
+| `sources.yaml` | im Testordner, nennt die Quellen je Rolle; Vorlage [`examples/sources-standalone.yaml`](../examples/sources-standalone.yaml) |
+| Testdaten | eine Datei im Format der mitgelieferten Dateiquelle `yaml-file`; Vorlage [`examples/assets-standalone.yaml`](../examples/assets-standalone.yaml) |
+| eigene Testquelle | optional als `plugins/<name>.py` im Testordner, geschrieben gegen die [Plugin-API](plugins.md) |
+| Bereitschaft | `GET /ready` antwortet `200` |
+
+Alles Weitere läuft über die Routen dieses Vertrags.
+
+### Starten
+
+`STOCKINFO` ist der Checkout von StockInfo, `TEST_DIR` ein leerer Ordner, der
+nach dem Lauf gelöscht wird:
+
+```bash
+cp my-test-assets.yaml "$TEST_DIR/assets.yaml"
+sed "s#/data/assets-standalone.yaml#$TEST_DIR/assets.yaml#g" \
+  "$STOCKINFO/examples/sources-standalone.yaml" > "$TEST_DIR/sources.yaml"
+cd "$TEST_DIR"
+DATABASE_PATH="$TEST_DIR/stockinfo.db" "$STOCKINFO/.venv/bin/uvicorn" app.main:app \
+  --app-dir "$STOCKINFO" --host 127.0.0.1 --port 8765
+```
+
+Der Arbeitsordner ist der Testordner, weil StockInfo seine `.env` aus dem
+Arbeitsordner liest (`app/config.py`). Einstellungen aus dem Checkout greifen
+so nicht.
+
+### Testdaten
+
+Die Dateiquelle `yaml-file` bedient alle fünf Rollen aus einer Datei: Auflösung,
+Kurs (`price`), Tagesreihe (`history`), Metadaten (`ter_bps`, `provider`,
+`fund_domicile`) und Devisenkurse (`fx_rates`). Sie kennt die Identitätsformen
+`listed`, `pair` und `isin_only` und die Gattungen `stock`, `etf`, `etc`,
+`fund`, `crypto` und `bond`. Das Format beschreiben die Vorlage und der Kopf
+von [`plugin_api/examples/yaml_file.py`](../plugin_api/examples/yaml_file.py).
+
+- **Papiere anlegen** wie im Betrieb: `POST /instruments/intake` mit ISIN oder
+  Symbol. Danach liefern `/quote/…`, `/quote/…/daily` und die übrigen Routen.
+- **Kurs ändern ohne Neustart:** die Datei ändern und
+  `POST /refresh/by-symbol/{symbol}` aufrufen. Die Quelle liest eine geänderte
+  Datei beim nächsten Abruf neu.
+
+**Grenzen der Dateiquelle.** Ein Symbol und eine ISIN gehören genau einem
+Eintrag, dasselbe Symbol an zwei Börsen geht also nicht. Weitere Metadaten
+als die drei genannten kennt sie nicht. Für beides schreibt der Konsument eine
+eigene Testquelle als Datei unter `plugins/` im Testordner und nennt ihren
+Namen in `sources.yaml`. Sie kann auch eigene Detailfelder deklarieren
+([Open detail fields](plugin-authors.md#open-detail-fields)). Die Plugin-API
+ist ein eigenes, versioniertes Paket und hängt nicht an StockInfos Innenleben.
+
+### Kein Netz
+
+Ins Netz geht die Testinstanz nur, wenn `sources.yaml` es zulässt:
+
+- **Jede der fünf Rollen nennen** (`resolvers`, `etf_meta`, `quotes`, `daily`,
+  `fx`). Für eine fehlende Rolle gilt die Vorgabe mit Online-Quellen. Die
+  Vorlage nennt alle fünf.
+- **Keine `plugins.packages`** eintragen. StockInfo installiert sie beim Start
+  per pip.
+
+### Fehlantworten bleiben beim Konsumenten
+
+StockInfo hat keinen Schalter für künstliche Fehler. Ein solcher Endpunkt
+stünde auch im ausgelieferten Image, als Steuerstelle ohne Anmeldung, und
+welche Fehler ein Konsument braucht, weiß nur er. Er erzeugt sie zwischen sich
+und StockInfo, etwa in dem Proxy, über den er StockInfo ohnehin anspricht.
+Fehler, die StockInfo selbst meldet, etwa ein unbekanntes Papier, kommen echt
+aus der Testinstanz.
+
+### Was stabil bleibt
+
+Stabil sind die Bausteine aus der Tabelle oben, die Vorlagen in `examples/`
+und die Routen dieses Vertrags. StockInfos Module, Klassen und Testordner
+gehören nicht dazu; wer sie importiert, bricht beim nächsten Umbau.
+`tests/test_consumer_test_instance.py` startet die Testinstanz genau so wie
+oben, prüft Kurs, Tagesreihe, Devisen und Details aus der Datei und hält
+jeden Netzversuch fest. Eine Änderung an diesen Bausteinen ist eine
+Vertragsänderung und steht im [Changelog](../CHANGELOG.md).
+
+[↑ Übersicht](#übersicht)
+
 ## Wie man den Vertrag prüft
 
 Ohne Cross-Repo-CI, in drei Stufen:
@@ -374,6 +467,8 @@ Ohne Cross-Repo-CI, in drei Stufen:
    Pflichtfelder des Artefakts (`tests/test_contract_openapi.py`). Der Test
    schlägt an, sobald sich ein erfasstes Modell, ein Core-Pfad, `/fields`
    oder `/instrument-types` gegenüber dem gespeicherten Stand ändert.
+   `tests/test_consumer_test_instance.py` hält die
+   [Testinstanz für Konsumenten](#testinstanz-für-konsumenten).
 2. **StockPortfolio** prüft seine Mapper gegen eigene Beispielantworten.
    Was die laufende App liefert, beschreiben `/fields`, `/instrument-types`
    und der OpenAPI-Schnappschuss

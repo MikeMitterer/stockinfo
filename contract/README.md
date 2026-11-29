@@ -45,6 +45,10 @@ Abweichungen bei Tageskursen und Pence-Währungen stehen in der
 **Unbekannte Felder werden ignoriert**, nicht als Fehler behandelt. Sonst
 bricht die nächste additive Erweiterung den Konsumenten.
 
+**Für eigene Prüfungen** startet ein Konsument ein echtes StockInfo mit
+eigenen Testdaten und ohne Netz; der Startweg gehört zum Vertrag:
+[Testinstanz für Konsumenten](../docs/rest-core-contract.md#testinstanz-für-konsumenten).
+
 [↑ Übersicht](#übersicht)
 
 ## Für dieses Repo

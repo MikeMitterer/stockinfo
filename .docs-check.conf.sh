@@ -106,6 +106,8 @@ KNOWN_VARIABLES=(
     # Beispielnamen in der Plugin-Anleitung; ein Plugin-Autor wählt eigene
     "MY_MARKET_API_KEY|Beispiel in docs/plugin-authors.md"
     "US_MARKET_BASE_URL|Beispiel in docs/plugin-authors.md"
+    # Platzhalter im Startbeispiel der Testinstanz für Konsumenten
+    "TEST_DIR|Platzhalter in docs/rest-core-contract.md"
 )
 
 # Code, dessen Umgebungsvariablen in einem Dokument aus DOCS stehen müssen:
