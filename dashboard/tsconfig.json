@@ -12,7 +12,9 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "types": ["vite/client", "vitest/globals"]
+    // `node` für die Tests, die Quelldateien lesen (node:fs, __dirname,
+    // process). Bis Vitest 2 kamen die Typen über dessen eigenes Vite mit.
+    "types": ["vite/client", "vitest/globals", "node"]
   },
   "include": ["src", "tests"]
 }
