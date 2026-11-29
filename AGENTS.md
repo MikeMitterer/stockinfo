@@ -206,9 +206,11 @@ Unterschied zwischen den Ständen ist ein Befund (Exit 1); eine
 Ausnahmeliste gibt es nicht.
 
 Für eine Browserprüfung mit beiden Apps gibt es in StockPortfolio
-`scripts/stockinfo-test-server.py`. Es startet die echte StockInfo-API mit
+`scripts/test-stack.py`. Es startet die echte StockInfo-API mit
 temporärer Datenbank und lokalen Testkursen. Start und Stop sind in seinem
-Modul-Docstring und in StockPortfolios `AGENTS.md` beschrieben. Dafür nie die
-Arbeitsdatenbank verwenden.
+Kopfkommentar und in StockPortfolios `AGENTS.md` beschrieben. Dafür nie die
+Arbeitsdatenbank verwenden. Welchen Startweg StockInfo einem Konsumenten dafür
+zusagt, steht unter
+[Testinstanz für Konsumenten](docs/rest-core-contract.md#testinstanz-für-konsumenten).
 
 [↑ Übersicht](#übersicht)
