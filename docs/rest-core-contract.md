@@ -435,7 +435,8 @@ Ins Netz geht die Testinstanz nur, wenn `sources.yaml` es zulässt:
 - **Jede der fünf Rollen nennen** (`resolvers`, `etf_meta`, `quotes`, `daily`,
   `fx`). Für eine fehlende Rolle gilt die Vorgabe mit Online-Quellen. Die
   Vorlage nennt alle fünf.
-- **Keine `packages`** eintragen. StockInfo installiert sie beim Start per pip.
+- **Keine `plugins.packages`** eintragen. StockInfo installiert sie beim Start
+  per pip.
 
 ### Fehlantworten bleiben beim Konsumenten
 
