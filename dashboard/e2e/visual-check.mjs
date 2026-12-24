@@ -279,6 +279,16 @@ function row(page, text) {
   return page.locator('tbody tr', { hasText: text }).first()
 }
 
+/** Ein versehentliches Enter soll eine Rückfrage abbrechen, nicht bestätigen. */
+async function checkCancelFocused(dialog) {
+  await dialog.waitFor()
+  // Der Fokus wandert erst nach der Einblendung auf den Knopf.
+  await dialog.page().waitForTimeout(600)
+  const focused = await dialog.getByRole('button', { name: 'Cancel' })
+    .evaluate((button) => button === document.activeElement)
+  check(focused, 'Rückfrage: Der Fokus liegt nicht auf „Cancel“')
+}
+
 /**
  * Der Balken steht unter dem aktiven Reiter, „About“ rechts abgesetzt.
  *
@@ -457,6 +467,34 @@ try {
       for (const close of await page.getByRole('button', { name: /close/i }).all()) await close.click().catch(() => {})
     }
     check(await page.locator('tbody tr').count() === PAPERS.length, 'Fehlversuch hat die Übersicht verändert')
+    // Die Offline-Quelle kennt je Papier nur eine Börse; die Rückfrage dazu
+    // kommt deshalb aus einer vorgegebenen Antwort, das Speichern verzögert.
+    const suggestion = {
+      status: 'confirmation_required', name: 'Vanguard', exchange: 'NYSE Arca', currency: 'CHF',
+      identity: { kind: 'listed', ticker: 'VTI', mic: 'ARCX', isin: 'US9229087690' },
+      preferred: { mic: 'XETR', name: 'Xetra', currency: 'EUR' },
+    }
+    await page.route('**/instruments/intake', async (route) => {
+      if (route.request().postDataJSON().confirmed_listing) await new Promise((resolve) => setTimeout(resolve, 1500))
+      await route.fulfill({ json: suggestion })
+    })
+    await input.fill('vti.arcx')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    const question = page.getByRole('dialog', { name: 'Found on another exchange' })
+    await checkCancelFocused(question)
+    check((await question.innerText()).includes('I suggest NYSE Arca in CHF'), 'Rückfrage nennt die andere Börse nicht')
+    await ctx.shot(page, 'other-exchange')
+    await question.getByRole('button', { name: 'Accept' }).click()
+    await page.keyboard.press('Escape')
+    await page.mouse.click(5, 400)
+    await page.waitForTimeout(600)
+    check(await question.isVisible(), 'Rückfrage schließt, während gespeichert wird')
+    check(await question.getByRole('button', { name: 'Cancel' }).isDisabled(), '„Cancel“ ist während des Speicherns frei')
+    await page.waitForTimeout(1200)
+    await page.keyboard.press('Escape')
+    await question.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => check(false, 'Escape schließt die Rückfrage nach dem Speichern nicht'))
+    await page.unroute('**/instruments/intake')
+    check((await api(state.server, '/instruments')).body.length === PAPERS.length, 'abgebrochene Rückfrage hat ein Papier aufgenommen')
   })
 
   await way('W3', 'Übersicht', {}, async (ctx) => {
@@ -673,15 +711,31 @@ try {
     const page = await ctx.page('/')
     const target = 'APC.DE'
     await row(page, target).getByTitle('Delete').click()
-    await page.waitForTimeout(400)
-    const dialog = page.getByRole('dialog')
+    const dialog = page.getByRole('dialog', { name: 'Delete asset?' })
+    await checkCancelFocused(dialog)
     check((await dialog.innerText()).includes('price point'), 'Löschdialog nennt die Kurspunkte nicht')
+    const colors = await dialog.getByRole('button', { name: 'Delete' }).evaluate((button) => {
+      const probe = document.body.appendChild(document.createElement('i'))
+      probe.style.color = 'rgb(var(--status-out))'
+      const danger = getComputedStyle(probe).color
+      probe.remove()
+      return { button: getComputedStyle(button).backgroundColor, danger }
+    })
+    check(colors.button === colors.danger, `„Delete“ trägt ${colors.button} statt der Fehlerfarbe ${colors.danger}`)
     await ctx.shot(page, 'dialog')
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
-    await settle(page)
-    check(await row(page, target).count() === 1, 'Abbrechen hat gelöscht')
-    await row(page, target).getByTitle('Delete').click()
-    await page.waitForTimeout(400)
+    const cancellations = {
+      Enter: () => page.keyboard.press('Enter'),
+      Escape: () => page.keyboard.press('Escape'),
+      'Klick daneben': () => page.mouse.click(5, 400),
+    }
+    for (const [name, cancel] of Object.entries(cancellations)) {
+      await cancel()
+      await dialog.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => check(false, `${name} schließt die Rückfrage nicht`))
+      await settle(page)
+      check(await row(page, target).count() === 1, `${name} hat gelöscht`)
+      await row(page, target).getByTitle('Delete').click()
+      await checkCancelFocused(dialog)
+    }
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
     await settle(page)
     check(await row(page, target).count() === 0, 'Bestätigen hat nicht gelöscht')
