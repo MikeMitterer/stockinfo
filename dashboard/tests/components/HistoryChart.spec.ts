@@ -66,8 +66,16 @@ describe('HistoryChart', () => {
     expect(chart.formatDate(time, 'tooltip')).toBe('27.08., 14:05')
   })
 
-  it('kürzt sehr kleine Kurse nicht auf null', () => {
-    expect(mountChart().getComponent(UxLineChart).props().formatValue(0.0123)).toBe('0,0123')
+  it.each([
+    [1.151, '1,151'],
+    [1.154, '1,154'],
+    [277.4, '277,40'],
+    [100, '100,00'],
+    [0.0123, '0,0123'],
+    [0.000014, '0,000014'],
+    [0, '0,00'],
+  ])('zeigt den Kurs %s so genau, dass er sich von null und vom Nachbarn unterscheidet', (price, text) => {
+    expect(mountChart().getComponent(UxLineChart).props().formatValue(price)).toBe(text)
   })
 
   it('meldet den gewählten Zeitraum und kennzeichnet den aktiven', async () => {
