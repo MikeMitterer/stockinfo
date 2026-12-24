@@ -374,6 +374,10 @@ export const de = {
     copied: 'kopiert ✓',
     loading: 'Lade…',
   },
+  toast: {
+    // Name des ✕ für Vorleseprogramme; Naive UI sagt sonst fest „close“.
+    close: 'Meldung schließen',
+  },
   errors: {
     // Überschrift des Fehler-Toasts; der Text darunter ist die Meldung selbst.
     title: 'Fehler',
