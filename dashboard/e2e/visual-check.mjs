@@ -784,7 +784,10 @@ try {
     check(await footer.getByRole('link', { name: 'About StockInfo' }).getAttribute('href') === '#/settings?tab=about',
       'Statuszeile verweist nicht auf „About“')
     check(await footer.getByRole('link', { name: 'GitHub repo' }).count() === 1, 'Statuszeile verweist nicht auf das Repo')
-    check(/\d instruments/.test(await footer.innerText()), 'Statuszeile nennt die Zahl der Papiere nicht')
+    const { length: count } = (await api(state.server, '/instruments')).body
+    const expected = { 0: 'no instruments', 1: 'one instrument' }[count] ?? `${count} instruments`
+    const shown = await footer.locator('.ux-statusbar__strong').innerText()
+    check(shown.split(' · ')[0] === expected, `Statuszeile nennt „${shown}“ statt „${expected}“`)
     await ctx.shot(page, 'about')
   })
 
