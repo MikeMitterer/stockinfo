@@ -39,7 +39,7 @@ export const de = {
    * Ein Bindestrich, kein Geviertstrich: Der Geviertstrich ist ein
    * Satzzeichen für Gedankenstriche, keine Marke für einen fehlenden Wert.
    */
-  common: { noValue: '-', percent: '{value} %' },
+  common: { noValue: '-', percent: '{value} %', loading: 'Daten werden geladen' },
   // Gattungen des Core (`app/providers/base.py`, INSTRUMENT_TYPES); eine
   // Gattung, die nur ein Plugin kennt, erscheint unverändert.
   instrumentTypes: {

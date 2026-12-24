@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NButtonGroup, NSelect, NTabPane, NTabs } from 'naive-ui'
+import { NButton, NButtonGroup } from 'naive-ui'
+import { UxSettingsTabs, type SettingsTabItem } from '@mmit/ux-foundation'
 
 import { LOCALES, setLanguage } from '../i18n'
 import { SETTINGS_TABS } from '../composables/useHashTab'
@@ -15,8 +16,9 @@ import ThemesPanel from './ThemesPanel.vue'
 /**
  * Die Einstellungsseite: eine Seite, darin Reiter.
  *
- * Reiter und Knöpfe kommen von Naive UI. Der aktive Reiter bleibt über die
- * Adresse ansteuerbar (`#/settings?tab=…`) — nur so kann ein Hinweis irgendwo
+ * Reiter und Handy-Auswahl kommen aus dem Fundament (`UxSettingsTabs`); hier
+ * steht, welche Bereiche es gibt. Der aktive Reiter bleibt über die Adresse
+ * ansteuerbar (`#/settings?tab=…`) — nur so kann ein Hinweis irgendwo
  * in der App auf die zugehörige Einstellung verweisen, statt "steht irgendwo
  * in den Einstellungen" zu sagen.
  */
@@ -27,9 +29,9 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
-const tabOptions = computed(() => SETTINGS_TABS.map((key) => ({
+const tabs = computed<SettingsTabItem<SettingsTab>[]>(() => SETTINGS_TABS.map((key) => ({
+  key,
   label: t(`settings.tab.${key}`),
-  value: key,
 })))
 </script>
 
@@ -37,31 +39,20 @@ const tabOptions = computed(() => SETTINGS_TABS.map((key) => ({
   <section class="settings">
     <h2 class="settings__title">{{ t('settings.title') }}</h2>
 
-    <NSelect
-      class="settings__mobile-tabs"
-      :value="tab"
-      :options="tabOptions"
-      :aria-label="t('settings.sectionLabel')"
-      @update:value="emit('update:tab', $event as SettingsTab)"
-    />
-
-    <NTabs
-      :value="tab"
-      type="line"
-      @update:value="emit('update:tab', $event as SettingsTab)"
+    <!-- „About“ steht abgesetzt: Es stellt nichts ein. -->
+    <UxSettingsTabs
+      :tab="tab"
+      :tabs="tabs"
+      :select-label="t('settings.sectionLabel')"
+      separate-last
+      @update:tab="emit('update:tab', $event)"
     >
-      <NTabPane
-        v-for="key in SETTINGS_TABS"
-        :key="key"
-        :name="key"
-        :tab="t(`settings.tab.${key}`)"
-      >
-        <ThemesPanel v-if="key === 'appearance'" />
+      <template #appearance>
+        <ThemesPanel />
+      </template>
 
-        <div
-          v-else-if="key === 'language'"
-          class="settings__lang"
-        >
+      <template #language>
+        <div class="settings__lang">
           <p class="settings__hint">
             {{ t('settings.language.hint') }}
           </p>
@@ -81,26 +72,31 @@ const tabOptions = computed(() => SETTINGS_TABS.map((key) => ({
             </NButton>
           </NButtonGroup>
         </div>
+      </template>
 
-        <LinksPanel v-else-if="key === 'links'" />
+      <template #backups>
+        <BackupsPanel />
+      </template>
 
-        <BackupsPanel v-else-if="key === 'backups'" />
+      <template #environment>
+        <EnvironmentPanel :env="env" />
+      </template>
 
-        <EnvironmentPanel
-          v-else-if="key === 'environment'"
-          :env="env"
-        />
+      <template #links>
+        <LinksPanel />
+      </template>
 
-        <AboutPanel v-else-if="key === 'about'" />
-      </NTabPane>
-    </NTabs>
+      <template #about>
+        <AboutPanel />
+      </template>
+    </UxSettingsTabs>
   </section>
 </template>
 
 <style scoped lang="scss">
 /*
- * Reiter und Knöpfe bringen ihre Gestaltung von Naive UI mit — hier bleibt
- * nur, was diese Seite ausmacht.
+ * Reiter und Knöpfe bringen ihre Gestaltung mit — hier bleibt nur, was diese
+ * Seite ausmacht.
  */
 
 .settings {
@@ -109,13 +105,6 @@ const tabOptions = computed(() => SETTINGS_TABS.map((key) => ({
     font-size: 1.25rem;
     font-weight: 600;
     margin: 0 0 1rem;
-  }
-
-  &__mobile-tabs { display: none; }
-
-  @include below(md) {
-    &__mobile-tabs { display: block; margin-bottom: var(--space-4); }
-    :deep(.n-tabs-nav) { display: none; }
   }
 
   &__hint {

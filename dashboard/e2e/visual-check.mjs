@@ -277,6 +277,30 @@ function row(page, text) {
   return page.locator('tbody tr', { hasText: text }).first()
 }
 
+/**
+ * Der Balken steht unter dem aktiven Reiter, „About“ rechts abgesetzt.
+ *
+ * Gemessen statt angesehen: Naive misst den Balken nicht nach, wenn sich nur
+ * die Beschriftungen ändern — nach einem Sprachwechsel stand er daneben.
+ */
+async function checkSettingsTabs(page, when) {
+  const place = await page.locator('.ux-settings-tabs').evaluate((root) => {
+    const edges = (element) => {
+      const { left, right } = element.getBoundingClientRect()
+      return { left: Math.round(left), right: Math.round(right) }
+    }
+    const all = [...root.querySelectorAll('.n-tabs-tab')].map(edges)
+    return {
+      bar: edges(root.querySelector('.n-tabs-bar')),
+      active: edges(root.querySelector('.n-tabs-tab--active')),
+      gaps: all.slice(1).map((tab, index) => tab.left - all[index].right),
+    }
+  })
+  check(Math.abs(place.bar.left - place.active.left) <= 1 && Math.abs(place.bar.right - place.active.right) <= 1,
+    `${when}: Balken nicht unter dem aktiven Reiter: ${JSON.stringify(place)}`)
+  check(place.gaps.at(-1) > 3 * Math.max(...place.gaps.slice(0, -1)), `${when}: „About“ steht nicht abgesetzt: ${place.gaps}`)
+}
+
 /** Derselbe Schlüssel wie `instrument_key` in `scripts/compare_database_versions.py`. */
 function instrumentKey(item) {
   const identity = item.identity ?? {}
@@ -577,10 +601,21 @@ try {
     check(afterOne > before, `Zeilen-Refresh: Abrufzeitpunkt rückt nicht vor (${before} → ${afterOne})`)
     const othersBefore = await fetchedAt('APC.DE')
     await page.waitForTimeout(1100)
+    // Offline antwortet der Server sofort; gebremst ist der Ladezustand zu sehen.
+    await page.route('**/refresh', async (route) => {
+      await new Promise((done) => setTimeout(done, 1200))
+      await route.continue()
+    })
     await page.getByRole('button', { name: 'Refresh all' }).click()
+    await page.waitForTimeout(400)
+    const progress = page.getByRole('progressbar', { name: 'Loading data' })
+    check(await progress.isVisible(), 'beim Aktualisieren läuft oben keine Fortschrittsleiste')
+    check((await progress.boundingBox()).y === 0, 'Fortschrittsleiste steht nicht am oberen Rand')
+    await ctx.shot(page, 'progress')
     await page.waitForTimeout(1500)
     await settle(page)
     const othersAfter = await fetchedAt('APC.DE')
+    check(await progress.count() === 0, 'Fortschrittsleiste bleibt nach dem Aktualisieren stehen')
     check(othersAfter > othersBefore, `„Alle aktualisieren“: Abrufzeitpunkt rückt nicht vor (${othersBefore} → ${othersAfter})`)
     await ctx.shot(page, 'refreshed')
   })
@@ -697,6 +732,7 @@ try {
     await theme.click()
     await settle(page)
     const chosen = await page.locator('html').getAttribute('data-theme')
+    check(chosen === 'paper', `Klick auf „Paper“ setzt ${chosen}`)
     await page.reload()
     await settle(page)
     check(await page.locator('.ux-themepicker__tile', { hasText: 'Paper' }).getAttribute('aria-pressed') === 'true',
@@ -705,11 +741,24 @@ try {
     await ctx.shot(page, 'theme')
     await page.locator('.ux-themepicker__tile', { hasText: 'MangoLila' }).click()
     await settle(page)
+    // Eine Palette, die es nicht mehr gibt, fällt auf die Systemvorgabe (hier dunkel).
+    await page.evaluate(() => localStorage.setItem('stockinfo-theme', 'neon'))
+    await page.reload()
+    await settle(page)
+    check(await page.locator('html').getAttribute('data-theme') === 'mangolila', 'alter Themenname fällt nicht auf die Vorgabe')
 
     await page.goto(`${state.server.base}/#/settings?tab=language`)
     await settle(page)
+    await checkSettingsTabs(page, 'Englisch')
     await page.getByRole('button', { name: 'German' }).click()
     await settle(page)
+    await checkSettingsTabs(page, 'nach dem Wechsel auf Deutsch')
+    await page.locator('.n-tabs-tab', { hasText: 'Backup' }).click()
+    await settle(page)
+    check(page.url().endsWith('#/settings?tab=backups'), `Reiter steht nicht in der Adresse: ${page.url()}`)
+    await page.goBack()
+    await settle(page)
+    check(page.url().endsWith('#/settings?tab=language'), `Zurück führt nicht zum vorigen Reiter: ${page.url()}`)
     await page.reload()
     await settle(page)
     check((await page.locator('nav, header').first().innerText()).includes('Einstellungen'), 'Deutsch übersteht das Neuladen nicht')
@@ -731,6 +780,14 @@ try {
     page = await ctx.page('/#/settings?tab=about')
     const version = (await api(state.server, '/health')).body.version
     check((await page.locator('body').innerText()).includes(version), `Über/Fußzeile nennt die Version ${version} nicht`)
+    const footer = page.locator('footer')
+    check(await footer.getByRole('link', { name: 'About StockInfo' }).getAttribute('href') === '#/settings?tab=about',
+      'Statuszeile verweist nicht auf „About“')
+    check(await footer.getByRole('link', { name: 'GitHub repo' }).count() === 1, 'Statuszeile verweist nicht auf das Repo')
+    const { length: count } = (await api(state.server, '/instruments')).body
+    const expected = { 0: 'no instruments', 1: 'one instrument' }[count] ?? `${count} instruments`
+    const shown = await footer.locator('.ux-statusbar__strong').innerText()
+    check(shown.split(' · ')[0] === expected, `Statuszeile nennt „${shown}“ statt „${expected}“`)
     await ctx.shot(page, 'about')
   })
 

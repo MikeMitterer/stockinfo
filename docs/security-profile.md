@@ -46,7 +46,7 @@ dort keine Zusage.
 - **Plugin-Pakete:** `data/plugin-env/<hash>/` (`app/plugin_env.py`).
 - **Browser:** drei Einträge im `localStorage`, alle über `safeStorage` aus
   ux-foundation: `stockinfo-theme` mit der Themenwahl
-  (`dashboard/src/composables/useTheme.ts:22`), `stockinfo-sort` mit Spalte
+  (`dashboard/src/composables/useTheme.ts:3`), `stockinfo-sort` mit Spalte
   und Richtung der Tabellensortierung
   (`dashboard/src/composables/useTableSort.ts:22`) und `stockinfo-lang` mit
   der Sprache (`dashboard/src/i18n/index.ts:21`, geschrieben über

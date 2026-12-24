@@ -6,11 +6,12 @@ import {
   UxNavItem,
   UxTopbar,
   buildBarNaiveOverrides,
+  useNaiveThemeOverrides,
   type NavIconName,
 } from '@mmit/ux-foundation'
 
 import { tabHref } from '../composables/useHashTab'
-import { useNaiveOverrides } from '../composables/useNaiveOverrides'
+import { useTheme } from '../composables/useTheme'
 import type { TabKey } from '../types'
 
 /**
@@ -44,7 +45,7 @@ const { t } = useI18n()
  * des **Inhalts**: In `sepia` (heller Inhalt, dunkle Leisten) stand der Knopf
  * mit 1,38:1 auf der Leiste, also unsichtbar.
  */
-const barOverrides = useNaiveOverrides(buildBarNaiveOverrides)
+const barOverrides = useNaiveThemeOverrides(buildBarNaiveOverrides, useTheme().current)
 
 const actionLabel = computed(() =>
   props.refreshing ? t('toolbar.refreshing') : t('toolbar.refreshAll'),

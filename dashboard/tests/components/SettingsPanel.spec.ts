@@ -50,7 +50,8 @@ describe('SettingsPanel', () => {
     const wrapper = mountPanel('about')
     const selection = wrapper.findComponent(NSelect)
 
-    expect(selection.attributes('aria-label')).toBe('Einstellungsbereich')
+    // Der Name gehört an das Element, das den Fokus bekommt — nicht an die Hülle.
+    expect(selection.get('[tabindex="0"]').attributes('aria-label')).toBe('Einstellungsbereich')
     expect(selection.props('options')?.map((option) => option.label)).toEqual([
       'Darstellung', 'Sprache', 'Backup', 'Environment', 'API & Links', 'About',
     ])
@@ -58,6 +59,13 @@ describe('SettingsPanel', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.emitted('update:tab')?.[0]).toEqual(['language'])
+  })
+
+  it('setzt „About“ als letzten Reiter von den übrigen ab', () => {
+    const wrapper = mountPanel()
+
+    expect(wrapper.find('.ux-settings-tabs--separate-last').exists()).toBe(true)
+    expect(wrapper.findAll('.n-tabs-tab').at(-1)?.text()).toBe('About')
   })
 
   it('meldet den Wechsel des Reiters', async () => {

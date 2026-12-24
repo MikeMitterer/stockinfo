@@ -87,5 +87,7 @@ describe('useTheme', () => {
     init()
 
     expect(current.value).toBe(DEFAULT_LIGHT_THEME)
+    // Nichts gespeichert: Schaltet das System später um, folgt die App weiter.
+    expect(window.localStorage.getItem('stockinfo-theme')).toBeNull()
   })
 })

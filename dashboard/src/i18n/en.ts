@@ -29,7 +29,7 @@ export const en = {
   app: { brandLead: 'Stock', brandAccent: 'Info' },
 
   /* The placeholder for an empty cell — see the German file. */
-  common: { noValue: '-', percent: '{value} %' },
+  common: { noValue: '-', percent: '{value} %', loading: 'Loading data' },
   instrumentTypes: {
     stock: 'Stock',
     etf: 'ETF',
