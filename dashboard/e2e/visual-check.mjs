@@ -802,6 +802,8 @@ try {
     await page.getByRole('button', { name: 'German' }).click()
     await settle(page)
     await checkSettingsTabs(page, 'nach dem Wechsel auf Deutsch')
+    const pressed = await page.getByRole('group', { name: 'Sprache' }).locator('[aria-pressed=true]').allInnerTexts()
+    check(pressed.join() === 'Deutsch', `aktive Sprache ist nicht gekennzeichnet: „${pressed}“`)
     await page.locator('.n-tabs-tab', { hasText: 'Backup' }).click()
     await settle(page)
     check(page.url().endsWith('#/settings?tab=backups'), `Reiter steht nicht in der Adresse: ${page.url()}`)
@@ -838,6 +840,23 @@ try {
     const shown = await footer.locator('.ux-statusbar__strong').innerText()
     check(shown.split(' · ')[0] === expected, `Statuszeile nennt „${shown}“ statt „${expected}“`)
     await ctx.shot(page, 'about')
+    const about = page.locator('.ux-about')
+    const targets = await about.getByRole('link').evaluateAll((links) => links.map((link) => link.href))
+    for (const [index, ending] of ['/LICENSE', '/LICENSING.md', '/haftungsausschluss-disclaimer-finanzinhalte/', 'www.mangolila.at/'].entries()) {
+      check(targets[index]?.endsWith(ending), `„About“: Verweis ${index + 1} führt nach ${targets[index]} statt auf ${ending}`)
+    }
+    check((await about.locator('address').innerText()).includes('6363 Westendorf'), '„About“ nennt die Anschrift nicht')
+    // Geladen und passend zum Theme: Ein falscher Pfad zeigte nur eine leere Fläche.
+    const logo = about.getByRole('presentation')
+    for (const [tone, theme] of [['light', 'Paper'], ['dark', 'MangoLila']]) {
+      await page.locator('.n-tabs-tab', { hasText: 'Appearance' }).click()
+      await page.locator('.ux-themepicker__tile', { hasText: theme }).click()
+      await page.locator('.n-tabs-tab', { hasText: 'About' }).click()
+      await settle(page)
+      const image = await logo.evaluate((element) => ({ src: element.src, width: element.naturalWidth }))
+      check(image.src.endsWith(`-logo-${tone}.png`) && image.width > 0, `Logo in „${theme}“: ${JSON.stringify(image)}`)
+      await ctx.shot(page, `about-${tone}`)
+    }
   })
 
   await way('W13', 'Sicherung', {}, async (ctx) => {
@@ -943,7 +962,7 @@ try {
 
   await way('W16', 'Schmale Ansicht', {}, async (ctx) => {
     const narrow = { viewport: { width: 390, height: 844 } }
-    for (const view of ['/#/assets', '/#/settings?tab=appearance', '/#/fx']) {
+    for (const view of ['/#/assets', '/#/settings?tab=appearance', '/#/settings?tab=about', '/#/fx']) {
       const page = await ctx.page(view, narrow)
       if (view === '/#/assets') {
         // Schmal zeigt die Übersicht Karten; „more“ öffnet die Details.
