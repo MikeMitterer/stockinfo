@@ -102,6 +102,9 @@ describe('AppHeader', () => {
     const button = wrapper.find('.ux-topbar__actions button')
 
     expect(button.attributes('disabled')).toBeDefined()
-    expect(button.text()).toContain('Aktualisiere')
+    expect(button.attributes('aria-busy')).toBe('true')
+    // Den Fortschritt zeigt die Leiste oben; der Knopf behält seinen Namen.
+    expect(button.attributes('aria-label')).toBe('Alle aktualisieren')
+    expect(button.find('.n-base-loading').exists()).toBe(false)
   })
 })
