@@ -106,13 +106,14 @@ function buildDashboard() {
 
 /**
  * Startet `uvicorn` auf eigenem Port; nur dieser Prozess wird später beendet.
+ * `port` nur für einen Neustart unter derselben Adresse (W19).
  *
  * Wartet auf `/health`, nicht auf `/ready`: Mit ausstehendem Umzug bleibt
  * `/ready` absichtlich `503`, und genau diesen Zustand prüft der
  * Migrationsweg.
  */
-async function startServer(dataDir, dist) {
-  const port = await freePort()
+async function startServer(dataDir, dist, port = null) {
+  port ??= await freePort()
   const log = join(OUT, `server-${port}.log`)
   const child = spawn(join(ROOT, '.venv', 'bin', 'uvicorn'), ['app.main:app', '--host', '127.0.0.1', '--port', String(port)], {
     cwd: ROOT,
@@ -984,6 +985,50 @@ try {
       await ctx.shot(page, view.replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''))
       await page.context().close()
     }
+  })
+
+  await way('W19', 'Ausfall', {
+    // Während das Backend steht, scheitern Abrufe — genau das ist der Fall.
+    console: [/ERR_CONNECTION_REFUSED/, /Failed to fetch/],
+  }, async (ctx) => {
+    const page = await ctx.page('/')
+    const toasts = page.locator('.n-notification')
+    const before = await page.locator('tbody tr').count()
+    await stopServer(state.server)
+    await page.getByRole('button', { name: 'Refresh all' }).click()
+    await toasts.first().waitFor({ timeout: 5000 })
+    await page.waitForTimeout(1500)
+    const shown = await toasts.allInnerTexts()
+    check(shown.length === 1 && shown[0].includes('StockInfo is not responding'),
+      `Ausfall steht nicht genau einmal da: ${JSON.stringify(shown)}`)
+    check((await page.locator('.ux-statusbar').innerText()).includes('Offline'), 'Statuszeile meldet den Ausfall nicht')
+    await ctx.shot(page, 'outage')
+    await page.getByRole('button', { name: 'Check again' }).click()
+    check(await page.getByRole('progressbar', { name: 'Loading data' }).isVisible(), '„Check again“ zeigt nicht, dass geprüft wird')
+    await page.waitForTimeout(1500)
+    check(await toasts.count() === 1, 'Meldung bleibt nach vergeblicher Prüfung nicht genau einmal stehen')
+
+    await toasts.locator('.n-base-close').click()
+    await page.waitForTimeout(600)
+    check(await toasts.count() === 0, 'Ausfallmeldung lässt sich nicht schließen')
+    await page.getByRole('button', { name: 'Refresh all' }).click()
+    await toasts.first().waitFor({ timeout: 5000 }).catch(() => check(false, 'gescheiterte Aktion bleibt nach dem Schließen der Meldung stumm'))
+    await page.waitForTimeout(1000)
+    // Bei noch offener Meldung bleibt es trotz neuer Aktion bei einer.
+    await page.getByRole('button', { name: 'Refresh all' }).click()
+    await page.waitForTimeout(1500)
+    check(await toasts.count() === 1, `nach einer weiteren Aktion stehen ${await toasts.count()} Meldungen da`)
+
+    // Ohne weiteren Klick: Die Abfrage läuft alle 15 s.
+    const reloaded = page.waitForResponse((response) => response.url().endsWith('/instruments') && response.ok(), { timeout: 40000 })
+      .catch(() => null)
+    state.server = await startServer(state.dataDir, dist, Number(new URL(state.server.base).port))
+    check(await reloaded, 'Übersicht lädt nach der Erholung nicht neu')
+    await settle(page)
+    check(await toasts.count() === 0, `nach der Erholung steht noch: ${JSON.stringify(await toasts.allInnerTexts())}`)
+    check(await page.locator('tbody tr').count() === before, 'Übersicht ist nach der Erholung nicht vollständig')
+    check((await page.locator('.ux-statusbar').innerText()).includes('Online'), 'Statuszeile meldet die Erholung nicht')
+    await ctx.shot(page, 'recovered')
   })
 
   // Nur mit DB_COPY und EXPECTED aus `scripts/compare_database_versions.py`

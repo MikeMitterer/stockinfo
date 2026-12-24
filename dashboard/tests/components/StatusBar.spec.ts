@@ -7,7 +7,7 @@ import { i18n } from '../../src/i18n'
 /** Prüft den sichtbaren Kontext der echten Statuszeile. */
 function mountBar(props: Record<string, unknown> = {}): VueWrapper {
   return mount(StatusBar, {
-    props: { status: 'ok', version: '0.6.0', ...props },
+    props: { state: 'online', version: '0.6.0', ...props },
     global: { plugins: [i18n] },
   })
 }

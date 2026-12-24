@@ -58,10 +58,10 @@ describe('i18n', () => {
     expect(window.localStorage.getItem('stockinfo-lang')).toBe('en')
     expect(i18n.global.locale.value).toBe('en')
     expect(document.documentElement.lang).toBe('en')
-    expect(i18n.global.t('status.degraded')).toBe('Checking…')
+    expect(i18n.global.t('status.checking')).toBe('Checking…')
 
     setLanguage('de')
-    expect(i18n.global.t('status.degraded')).toBe('Prüfe…')
+    expect(i18n.global.t('status.checking')).toBe('Prüfe…')
   })
 
   it('translate() liefert Texte außerhalb von Komponenten', async () => {

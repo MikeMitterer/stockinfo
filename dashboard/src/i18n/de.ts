@@ -348,9 +348,14 @@ export const de = {
      * anderes bedienen.
      */
     quoteChain: 'Kurse: {chain}',
-    ok: 'Online',
-    degraded: 'Prüfe…',
-    down: 'Offline',
+    online: 'Online',
+    checking: 'Prüfe…',
+    offline: 'Offline',
+  },
+  outage: {
+    title: 'StockInfo antwortet nicht',
+    text: 'Kurse und Änderungen kommen gerade nicht an. Sobald StockInfo wieder antwortet, lädt die Übersicht von selbst neu.',
+    recheck: 'Erneut prüfen',
   },
   about: {
     title: 'Über StockInfo',
