@@ -455,8 +455,22 @@ try {
       check(shown.includes(expected), `${value}: keine verständliche Meldung („${expected}“)`)
       check(!shown.includes('exchange suffix'), `${value}: Meldung spricht von einem Börsenzusatz`)
       await ctx.shot(page, name)
+      const toasts = page.locator('.n-notification')
+      check(await toasts.getByRole('button', { name: 'Close message', exact: true }).count() === await toasts.count(),
+        '✕ der Meldung heißt auf Englisch nicht „Close message“')
       for (const close of await page.getByRole('button', { name: /close/i }).all()) await close.click().catch(() => {})
     }
+    const german = await ctx.page('/', { locale: 'de-DE' })
+    await german.getByPlaceholder('ISIN oder Symbol').fill('DE000110253X')
+    await german.getByRole('button', { name: 'Hinzufügen', exact: true }).click()
+    await german.locator('.n-notification').waitFor()
+    const close = german.locator('.n-notification').getByRole('button', { name: 'Meldung schließen', exact: true })
+    check(await close.count() === 1, '✕ der Meldung heißt auf Deutsch nicht „Meldung schließen“')
+    await close.focus()
+    await german.keyboard.press('Enter')
+    await german.locator('.n-notification').waitFor({ state: 'detached', timeout: 3000 })
+      .catch(() => check(false, 'Meldung schließt nicht über die Tastatur'))
+    await german.context().close()
     check(await page.locator('tbody tr').count() === PAPERS.length, 'Fehlversuch hat die Übersicht verändert')
   })
 

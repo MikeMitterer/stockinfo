@@ -342,6 +342,9 @@ export const en = {
     copied: 'copied ✓',
     loading: 'Loading…',
   },
+  toast: {
+    close: 'Close message',
+  },
   errors: {
     title: 'Error',
     closesIn: 'closes in {n} s',

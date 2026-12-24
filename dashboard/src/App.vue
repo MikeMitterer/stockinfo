@@ -20,7 +20,7 @@ import { localeSettings } from './i18n/locales'
  * Dashboard lädt beim Einhängen ein Dutzend davon.
  */
 
-const { locale } = useI18n()
+const { t, locale } = useI18n()
 const { current: currentTheme, isDark } = useTheme()
 
 /*
@@ -68,7 +68,7 @@ const naiveDateLocale = computed(() => localeSettings(locale.value).naiveDate)
   >
     <NMessageProvider>
       <NDialogProvider>
-        <UxNotificationProvider>
+        <UxNotificationProvider :close-label="t('toast.close')">
           <AppGate />
         </UxNotificationProvider>
       </NDialogProvider>
