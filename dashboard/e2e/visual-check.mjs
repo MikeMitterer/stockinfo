@@ -802,6 +802,8 @@ try {
     await page.getByRole('button', { name: 'German' }).click()
     await settle(page)
     await checkSettingsTabs(page, 'nach dem Wechsel auf Deutsch')
+    const pressed = await page.getByRole('group', { name: 'Sprache' }).locator('[aria-pressed=true]').allInnerTexts()
+    check(pressed.join() === 'Deutsch', `aktive Sprache ist nicht gekennzeichnet: „${pressed}“`)
     await page.locator('.n-tabs-tab', { hasText: 'Backup' }).click()
     await settle(page)
     check(page.url().endsWith('#/settings?tab=backups'), `Reiter steht nicht in der Adresse: ${page.url()}`)

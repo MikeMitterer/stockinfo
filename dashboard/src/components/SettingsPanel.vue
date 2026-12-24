@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NButtonGroup } from 'naive-ui'
-import { UxSettingsTabs, type SettingsTabItem } from '@mmit/ux-foundation'
+import { UxLanguagePicker, UxSettingsTabs, type SettingsTabItem } from '@mmit/ux-foundation'
 
-import { LOCALES, setLanguage } from '../i18n'
+import { LOCALES, setLanguage, type LocaleKey } from '../i18n'
 import { SETTINGS_TABS } from '../composables/useHashTab'
 import type { EnvInfo, SettingsTab } from '../types'
 import AboutPanel from './AboutPanel.vue'
@@ -33,6 +32,7 @@ const tabs = computed<SettingsTabItem<SettingsTab>[]>(() => SETTINGS_TABS.map((k
   key,
   label: t(`settings.tab.${key}`),
 })))
+const languages = computed(() => LOCALES.map((value) => ({ value, label: t(`language.${value}`) })))
 </script>
 
 <template>
@@ -56,21 +56,12 @@ const tabs = computed<SettingsTabItem<SettingsTab>[]>(() => SETTINGS_TABS.map((k
           <p class="settings__hint">
             {{ t('settings.language.hint') }}
           </p>
-          <!--
-            Eine Gruppe: Die Sprachen schließen einander aus, genau das zeigt
-            die zusammenhängende Form.
-          -->
-          <NButtonGroup :aria-label="t('language.title')">
-            <NButton
-              v-for="lang in LOCALES"
-              :key="lang"
-              class="lang-choice__btn"
-              :type="locale === lang ? 'primary' : 'default'"
-              @click="setLanguage(lang)"
-            >
-              {{ t(`language.${lang}`) }}
-            </NButton>
-          </NButtonGroup>
+          <UxLanguagePicker
+            :model-value="locale as LocaleKey"
+            :languages="languages"
+            :group-label="t('language.title')"
+            @update:model-value="setLanguage"
+          />
         </div>
       </template>
 

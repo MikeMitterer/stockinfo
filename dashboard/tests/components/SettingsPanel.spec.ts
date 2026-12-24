@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { NButton, NSelect, NTabs } from 'naive-ui'
+import { NSelect, NTabs } from 'naive-ui'
 
 import SettingsPanel from '../../src/components/SettingsPanel.vue'
 import type { SettingsTab } from '../../src/types'
@@ -79,13 +79,15 @@ describe('SettingsPanel', () => {
 
   it('setzt die Sprache über den Sprach-Block und behält die Reiter-Markierung', async () => {
     const wrapper = mountPanel('language')
-    const enBtn = wrapper
-      .findAllComponents(NButton)
-      .find((button) => button.text() === 'Englisch')!
+    const languages = () => wrapper.get('[role="group"][aria-label="Sprache"], [role="group"][aria-label="Language"]').findAll('button')
+    const active = () => languages().filter((button) => button.attributes('aria-pressed') === 'true').map((button) => button.text())
+    expect(active()).toEqual(['Deutsch'])
 
-    await enBtn.trigger('click')
+    await languages().find((button) => button.text() === 'Englisch')!.trigger('click')
 
     expect(i18n.global.locale.value).toBe('en')
+    expect(localStorage.getItem('stockinfo-lang')).toBe('en')
+    expect(active()).toEqual(['English'])
     // Der Marker bleibt am Sprach-Reiter — er kommt aus der Prop, nicht aus
     // einer Messung, und verrutscht deshalb beim Sprachwechsel nicht.
     expect(wrapper.findComponent(NTabs).props('value')).toBe('language')
