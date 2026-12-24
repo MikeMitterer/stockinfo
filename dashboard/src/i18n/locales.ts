@@ -1,5 +1,4 @@
 import { dateDeDE, dateEnUS, deDE, enUS, type NDateLocale, type NLocale } from 'naive-ui'
-import { de as dateFnsDe, enUS as dateFnsEn, type Locale as DateFnsLocale } from 'date-fns/locale'
 
 import { LICENSE_URLS } from '../config'
 import { FALLBACK_LOCALE, type LocaleKey } from './index'
@@ -10,8 +9,6 @@ export interface LocaleSettings {
   naive: NLocale
   /** Datums- und Kalenderbeschriftungen von Naive UI. */
   naiveDate: NDateLocale
-  /** Monatsnamen und Wochentage der Diagrammachse (date-fns). */
-  dateFns: DateFnsLocale
   /** Lizenztext in dieser Sprache. */
   licenseUrl: string
 }
@@ -20,13 +17,12 @@ export interface LocaleSettings {
  * **Die eine Stelle, an der eine Sprache gewählt wird.**
  *
  * Bis T-138 stand `locale === 'de' ? … : …` an sechs Stellen. Eine weitere
- * Sprache braucht jetzt ihren Katalog (`de.ts`, `en.ts`, auch mit den
- * Datumsmustern des Diagramms unter `chart.format`) und einen Eintrag hier;
- * `satisfies` lässt keinen fehlen.
+ * Sprache braucht jetzt ihren Katalog (`de.ts`, `en.ts`) und einen Eintrag
+ * hier; `satisfies` lässt keinen fehlen.
  */
 const SETTINGS = {
-  de: { naive: deDE, naiveDate: dateDeDE, dateFns: dateFnsDe, licenseUrl: LICENSE_URLS.de },
-  en: { naive: enUS, naiveDate: dateEnUS, dateFns: dateFnsEn, licenseUrl: LICENSE_URLS.en },
+  de: { naive: deDE, naiveDate: dateDeDE, licenseUrl: LICENSE_URLS.de },
+  en: { naive: enUS, naiveDate: dateEnUS, licenseUrl: LICENSE_URLS.en },
 } satisfies Record<LocaleKey, LocaleSettings>
 
 /**
