@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { UxLanguagePicker, UxSettingsTabs, type SettingsTabItem } from '@mmit/ux-foundation'
+import {
+  UxAboutPanel,
+  UxLanguagePicker,
+  UxSettingsTabs,
+  type AboutLink,
+  type AboutProvider,
+  type SettingsTabItem,
+} from '@mmit/ux-foundation'
 
+import { FINANCIAL_CONTENT_URL, LICENSING_URL, MANGOLILA_URL } from '../config'
 import { LOCALES, setLanguage, type LocaleKey } from '../i18n'
+import { localeSettings } from '../i18n/locales'
 import { SETTINGS_TABS } from '../composables/useHashTab'
 import type { EnvInfo, SettingsTab } from '../types'
-import AboutPanel from './AboutPanel.vue'
 import BackupsPanel from './BackupsPanel.vue'
 import EnvironmentPanel from './EnvironmentPanel.vue'
 import LinksPanel from './LinksPanel.vue'
@@ -32,6 +40,23 @@ const tabs = computed<SettingsTabItem<SettingsTab>[]>(() => SETTINGS_TABS.map((k
   key,
   label: t(`settings.tab.${key}`),
 })))
+
+const aboutParagraphs = computed(() => [t('about.intro'), t('about.data'), t('about.use'), t('about.legal')])
+const aboutLinks = computed<AboutLink[]>(() => [
+  { label: t('about.licenseLink'), href: localeSettings(locale.value).licenseUrl },
+  { label: t('about.licensingLink'), href: LICENSING_URL },
+  { label: t('about.financialContentLink'), href: FINANCIAL_CONTENT_URL },
+])
+const aboutProvider = computed<AboutProvider>(() => ({
+  name: t('about.providerName'),
+  address: [t('about.providerStreet'), t('about.providerCity'), t('about.providerCountry')],
+  website: { label: t('about.websiteLink'), href: MANGOLILA_URL },
+  logo: {
+    light: `${import.meta.env.BASE_URL}mangolila-logo-light.png`,
+    dark: `${import.meta.env.BASE_URL}mangolila-logo-dark.png`,
+  },
+}))
+
 const languages = computed(() => LOCALES.map((value) => ({ value, label: t(`language.${value}`) })))
 </script>
 
@@ -78,7 +103,13 @@ const languages = computed(() => LOCALES.map((value) => ({ value, label: t(`lang
       </template>
 
       <template #about>
-        <AboutPanel />
+        <UxAboutPanel
+          class="card"
+          :title="t('about.title')"
+          :paragraphs="aboutParagraphs"
+          :links="aboutLinks"
+          :provider="aboutProvider"
+        />
       </template>
     </UxSettingsTabs>
   </section>
