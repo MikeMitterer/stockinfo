@@ -24,3 +24,24 @@ export function formatDateTime(iso: string, locale: string): string {
   if (Number.isNaN(date.getTime())) return iso
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
+
+/**
+ * Formatiert einen Zeitpunkt des Kursverlaufs.
+ *
+ * Tageskurse sind reine Kalendertage und stehen auf Mitternacht UTC; sie
+ * werden auch in UTC gelesen, sonst zeigten Zeitzonen westlich davon den
+ * Vortag. Ticks des Tagesverlaufs sind Zeitpunkte und erscheinen in Ortszeit.
+ *
+ * @param time - Zeitpunkt in Millisekunden.
+ * @param locale - Sprache der Oberfläche, etwa `de` oder `en`.
+ * @param intraday - Tick des Tagesverlaufs statt Tageskurs.
+ * @param full - Vollständig wie im Tooltip statt knapp wie an der Achse.
+ */
+export function formatChartTime(time: number, locale: string, intraday: boolean, full: boolean): string {
+  const day: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit' }
+  const clock: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+  const options: Intl.DateTimeFormatOptions = intraday
+    ? { ...(full ? day : {}), ...clock }
+    : { ...day, ...(full ? { year: 'numeric' } : {}), timeZone: 'UTC' }
+  return new Intl.DateTimeFormat(locale, options).format(time)
+}

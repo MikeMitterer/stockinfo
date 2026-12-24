@@ -218,8 +218,10 @@ async function way(id, title, expect, body) {
       if (!HEADLESS) await checkOnMainDisplay(page)
       return page
     },
-    async shot(page, name) {
-      await page.mouse.move(2, 2)
+    // `hovered`: Der Zeiger bleibt auf diesem Element, etwa für einen Tooltip.
+    async shot(page, name, hovered = null) {
+      if (hovered) await hovered.hover()
+      else await page.mouse.move(2, 2)
       await page.waitForTimeout(250)
       const file = `${id}-${name}.png`
       await page.screenshot({ path: join(OUT, file), fullPage: false })
@@ -299,6 +301,19 @@ async function checkSettingsTabs(page, when) {
   check(Math.abs(place.bar.left - place.active.left) <= 1 && Math.abs(place.bar.right - place.active.right) <= 1,
     `${when}: Balken nicht unter dem aktiven Reiter: ${JSON.stringify(place)}`)
   check(place.gaps.at(-1) > 3 * Math.max(...place.gaps.slice(0, -1)), `${when}: „About“ steht nicht abgesetzt: ${place.gaps}`)
+}
+
+/** Zählt die Bildpunkte des Diagramms in der Akzentfarbe des gesetzten Themes. */
+function accentPixels(chart) {
+  return chart.evaluate((canvas) => {
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().split(/\s+/).map(Number)
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+    let count = 0
+    for (let at = 0; at < data.length; at += 4) {
+      if (data[at + 3] === 255 && accent.every((value, channel) => Math.abs(data[at + channel] - value) < 6)) count += 1
+    }
+    return count
+  })
 }
 
 /** Derselbe Schlüssel wie `instrument_key` in `scripts/compare_database_versions.py`. */
@@ -514,14 +529,44 @@ try {
     await settle(page)
     const dock = page.locator('.chart-dock')
     check(await dock.isVisible(), 'Kursverlauf öffnet nicht')
+    // Der Tagesverlauf eines frisch aufgenommenen Papiers hat einen Kurs, keine Linie.
+    const single = await dock.innerText()
+    check(/Only one price in the selected range so far: 99\.42 EUR/.test(single), `einzelner Kurs steht nicht als Text da: ${single}`)
+    await ctx.shot(page, 'single')
     // Der Verlauf der Vorlage endet am 2026-08-27; „Max“ zeigt ihn sicher.
     await dock.getByText('Max', { exact: true }).first().click()
     await settle(page)
-    check(await dock.locator('canvas').count() > 0, 'kein Chart gezeichnet')
+    const chart = dock.getByRole('img', { name: 'Price history DE0001102531, Max' })
+    check(await chart.isVisible(), 'Diagramm fehlt oder trägt keinen Namen')
+    check(await dock.getByRole('button', { name: 'Max' }).getAttribute('aria-pressed') === 'true', 'aktiver Zeitraum nicht gekennzeichnet')
+    await page.waitForTimeout(1200)
+    check(await accentPixels(chart) > 200, 'kein Kurs in der Akzentfarbe gezeichnet')
     const daily = (await api(state.server, '/quote/DE0001102531/daily?period=max')).body
     check(Array.isArray(daily) && daily.length === 3 && daily.at(-1).close === 99.42,
       `Tagesreihe der Anleihe stimmt nicht: ${JSON.stringify(daily).slice(0, 120)}`)
     await ctx.shot(page, 'bond-max')
+
+    // Ein Jahr Tageskurse gibt die Vorlage nicht her — die Antwort ist hier gestellt.
+    const start = Date.parse('2025-09-01')
+    const year = Array.from({ length: 360 }, (_, index) => ({
+      ...daily[0],
+      date: new Date(start + index * 86_400_000).toISOString().slice(0, 10),
+      close: 100 + index / 20 + 4 * Math.sin(index / 15),
+    }))
+    await page.route('**/daily?*', (route) => route.fulfill({ json: year }))
+    await dock.getByRole('button', { name: '1Y' }).click()
+    await settle(page)
+    const change = (await dock.locator('.change').innerText()).replace('▲ ', '')
+    check(/^\+1\d\.\d\d %$/.test(change), `Veränderung des Jahres stimmt nicht: ${change}`)
+    const yearChart = dock.getByRole('img', { name: `Price history DE0001102531, 1Y: ${change}` })
+    check(await yearChart.isVisible(), 'Name des Diagramms nennt Zeitraum und Veränderung nicht')
+    await page.waitForTimeout(1200)
+    await ctx.shot(page, 'year-tooltip', yearChart)
+    // Das Canvas kennt keine CSS-Variablen: Nach dem Wechsel muss neu gezeichnet sein.
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'ocean' })
+    await page.waitForTimeout(1200)
+    check(await accentPixels(yearChart) > 200, 'nach dem Theme-Wechsel zeichnet das Diagramm nicht in den neuen Farben')
+    await ctx.shot(page, 'year-ocean')
   })
 
   await way('W6', 'Manuelle Eingabe', {
@@ -905,6 +950,12 @@ try {
         await page.getByRole('button', { name: /more/ }).first().click()
         await settle(page)
         check(await page.locator('.drilldown').count() > 0, 'Details öffnen sich in der schmalen Ansicht nicht')
+        await ctx.shot(page, 'assets-details')
+        await page.locator('.icard__head').first().click()
+        await settle(page)
+        const last = await page.locator('.chart-dock').getByRole('button', { name: 'Max' }).boundingBox()
+        await ctx.shot(page, 'chart')
+        check(last.x + last.width <= 390, `Zeitraumknöpfe ragen aus dem Bild: ${JSON.stringify(last)}`)
       }
       const refreshAll = page.getByRole('button', { name: 'Refresh all' })
       check(await refreshAll.isVisible() && !await refreshAll.getByText('Refresh all').isVisible(),

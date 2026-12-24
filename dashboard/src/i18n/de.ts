@@ -116,17 +116,13 @@ export const de = {
     priceLabel: 'Kurs',
     loading: 'Lade…',
     empty: 'Keine Historie im gewählten Zeitraum.',
+    single: 'Im gewählten Zeitraum gibt es erst einen Kurs: {price} ({time}).',
     close: 'Schließen',
     periodChange: 'Veränderung über den Zeitraum',
     vsStart: 'ggü. Start',
-    // Datumsmuster der Achse und des Tooltips (date-fns).
-    format: {
-      tooltipIntraday: 'dd.MM. HH:mm',
-      tooltipDay: 'dd.MM.yyyy',
-      hour: 'HH:mm',
-      day: 'dd.MM',
-      month: 'MM.yy',
-    },
+    canvasLabel: 'Kurshistorie {symbol}, {range}',
+    canvasLabelChange: 'Kurshistorie {symbol}, {range}: {change}',
+    rangeLabel: 'Zeitraum',
     ranges: {
       intraday: '1T',
       oneWeek: '1W',

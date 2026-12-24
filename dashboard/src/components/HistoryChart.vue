@@ -1,35 +1,27 @@
 <script setup lang="ts">
-import {
-  Chart as ChartJS,
-  Filler,
-  Legend,
-  LinearScale,
-  LineElement,
-  PointElement,
-  TimeScale,
-  Title,
-  Tooltip,
-  type ChartData,
-  type ChartOptions,
-} from 'chart.js'
-import 'chartjs-adapter-date-fns'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton } from 'naive-ui'
-import { Line } from 'vue-chartjs'
+import {
+  UxLineChart,
+  UxRangeSelector,
+  type ChartLine,
+  type DateContext,
+  type RangeOption,
+} from '@mmit/ux-foundation/charts'
 
-import { useTheme } from '../composables/useTheme'
-import { localeSettings } from '../i18n/locales'
-import { TWO_DECIMALS } from '../utils/numberFormat'
+import { periodChangePct } from '../utils/changePct'
+import { formatChartTime } from '../utils/datetime'
+import { formatPrice, TWO_DECIMALS } from '../utils/numberFormat'
 import type { RangeKey } from '../types'
-import { accentColors } from '../utils/chartColors'
-import { pctAxisBounds, periodChangePct, relChangePct } from '../utils/changePct'
-import RangeSelector from './RangeSelector.vue'
 
-ChartJS.register(
-  TimeScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler,
-)
-
+/**
+ * Der Kursverlauf eines Papiers.
+ *
+ * Diagramm, Achsen und Farben liefert das Fundament (`UxLineChart`). Hier
+ * steht, welche Zeiträume es gibt und wie Kurs, Datum und Veränderung in der
+ * Sprache der Oberfläche aussehen.
+ */
 const props = defineProps<{
   series: { x: number; y: number }[]
   currency: string | null
@@ -43,39 +35,64 @@ const emit = defineEmits<{
   (event: 'close'): void
 }>()
 
-const { current } = useTheme()
 const { t, locale } = useI18n()
 
-// Sprachabhängige Datumsformate für Achse und Tooltip: Muster aus dem Katalog,
-// Monats- und Tagesnamen aus der date-fns-Locale der Sprache.
-const dateFormats = computed(() => ({
-  fnsLocale: localeSettings(locale.value).dateFns,
-  tooltipIntraday: t('chart.format.tooltipIntraday'),
-  tooltipDay: t('chart.format.tooltipDay'),
-  display: {
-    hour: t('chart.format.hour'),
-    day: t('chart.format.day'),
-    month: t('chart.format.month'),
-  },
-}))
+const ranges = computed<RangeOption<RangeKey>[]>(() => [
+  { value: 'intraday', label: t('chart.ranges.intraday') },
+  { value: '1w', label: t('chart.ranges.oneWeek') },
+  { value: '1m', label: t('chart.ranges.oneMonth') },
+  { value: '3m', label: t('chart.ranges.threeMonths') },
+  { value: '1y', label: t('chart.ranges.oneYear') },
+  { value: 'max', label: t('chart.ranges.max') },
+])
 
-/** Liest eine CSS-Custom-Property vom <html> (mit Fallback). */
-function cssVar(name: string, fallback: string): string {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  return value || fallback
-}
+/*
+ * Eine Linie braucht zwei Punkte, und einzelne Punkte zeichnet das Diagramm
+ * nicht. Ein einzelner Kurs — bei jedem frisch aufgenommenen Papier — steht
+ * deshalb als Text da statt in einem leeren Diagramm.
+ */
+const drawable = computed(() => (props.series.length > 1 ? props.series : []))
 
-const isIntraday = computed(() => props.range === 'intraday')
+const lines = computed<ChartLine[]>(() => [{
+  id: 'price',
+  label: `${t('chart.priceLabel')}${props.currency ? ` (${props.currency})` : ''}`,
+  points: drawable.value,
+}])
 
 // Prozentuale Veränderung erster → letzter Kurs im gewählten Zeitraum.
 const changePct = computed(() => periodChangePct(props.series))
 
-/** Formatiert einen Prozentwert lokalisiert mit Vorzeichen (z.B. „+2,34 %"). */
-function fmtPct(value: number): string {
+/** Formatiert eine Veränderung mit Vorzeichen, etwa „+2,34 %“. */
+function percentText(value: number): string {
   return t('common.percent', {
     value: value.toLocaleString(locale.value, { ...TWO_DECIMALS, signDisplay: 'exceptZero' }),
   })
 }
+
+/*
+ * Als `computed`, damit ein Sprachwechsel neue Funktionen ergibt: Daran
+ * erkennt das Diagramm, dass es neu zeichnen muss.
+ */
+const formatters = computed(() => {
+  const language = locale.value
+  const intraday = props.range === 'intraday'
+  return {
+    value: (price: number) => formatPrice(price, language),
+    date: (time: number, context: DateContext) =>
+      formatChartTime(time, language, intraday, context === 'tooltip'),
+  }
+})
+
+const emptyText = computed(() => {
+  if (props.loading) return t('chart.loading')
+  const [only] = props.series
+  if (!only) return t('chart.empty')
+  const price = formatters.value.value(only.y)
+  return t('chart.single', {
+    price: props.currency ? `${price} ${props.currency}` : price,
+    time: formatters.value.date(only.x, 'tooltip'),
+  })
+})
 
 // Pfeil zusätzlich zur Farbe — Farbe ist nie alleiniger Info-Träger.
 const changeArrow = computed(() =>
@@ -84,94 +101,19 @@ const changeArrow = computed(() =>
 const changeClass = computed(() =>
   changePct.value === null || changePct.value === 0 ? 'flat' : changePct.value > 0 ? 'up' : 'down',
 )
-const changeText = computed(() => {
-  const value = changePct.value
-  return value === null ? '' : fmtPct(value)
-})
+const changeText = computed(() =>
+  changePct.value === null ? '' : percentText(changePct.value),
+)
 
-const chartData = computed<ChartData<'line'>>(() => {
-  void current.value
-  const accentTriplet = cssVar('--accent', '242 103 63')
-  // Tokens sind seit T-11b RGB-Tripel, kein Hex mehr — daher keine
-  // Hex-Alpha-Verkettung (`${accent}22`) mehr, die war seit T-11b kaputt.
-  const { solid: accent, fill } = accentColors(accentTriplet)
-  return {
-    datasets: [
-      {
-        label: `${t('chart.priceLabel')}${props.currency ? ` (${props.currency})` : ''}`,
-        data: props.series,
-        borderColor: accent,
-        backgroundColor: fill,
-        pointBackgroundColor: accent,
-        pointRadius: isIntraday.value ? 2 : 1.5,
-        borderWidth: 2,
-        tension: 0.2,
-        fill: true,
-      },
-    ],
+/** Was das Diagramm zeigt, in einem Satz — ein Canvas ist für Hilfstechnik stumm. */
+const chartLabel = computed(() => {
+  const named = {
+    symbol: props.symbol ?? '',
+    range: ranges.value.find((option) => option.value === props.range)?.label ?? '',
   }
-})
-
-const chartOptions = computed<ChartOptions<'line'>>(() => {
-  void current.value
-  const muted = `rgb(${cssVar('--text-muted', '176 163 198')})`
-  const border = `rgb(${cssVar('--border-default', '73 58 92')})`
-  const bounds = pctAxisBounds(props.series)
-  return {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: { labels: { color: muted } },
-      tooltip: {
-        callbacks: {
-          // Zweite Tooltip-Zeile: Veränderung des Punkts gegenüber dem Startwert.
-          afterLabel: (ctx) => {
-            const first = props.series[0]?.y
-            if (first === undefined) return ''
-            const pct = relChangePct(first, ctx.parsed.y ?? Number.NaN)
-            return pct === null ? '' : `${t('chart.vsStart')}: ${fmtPct(pct)}`
-          },
-        },
-      },
-    },
-    scales: {
-      x: {
-        type: 'time',
-        adapters: { date: { locale: dateFormats.value.fnsLocale } },
-        time: {
-          unit: isIntraday.value ? 'hour' : 'day',
-          tooltipFormat: isIntraday.value
-            ? dateFormats.value.tooltipIntraday
-            : dateFormats.value.tooltipDay,
-          displayFormats: dateFormats.value.display,
-        },
-        ticks: { color: muted, maxTicksLimit: 8, autoSkip: true, maxRotation: 0 },
-        grid: { color: border },
-      },
-      y: {
-        ticks: { color: muted },
-        grid: { color: border },
-        ...(bounds ? { min: bounds.yMin, max: bounds.yMax } : {}),
-      },
-      // Rechte Achse: dieselbe physische Spanne wie die Kursachse, aber in %
-      // relativ zum ersten Punkt beschriftet.
-      yPct: {
-        position: 'right',
-        ...(bounds ? { min: bounds.pctMin, max: bounds.pctMax } : {}),
-        ticks: {
-          color: muted,
-          callback: (value) =>
-            t('common.percent', {
-              value: Number(value).toLocaleString(locale.value, {
-                maximumFractionDigits: 1,
-                signDisplay: 'exceptZero',
-              }),
-            }),
-        },
-        grid: { drawOnChartArea: false }, // keine doppelten Gitterlinien
-      },
-    },
-  }
+  return changePct.value === null
+    ? t('chart.canvasLabel', named)
+    : t('chart.canvasLabelChange', { ...named, change: changeText.value })
 })
 </script>
 
@@ -190,16 +132,27 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
         >
           {{ changeArrow }} {{ changeText }}
         </span>
-        <RangeSelector :active="range" @change="emit('range-change', $event)" />
+        <UxRangeSelector
+          :model-value="range"
+          :options="ranges"
+          :group-label="t('chart.rangeLabel')"
+          @update:model-value="emit('range-change', $event)"
+        />
         <NButton class="x" quaternary circle size="small" :title="t('chart.close')" @click="emit('close')">✕</NButton>
       </div>
     </header>
-    <p v-if="series.length === 0" class="empty">
-      {{ loading ? t('chart.loading') : t('chart.empty') }}
-    </p>
-    <div v-else class="canvas">
-      <Line :data="chartData" :options="chartOptions" />
-    </div>
+    <!-- Die Legende nennt die Währung; sie steht sonst nirgends im Dock. -->
+    <UxLineChart
+      :lines="lines"
+      :format-value="formatters.value"
+      :format-date="formatters.date"
+      :format-percent="percentText"
+      :change-label="t('chart.vsStart')"
+      :chart-label="chartLabel"
+      :empty-text="emptyText"
+      percent-axis
+      legend
+    />
   </section>
 </template>
 
@@ -242,8 +195,4 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
     &.flat { color: $color-muted; background: $color-surface-2; }
   }
 }
-
-// Dock-tauglich: skaliert mit der Viewport-Höhe statt fixer 320px
-.canvas { height: clamp(180px, 28vh, 300px); }
-.empty { color: $color-muted; margin: 0.25rem 0 0; }
 </style>
