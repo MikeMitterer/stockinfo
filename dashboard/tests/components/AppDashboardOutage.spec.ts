@@ -97,6 +97,36 @@ describe('Ausfall des Backends', () => {
     expect(toasts()).toHaveLength(1)
   })
 
+  it('erscheint nach dem Schließen wieder, sobald eine Änderung scheitert — nicht bei einem Abruf', async () => {
+    reachable = false
+    await mountDashboard()
+    const table = wrapper.getComponent(InstrumentsTable)
+    const closed = async () => {
+      document.querySelector<HTMLElement>('.n-notification .n-base-close')?.click()
+      await vi.waitFor(() => expect(toasts()).toEqual([]))
+    }
+    await closed()
+
+    table.vm.$emit('select', makeInstrument())
+    await flushPromises()
+    expect(toasts()).toEqual([])
+
+    const changes: [string, unknown][] = [
+      ['override', { item: makeInstrument(), patch: { ter: 0.2 } }],
+      ['set-isin', { symbol: 'APC.DE', isin: 'US0378331005' }],
+      ['refresh', makeInstrument()],
+    ]
+    for (const [event, payload] of changes) {
+      table.vm.$emit(event, payload)
+      await flushPromises()
+      expect(toasts(), event).toHaveLength(1)
+      expect(toasts()[0]).toContain(OUTAGE)
+      await closed()
+    }
+    await refreshAll()
+    expect(toasts()).toHaveLength(1)
+  })
+
   it('verschwindet mit der Erholung, und die Übersicht lädt neu', async () => {
     reachable = false
     await mountDashboard()

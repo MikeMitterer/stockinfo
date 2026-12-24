@@ -42,15 +42,24 @@ export function useBackendState(): BackendHealth {
  *
  * @param error - Meldung eines Abrufs, `null` ohne Fehler.
  * @param health - Zustand des Backends.
+ * @param onOutage - Läuft, wenn der Fehler an einem Ausfall liegt, der schon
+ *   vorher bekannt war; dessen Meldung kann inzwischen geschlossen sein.
  */
-export function useOwnFailure(error: Ref<string | null>, health: BackendHealth): Ref<boolean> {
+export function useOwnFailure(
+  error: Ref<string | null>,
+  health: BackendHealth,
+  onOutage?: () => void,
+): Ref<boolean> {
   const own = ref(false)
   watch(error, async (message) => {
     own.value = false
     if (message === null) return
+    const known = health.state.value === 'offline'
     const state = await health.checkNow()
     // Inzwischen kann ein neuer Abruf laufen oder gelungen sein.
-    if (error.value === message) own.value = state !== 'offline'
+    if (error.value !== message) return
+    if (state !== 'offline') own.value = true
+    else if (known) onOutage?.()
   })
   return own
 }

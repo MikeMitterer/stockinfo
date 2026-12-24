@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { UxAppShell, UxTopProgress, useMinimumDuration, useNotifier } from '@mmit/ux-foundation'
 
@@ -107,9 +107,24 @@ const errorSources: Record<string, typeof instrumentsError> = {
   overrides: overridesError,
 }
 
-for (const source of Object.values(errorSources)) {
+/** Was der Benutzer selbst auslöst: Scheitert es, darf das nicht unbemerkt bleiben. */
+const CHANGE_SOURCES = ['actions', 'refresh', 'overrides']
+
+const outageRenewing = ref(false)
+
+/**
+ * Zeigt die Ausfallmeldung neu, auch wenn sie geschlossen wurde. Der Toast
+ * merkt sich das Schließen, bis sein Zustand einmal nicht mehr gilt.
+ */
+async function renewOutage(): Promise<void> {
+  outageRenewing.value = true
+  await nextTick()
+  outageRenewing.value = false
+}
+
+for (const [name, source] of Object.entries(errorSources)) {
   notify(
-    useOwnFailure(source, health),
+    useOwnFailure(source, health, CHANGE_SOURCES.includes(name) ? renewOutage : undefined),
     {
       // Als Funktion, nicht als Wert: Ein Wert wird beim Registrieren
       // eingefroren und bliebe nach einem Sprachwechsel ohne Neuladen deutsch
@@ -133,7 +148,7 @@ async function recheck(): Promise<void> {
 }
 
 notify(
-  computed(() => health.state.value === 'offline'),
+  computed(() => health.state.value === 'offline' && !outageRenewing.value),
   {
     title: () => t('outage.title'),
     type: 'error',

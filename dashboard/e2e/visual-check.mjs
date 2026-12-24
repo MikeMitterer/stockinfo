@@ -989,6 +989,17 @@ try {
     await page.waitForTimeout(1500)
     check(await toasts.count() === 1, 'Meldung bleibt nach vergeblicher Prüfung nicht genau einmal stehen')
 
+    await toasts.locator('.n-base-close').click()
+    await page.waitForTimeout(600)
+    check(await toasts.count() === 0, 'Ausfallmeldung lässt sich nicht schließen')
+    await page.getByRole('button', { name: 'Refresh all' }).click()
+    await toasts.first().waitFor({ timeout: 5000 }).catch(() => check(false, 'gescheiterte Aktion bleibt nach dem Schließen der Meldung stumm'))
+    await page.waitForTimeout(1000)
+    // Bei noch offener Meldung bleibt es trotz neuer Aktion bei einer.
+    await page.getByRole('button', { name: 'Refresh all' }).click()
+    await page.waitForTimeout(1500)
+    check(await toasts.count() === 1, `nach einer weiteren Aktion stehen ${await toasts.count()} Meldungen da`)
+
     // Ohne weiteren Klick: Die Abfrage läuft alle 15 s.
     const reloaded = page.waitForResponse((response) => response.url().endsWith('/instruments') && response.ok(), { timeout: 40000 })
       .catch(() => null)
