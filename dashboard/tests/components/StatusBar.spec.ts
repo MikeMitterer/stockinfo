@@ -12,9 +12,9 @@ function mountBar(props: Record<string, unknown> = {}): VueWrapper {
   })
 }
 
-/** Der Kontext steht im linken Slot unmittelbar nach dem Repo-Link. */
+/** Der Kontext steht unmittelbar nach dem Repo-Link. */
 function contextOf(wrapper: ReturnType<typeof mountBar>): string {
-  return wrapper.get('.status__context').text()
+  return wrapper.get('.ux-statusbar__strong').text()
 }
 
 beforeEach(() => {
@@ -67,12 +67,12 @@ describe('StatusBar', () => {
 
   it('verlinkt den About-Reiter in beiden Sprachen aus der Statuszeile', async () => {
     const wrapper = mountBar()
-    const aboutLink = () => wrapper.get('a.status__about[href="#/settings?tab=about"]')
+    const aboutLink = () => wrapper.get('a[href="#/settings?tab=about"]')
 
     expect(aboutLink().text()).toBe('Über StockInfo')
     const origin = wrapper.get('.ux-statusbar__origin').element
     const about = aboutLink().element
-    const repository = wrapper.get('.status__repo').element
+    const repository = wrapper.get('a[aria-label="GitHub-Repo"]').element
     expect(origin.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(about.compareDocumentPosition(repository) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(wrapper.find('address').exists()).toBe(false)

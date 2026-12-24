@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { UxAppShell, useNotifier } from '@mmit/ux-foundation'
+import { UxAppShell, UxTopProgress, useMinimumDuration, useNotifier } from '@mmit/ux-foundation'
 
 import AnalysisPanel from './AnalysisPanel.vue'
 import AppHeader from './AppHeader.vue'
@@ -15,7 +15,6 @@ import JsonModal from './JsonModal.vue'
 import SettingsPanel from './SettingsPanel.vue'
 import StatusBar from './StatusBar.vue'
 import Toolbar from './Toolbar.vue'
-import TopProgress from './TopProgress.vue'
 import { useDaily } from '../composables/useDaily'
 import { useEnvironment } from '../composables/useEnvironment'
 import { useExchanges } from '../composables/useExchanges'
@@ -124,6 +123,10 @@ for (const source of Object.values(errorSources)) {
     },
   )
 }
+
+// Aktualisieren und Aufnehmen können in Millisekunden fertig sein; ohne
+// Mindestdauer blitzte die Leiste nur auf.
+const progressVisible = useMinimumDuration(computed(() => refreshing.value || busy.value))
 
 // Einheitliche Chart-Serie {x = Zeit (ms), y = Kurs} aus Intraday-Ticks oder EOD.
 const chartSeries = computed<{ x: number; y: number }[]>(() => {
@@ -249,7 +252,7 @@ function closeChart(): void {
       />
     </template>
 
-    <TopProgress :active="refreshing || busy" />
+    <UxTopProgress :active="progressVisible" :label="t('common.loading')" />
 
     <main class="content" :class="{ 'with-dock': selectedItem && activeTab === 'assets' }">
       <template v-if="activeTab === 'assets'">

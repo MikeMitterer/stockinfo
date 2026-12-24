@@ -2,10 +2,9 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NConfigProvider, NDialogProvider, NMessageProvider, darkTheme } from 'naive-ui'
-import { buildNaiveOverrides, THEMES, UxNotificationProvider } from '@mmit/ux-foundation'
+import { buildNaiveOverrides, useNaiveThemeOverrides, UxNotificationProvider } from '@mmit/ux-foundation'
 
 import AppGate from './components/AppGate.vue'
-import { useNaiveOverrides } from './composables/useNaiveOverrides'
 import { useTheme } from './composables/useTheme'
 import { localeSettings } from './i18n/locales'
 
@@ -22,7 +21,7 @@ import { localeSettings } from './i18n/locales'
  */
 
 const { locale } = useI18n()
-const { current: currentTheme } = useTheme()
+const { current: currentTheme, isDark } = useTheme()
 
 /*
  * Die Brücke zu Naive UI: Aus den Token dieser Seite werden dessen Overrides
@@ -31,8 +30,7 @@ const { current: currentTheme } = useTheme()
  * erzwungen: Naive rechnet Hover- und Pressed-Zustände selbst aus der
  * Grundfarbe und kann ein `var(--accent)` nicht auflösen.
  */
-const naiveOverrides = useNaiveOverrides(buildNaiveOverrides)
-const isDark = computed(() => THEMES[currentTheme.value].isDark)
+const naiveOverrides = useNaiveThemeOverrides(buildNaiveOverrides, currentTheme)
 
 /*
  * Naive mitziehen: Seine eingebauten Beschriftungen — „Bestätigen",
