@@ -50,7 +50,6 @@ export const en = {
   toolbar: {
     placeholder: 'ISIN or symbol (e.g. VGWL.DE)',
     add: 'Add',
-    refreshing: 'Refreshing…',
     refreshAll: 'Refresh all',
   },
   table: {

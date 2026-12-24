@@ -62,7 +62,6 @@ export const de = {
   toolbar: {
     placeholder: 'ISIN oder Symbol (z.B. VGWL.DE)',
     add: 'Hinzufügen',
-    refreshing: 'Aktualisiere…',
     refreshAll: 'Alle aktualisieren',
   },
   table: {
