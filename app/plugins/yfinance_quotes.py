@@ -169,6 +169,7 @@ class YFinancePlugin(QuoteSource, DailyCloseSource, FxSource):
             currency=raw.currency,
             as_of=self._as_of(raw.quote_time),
             volume=raw.volume,
+            name=raw.name,
         )
 
     # ─── Tagesreihe ──────────────────────────────────────────────────────────

@@ -342,12 +342,17 @@ class Quote:
             Pence), **rechnet vorher um** — siehe `invariants.MINOR_UNIT_CODES`.
         as_of: Wann dieser Kurs galt, mit Zeitzone.
         volume: Tagesvolumen, falls der Anbieter es kennt.
+        name: Lesbarer Name des Papiers, falls der Anbieter ihn mit dem Kurs
+            liefert. Er hat Vorrang vor dem Namen aus der Auflösung und wird
+            bei jedem Abruf übernommen; ohne ihn bleibt der bisherige stehen.
+            Nur einen ausgeschriebenen Namen nennen, keine Kurzform.
     """
 
     price: float
     currency: str
     as_of: datetime
     volume: int | None = None
+    name: str | None = None
 
 
 QuoteResult = Quote | NotResponsible | NotFound | Unavailable

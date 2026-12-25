@@ -235,13 +235,9 @@ was schon dasteht — ein echter neuer Name dagegen schon, und der wird
 geschrieben.
 
 **Warum das überhaupt nötig ist.** Name und Gattung beschreiben das *Papier*,
-nicht den *Kurs*. Der Plugin-Vertrag trennt das sauber: `Resolved` trägt
-`name` und `instrument_type`, `Quote` trägt Preis, Währung, Zeitpunkt und
-Volumen — und kein Namensfeld. Das ist richtig so; ein Kurs ist ein Preis zu
-einer Zeit und weiß nichts über die Gattung seines Papiers.
-
-Nur schrieb der Kurs-Weg diese Spalten trotzdem mit, aus der Zeit, als der
-Anbieter beides mitlieferte. Im UI-Lauf von T-35 dauerte es genau einen
+nicht den *Kurs*. Im Plugin-Vertrag sind sie Pflicht bei `Resolved`; `Quote`
+kennt keine Gattung und darf den Namen weglassen (T-167). Der Kurs-Weg schreibt
+diese Spalten trotzdem mit. Im UI-Lauf von T-35 dauerte es genau einen
 Klick: Nach `POST /refresh/{isin}` war der Name **weg**, bei jedem Papier.
 
 **Nur beim Aktualisieren.** Beim Anlegen muss der Wert geschrieben werden,

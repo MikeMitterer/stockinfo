@@ -332,11 +332,11 @@ class QuoteAdapter(_Adapter):
             nicht verlorengeht, aber der Core kennt an dieser Stelle nur zwei
             Ausgänge.
 
-            Name, Gattung und Börse setzt der Adapter **nicht**: Sie sind
-            Eigenschaften des Papiers und kommen aus der Auflösung. Der Service
-            setzt sie mit ``raw.name or resolved.name`` zusammen; sie hier
-            zusätzlich zu füllen hieße, dieselbe Angabe an zwei Stellen zu
-            behaupten.
+            Gattung und Börse setzt der Adapter **nicht**: Sie sind
+            Eigenschaften des Papiers und kommen aus der Auflösung. Den Namen
+            reicht er weiter, wenn die Quelle einen nennt; Leerraum zählt
+            nicht. Der Vorrang vor dem Namen aus der Auflösung steht im
+            Service (``raw.name or resolved.name``).
         """
         identity = instrument.identity()
         if identity is None:
@@ -359,6 +359,7 @@ class QuoteAdapter(_Adapter):
                 quote_time=answer.as_of.isoformat(),
                 currency=answer.currency,
                 volume=answer.volume,
+                name=(answer.name or "").strip() or None,
                 isin=instrument.isin,
             )
 

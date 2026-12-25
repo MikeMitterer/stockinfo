@@ -110,6 +110,12 @@ If you do not know one of them, return `NotFound`. A later source in the chain
 may know better; half an answer takes that chance away, because the chain
 stops at the first hit.
 
+`Quote` may carry an optional `name` (since `stockinfo-plugin-api` 0.4.0). If
+your provider returns the full name of the paper along with the price, pass it
+on: it takes precedence over the name from the resolver and replaces the stored
+one on every refresh. Leave it out if you only have an abbreviated name; the
+existing name then stays.
+
 ### Four ways to say no, and they are not interchangeable
 
 | Answer | Means | The host does |
