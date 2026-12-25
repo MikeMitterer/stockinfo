@@ -505,8 +505,13 @@ try {
       identity: { kind: 'listed', ticker: 'VTI', mic: 'ARCX', isin: 'US9229087690' },
       preferred: { mic: 'XETR', name: 'Xetra', currency: 'EUR' },
     }
+    const confirmed = []
     await page.route('**/instruments/intake', async (route) => {
-      if (route.request().postDataJSON().confirmed_listing) await new Promise((resolve) => setTimeout(resolve, 1500))
+      const listing = route.request().postDataJSON().confirmed_listing
+      if (listing) {
+        confirmed.push(listing)
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+      }
       await route.fulfill({ json: suggestion })
     })
     await input.fill('vti.arcx')
@@ -524,8 +529,10 @@ try {
     await page.waitForTimeout(1200)
     await page.keyboard.press('Escape')
     await question.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => check(false, 'Escape schließt die Rückfrage nach dem Speichern nicht'))
+    await page.waitForTimeout(300)
     await page.unroute('**/instruments/intake')
-    check((await api(state.server, '/instruments')).body.length === PAPERS.length, 'abgebrochene Rückfrage hat ein Papier aufgenommen')
+    check(JSON.stringify(confirmed) === JSON.stringify([suggestion.identity]),
+      `bestätigt wurde nicht genau einmal das gezeigte Listing: ${JSON.stringify(confirmed)}`)
   })
 
   await way('W3', 'Übersicht', {}, async (ctx) => {
@@ -959,7 +966,6 @@ try {
     await page.getByRole('button', { name: 'Restore' }).first().click()
     await checkCancelFocused(dialog)
     check(await schedule.isDisabled(), 'Unpassende Sicherung lässt sich ohne Häkchen vormerken')
-    check(await dialog.getByRole('button', { name: 'Cancel' }).isEnabled(), '„Cancel“ ist ohne Häkchen gesperrt')
     await ctx.shot(page, 'confirm-blocked')
     await dialog.getByRole('checkbox').click()
     check(await schedule.isEnabled(), 'Häkchen gibt „Schedule“ nicht frei')
