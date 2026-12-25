@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { I18nT, useI18n } from 'vue-i18n'
 import { UxAppShell, UxConfirmDialog, UxTopProgress, useMinimumDuration, useNotifier } from '@mmit/ux-foundation'
 
@@ -13,12 +13,12 @@ import JsonModal from './JsonModal.vue'
 import SettingsPanel from './SettingsPanel.vue'
 import StatusBar from './StatusBar.vue'
 import Toolbar from './Toolbar.vue'
+import { useBackendState, useOwnFailure } from '../composables/useBackendState'
 import { useDaily } from '../composables/useDaily'
 import { useLastShown } from '../composables/useDialog'
 import { useEnvironment } from '../composables/useEnvironment'
 import { useExchanges } from '../composables/useExchanges'
 import { useHashTab } from '../composables/useHashTab'
-import { useHealth } from '../composables/useHealth'
 import { useHistory } from '../composables/useHistory'
 import { useInstrumentActions } from '../composables/useInstrumentActions'
 import { useInstruments } from '../composables/useInstruments'
@@ -69,8 +69,7 @@ const {
 const { refreshing, trigger, error: refreshError } = useRefresh()
 const { busy, add, confirmAdd, cancelAdd, pendingIntake, refreshOne, remove, setIsin, error: actionsError } = useInstrumentActions()
 const { saving: savingSymbol, save: saveOverrides, error: overridesError } = useOverrides()
-const { status: healthStatus, version: healthVersion, start: startHealth, stop: stopHealth } =
-  useHealth()
+const health = useBackendState()
 
 const { tab: activeTab, settingsTab } = useHashTab()
 const selectedItem = ref<InstrumentSummary | null>(null)
@@ -111,9 +110,24 @@ const errorSources: Record<string, typeof instrumentsError> = {
   overrides: overridesError,
 }
 
-for (const source of Object.values(errorSources)) {
+/** Was der Benutzer selbst auslöst: Scheitert es, darf das nicht unbemerkt bleiben. */
+const CHANGE_SOURCES = ['actions', 'refresh', 'overrides']
+
+const outageRenewing = ref(false)
+
+/**
+ * Zeigt die Ausfallmeldung neu, auch wenn sie geschlossen wurde. Der Toast
+ * merkt sich das Schließen, bis sein Zustand einmal nicht mehr gilt.
+ */
+async function renewOutage(): Promise<void> {
+  outageRenewing.value = true
+  await nextTick()
+  outageRenewing.value = false
+}
+
+for (const [name, source] of Object.entries(errorSources)) {
   notify(
-    computed(() => source.value !== null),
+    useOwnFailure(source, health, CHANGE_SOURCES.includes(name) ? renewOutage : undefined),
     {
       // Als Funktion, nicht als Wert: Ein Wert wird beim Registrieren
       // eingefroren und bliebe nach einem Sprachwechsel ohne Neuladen deutsch
@@ -127,9 +141,28 @@ for (const source of Object.values(errorSources)) {
   )
 }
 
+const rechecking = ref(false)
+
+/** „Erneut prüfen“ — die Leiste oben zeigt, dass der Klick etwas tut. */
+async function recheck(): Promise<void> {
+  rechecking.value = true
+  await health.checkNow()
+  rechecking.value = false
+}
+
+notify(
+  computed(() => health.state.value === 'offline' && !outageRenewing.value),
+  {
+    title: () => t('outage.title'),
+    type: 'error',
+    content: () => t('outage.text'),
+    action: { label: () => t('outage.recheck'), onClick: () => void recheck() },
+  },
+)
+
 // Aktualisieren und Aufnehmen können in Millisekunden fertig sein; ohne
 // Mindestdauer blitzte die Leiste nur auf.
-const progressVisible = useMinimumDuration(computed(() => refreshing.value || busy.value))
+const progressVisible = useMinimumDuration(computed(() => refreshing.value || busy.value || rechecking.value))
 
 // Einheitliche Chart-Serie {x = Zeit (ms), y = Kurs} aus Intraday-Ticks oder EOD.
 const chartSeries = computed<{ x: number; y: number }[]>(() => {
@@ -141,12 +174,17 @@ const chartSeries = computed<{ x: number; y: number }[]>(() => {
   return daily.value.map((point) => ({ x: Date.parse(point.date), y: point.close }))
 })
 
-onMounted(async () => {
-  startHealth()
+/** Alles, was das Dashboard beim Öffnen braucht. */
+async function loadOverview(): Promise<void> {
   await Promise.all([loadEnv(), loadInstruments(), loadExchanges(), loadSources()])
-})
+}
 
-onUnmounted(() => stopHealth())
+onMounted(loadOverview)
+
+health.onRecovered(() => {
+  void loadOverview()
+  void loadChart()
+})
 
 async function loadChart(): Promise<void> {
   const item = selectedItem.value
@@ -287,8 +325,8 @@ function closeChart(): void {
 
     <template #statusbar>
       <StatusBar
-        :status="healthStatus"
-        :version="healthVersion"
+        :state="health.state.value"
+        :version="health.version.value"
         :instrument-count="instruments.length"
         :quote-chain="quoteChain"
         @open-status="activeTab = 'settings'"

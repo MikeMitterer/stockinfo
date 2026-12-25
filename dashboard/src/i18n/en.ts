@@ -311,9 +311,14 @@ export const en = {
     instruments: 'no instruments | one instrument | {count} instruments',
     /* Which role this names — see the German file. */
     quoteChain: 'Quotes: {chain}',
-    ok: 'Online',
-    degraded: 'Checking…',
-    down: 'Offline',
+    online: 'Online',
+    checking: 'Checking…',
+    offline: 'Offline',
+  },
+  outage: {
+    title: 'StockInfo is not responding',
+    text: 'Prices and changes are not getting through right now. The overview reloads by itself as soon as StockInfo responds again.',
+    recheck: 'Check again',
   },
   about: {
     title: 'About StockInfo',
@@ -336,6 +341,9 @@ export const en = {
     copyJson: 'Copy JSON',
     copied: 'copied ✓',
     loading: 'Loading…',
+  },
+  toast: {
+    close: 'Close message',
   },
   errors: {
     title: 'Error',

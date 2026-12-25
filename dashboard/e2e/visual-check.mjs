@@ -106,13 +106,14 @@ function buildDashboard() {
 
 /**
  * Startet `uvicorn` auf eigenem Port; nur dieser Prozess wird später beendet.
+ * `port` nur für einen Neustart unter derselben Adresse (W19).
  *
  * Wartet auf `/health`, nicht auf `/ready`: Mit ausstehendem Umzug bleibt
  * `/ready` absichtlich `503`, und genau diesen Zustand prüft der
  * Migrationsweg.
  */
-async function startServer(dataDir, dist) {
-  const port = await freePort()
+async function startServer(dataDir, dist, port = null) {
+  port ??= await freePort()
   const log = join(OUT, `server-${port}.log`)
   const child = spawn(join(ROOT, '.venv', 'bin', 'uvicorn'), ['app.main:app', '--host', '127.0.0.1', '--port', String(port)], {
     cwd: ROOT,
@@ -464,8 +465,22 @@ try {
       check(shown.includes(expected), `${value}: keine verständliche Meldung („${expected}“)`)
       check(!shown.includes('exchange suffix'), `${value}: Meldung spricht von einem Börsenzusatz`)
       await ctx.shot(page, name)
+      const toasts = page.locator('.n-notification')
+      check(await toasts.getByRole('button', { name: 'Close message', exact: true }).count() === await toasts.count(),
+        '✕ der Meldung heißt auf Englisch nicht „Close message“')
       for (const close of await page.getByRole('button', { name: /close/i }).all()) await close.click().catch(() => {})
     }
+    const german = await ctx.page('/', { locale: 'de-DE' })
+    await german.getByPlaceholder('ISIN oder Symbol').fill('DE000110253X')
+    await german.getByRole('button', { name: 'Hinzufügen', exact: true }).click()
+    await german.locator('.n-notification').waitFor()
+    const close = german.locator('.n-notification').getByRole('button', { name: 'Meldung schließen', exact: true })
+    check(await close.count() === 1, '✕ der Meldung heißt auf Deutsch nicht „Meldung schließen“')
+    await close.focus()
+    await german.keyboard.press('Enter')
+    await german.locator('.n-notification').waitFor({ state: 'detached', timeout: 3000 })
+      .catch(() => check(false, 'Meldung schließt nicht über die Tastatur'))
+    await german.context().close()
     check(await page.locator('tbody tr').count() === PAPERS.length, 'Fehlversuch hat die Übersicht verändert')
     // Die Offline-Quelle kennt je Papier nur eine Börse; die Rückfrage dazu
     // kommt deshalb aus einer vorgegebenen Antwort, das Speichern verzögert.
@@ -856,6 +871,8 @@ try {
     await page.getByRole('button', { name: 'German' }).click()
     await settle(page)
     await checkSettingsTabs(page, 'nach dem Wechsel auf Deutsch')
+    const pressed = await page.getByRole('group', { name: 'Sprache' }).locator('[aria-pressed=true]').allInnerTexts()
+    check(pressed.join() === 'Deutsch', `aktive Sprache ist nicht gekennzeichnet: „${pressed}“`)
     await page.locator('.n-tabs-tab', { hasText: 'Backup' }).click()
     await settle(page)
     check(page.url().endsWith('#/settings?tab=backups'), `Reiter steht nicht in der Adresse: ${page.url()}`)
@@ -892,6 +909,23 @@ try {
     const shown = await footer.locator('.ux-statusbar__strong').innerText()
     check(shown.split(' · ')[0] === expected, `Statuszeile nennt „${shown}“ statt „${expected}“`)
     await ctx.shot(page, 'about')
+    const about = page.locator('.ux-about')
+    const targets = await about.getByRole('link').evaluateAll((links) => links.map((link) => link.href))
+    for (const [index, ending] of ['/LICENSE', '/LICENSING.md', '/haftungsausschluss-disclaimer-finanzinhalte/', 'www.mangolila.at/'].entries()) {
+      check(targets[index]?.endsWith(ending), `„About“: Verweis ${index + 1} führt nach ${targets[index]} statt auf ${ending}`)
+    }
+    check((await about.locator('address').innerText()).includes('6363 Westendorf'), '„About“ nennt die Anschrift nicht')
+    // Geladen und passend zum Theme: Ein falscher Pfad zeigte nur eine leere Fläche.
+    const logo = about.getByRole('presentation')
+    for (const [tone, theme] of [['light', 'Paper'], ['dark', 'MangoLila']]) {
+      await page.locator('.n-tabs-tab', { hasText: 'Appearance' }).click()
+      await page.locator('.ux-themepicker__tile', { hasText: theme }).click()
+      await page.locator('.n-tabs-tab', { hasText: 'About' }).click()
+      await settle(page)
+      const image = await logo.evaluate((element) => ({ src: element.src, width: element.naturalWidth }))
+      check(image.src.endsWith(`-logo-${tone}.png`) && image.width > 0, `Logo in „${theme}“: ${JSON.stringify(image)}`)
+      await ctx.shot(page, `about-${tone}`)
+    }
   })
 
   await way('W13', 'Sicherung', {}, async (ctx) => {
@@ -997,7 +1031,7 @@ try {
 
   await way('W16', 'Schmale Ansicht', {}, async (ctx) => {
     const narrow = { viewport: { width: 390, height: 844 } }
-    for (const view of ['/#/assets', '/#/settings?tab=appearance', '/#/fx']) {
+    for (const view of ['/#/assets', '/#/settings?tab=appearance', '/#/settings?tab=about', '/#/fx']) {
       const page = await ctx.page(view, narrow)
       if (view === '/#/assets') {
         // Schmal zeigt die Übersicht Karten; „more“ öffnet die Details.
@@ -1019,6 +1053,50 @@ try {
       await ctx.shot(page, view.replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''))
       await page.context().close()
     }
+  })
+
+  await way('W19', 'Ausfall', {
+    // Während das Backend steht, scheitern Abrufe — genau das ist der Fall.
+    console: [/ERR_CONNECTION_REFUSED/, /Failed to fetch/],
+  }, async (ctx) => {
+    const page = await ctx.page('/')
+    const toasts = page.locator('.n-notification')
+    const before = await page.locator('tbody tr').count()
+    await stopServer(state.server)
+    await page.getByRole('button', { name: 'Refresh all' }).click()
+    await toasts.first().waitFor({ timeout: 5000 })
+    await page.waitForTimeout(1500)
+    const shown = await toasts.allInnerTexts()
+    check(shown.length === 1 && shown[0].includes('StockInfo is not responding'),
+      `Ausfall steht nicht genau einmal da: ${JSON.stringify(shown)}`)
+    check((await page.locator('.ux-statusbar').innerText()).includes('Offline'), 'Statuszeile meldet den Ausfall nicht')
+    await ctx.shot(page, 'outage')
+    await page.getByRole('button', { name: 'Check again' }).click()
+    check(await page.getByRole('progressbar', { name: 'Loading data' }).isVisible(), '„Check again“ zeigt nicht, dass geprüft wird')
+    await page.waitForTimeout(1500)
+    check(await toasts.count() === 1, 'Meldung bleibt nach vergeblicher Prüfung nicht genau einmal stehen')
+
+    await toasts.locator('.n-base-close').click()
+    await page.waitForTimeout(600)
+    check(await toasts.count() === 0, 'Ausfallmeldung lässt sich nicht schließen')
+    await page.getByRole('button', { name: 'Refresh all' }).click()
+    await toasts.first().waitFor({ timeout: 5000 }).catch(() => check(false, 'gescheiterte Aktion bleibt nach dem Schließen der Meldung stumm'))
+    await page.waitForTimeout(1000)
+    // Bei noch offener Meldung bleibt es trotz neuer Aktion bei einer.
+    await page.getByRole('button', { name: 'Refresh all' }).click()
+    await page.waitForTimeout(1500)
+    check(await toasts.count() === 1, `nach einer weiteren Aktion stehen ${await toasts.count()} Meldungen da`)
+
+    // Ohne weiteren Klick: Die Abfrage läuft alle 15 s.
+    const reloaded = page.waitForResponse((response) => response.url().endsWith('/instruments') && response.ok(), { timeout: 40000 })
+      .catch(() => null)
+    state.server = await startServer(state.dataDir, dist, Number(new URL(state.server.base).port))
+    check(await reloaded, 'Übersicht lädt nach der Erholung nicht neu')
+    await settle(page)
+    check(await toasts.count() === 0, `nach der Erholung steht noch: ${JSON.stringify(await toasts.allInnerTexts())}`)
+    check(await page.locator('tbody tr').count() === before, 'Übersicht ist nach der Erholung nicht vollständig')
+    check((await page.locator('.ux-statusbar').innerText()).includes('Online'), 'Statuszeile meldet die Erholung nicht')
+    await ctx.shot(page, 'recovered')
   })
 
   // Nur mit DB_COPY und EXPECTED aus `scripts/compare_database_versions.py`

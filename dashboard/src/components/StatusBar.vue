@@ -5,18 +5,16 @@ import { tabHref } from '../composables/useHashTab'
 import { useI18n } from 'vue-i18n'
 import { UxStatusBar, type BackendState } from '@mmit/ux-foundation'
 
-import type { HealthStatus } from '../composables/useHealth'
-
 /**
  * Die Statuszeile dieser App.
  *
  * Aussehen und Aufbau liefert das Fundament (`UxStatusBar`). Hier bleibt die
- * Verdrahtung: wie der Gesundheitszustand des Backends heißt und wie er auf
- * die drei Zustände abgebildet wird, die eine Statuszeile kennt.
+ * Verdrahtung: wie der Zustand des Backends heißt und was im Kontext steht.
  */
 const props = defineProps<{
-  status: HealthStatus
-  version: string | null
+  state: BackendState
+  /** Version des laufenden Backends; leer, solange keine bekannt ist. */
+  version: string
   /** Anzahl der geführten Papiere — der aktive Kontext dieser App. */
   instrumentCount?: number
   /** Die einsatzbereite Kurskette in Rangfolge; leer, wenn keine bekannt ist. */
@@ -29,17 +27,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-/*
- * Der Gesundheitszustand der App heißt anders als der Zustand, den eine
- * Statuszeile kennt: `degraded` ist ein Prüfen, `down` ein Ausfall. Die
- * Abbildung steht hier und nicht im Paket — wie eine App ihre Gegenstelle
- * nennt, weiß nur sie.
- */
-const backendState = computed<BackendState>(() => {
-  if (props.status === 'ok') return 'online'
-  if (props.status === 'degraded') return 'checking'
-  return 'offline'
-})
+/** Vor der ersten Prüfung steht dasselbe da wie während ihr. */
+const stateLabel = computed(() => t(`status.${props.state === 'unknown' ? 'checking' : props.state}`))
 
 /*
  * Der Kontext ist **eine** Zeile aus mehreren Angaben. Fehlt eine Angabe, fällt sie samt ihrem Trenner weg — ein
@@ -72,8 +61,8 @@ const context = computed(() => {
     :repository-label="t('links.repo')"
     :context="context"
     :version="version ? t('status.version', { version }) : ''"
-    :backend-state="backendState"
-    :backend-state-label="t(`status.${status}`)"
+    :backend-state="state"
+    :backend-state-label="stateLabel"
     @backend-click="emit('open-status')"
   />
 </template>

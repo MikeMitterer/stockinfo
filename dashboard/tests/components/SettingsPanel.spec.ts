@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { NButton, NSelect, NTabs } from 'naive-ui'
+import { NSelect, NTabs } from 'naive-ui'
 
 import SettingsPanel from '../../src/components/SettingsPanel.vue'
 import type { SettingsTab } from '../../src/types'
@@ -79,13 +79,15 @@ describe('SettingsPanel', () => {
 
   it('setzt die Sprache über den Sprach-Block und behält die Reiter-Markierung', async () => {
     const wrapper = mountPanel('language')
-    const enBtn = wrapper
-      .findAllComponents(NButton)
-      .find((button) => button.text() === 'Englisch')!
+    const languages = () => wrapper.get('[role="group"][aria-label="Sprache"], [role="group"][aria-label="Language"]').findAll('button')
+    const active = () => languages().filter((button) => button.attributes('aria-pressed') === 'true').map((button) => button.text())
+    expect(active()).toEqual(['Deutsch'])
 
-    await enBtn.trigger('click')
+    await languages().find((button) => button.text() === 'Englisch')!.trigger('click')
 
     expect(i18n.global.locale.value).toBe('en')
+    expect(localStorage.getItem('stockinfo-lang')).toBe('en')
+    expect(active()).toEqual(['English'])
     // Der Marker bleibt am Sprach-Reiter — er kommt aus der Prop, nicht aus
     // einer Messung, und verrutscht deshalb beim Sprachwechsel nicht.
     expect(wrapper.findComponent(NTabs).props('value')).toBe('language')
@@ -100,12 +102,12 @@ describe('SettingsPanel', () => {
     expect(wrapper.find('a[href$="/LICENSE.de.txt"]').exists()).toBe(true)
     expect(wrapper.find('a[href$="/LICENSING.md"]').exists()).toBe(true)
     expect(wrapper.find('a[href="https://www.mangolila.at/impressum/haftungsausschluss-disclaimer-finanzinhalte/"]').exists()).toBe(true)
-    const address = wrapper.get('address.about__address')
+    const address = wrapper.get('address')
     expect(address.text()).toContain('MangoLila GmbH')
     expect(address.text()).toContain('Dorfstraße 112')
     expect(address.text()).toContain('6363 Westendorf')
     expect(address.text()).toContain('Österreich')
-    expect(wrapper.get('.about__brand img').attributes('src')).toContain('mangolila-logo-dark.png')
+    expect(wrapper.get('.ux-about__logo img').attributes('src')).toContain('mangolila-logo-dark.png')
     expect(wrapper.get('a[href="https://www.mangolila.at/"]').text()).toBe('www.mangolila.at')
   })
 
@@ -115,7 +117,7 @@ describe('SettingsPanel', () => {
     useTheme().setTheme('paper')
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.get('.about__brand img').attributes('src')).toContain('mangolila-logo-light.png')
+    expect(wrapper.get('.ux-about__logo img').attributes('src')).toContain('mangolila-logo-light.png')
   })
 
   it('wechselt im offenen About-Reiter Text und Lizenzziel auf Englisch', async () => {
@@ -127,6 +129,6 @@ describe('SettingsPanel', () => {
     expect(wrapper.text()).toContain('Data may be missing, outdated or incorrect')
     expect(wrapper.find('a[href$="/LICENSE"]').exists()).toBe(true)
     expect(wrapper.find('a[href$="/LICENSE.de.txt"]').exists()).toBe(false)
-    expect(wrapper.get('address.about__address').text()).toContain('Austria')
+    expect(wrapper.get('address').text()).toContain('Austria')
   })
 })

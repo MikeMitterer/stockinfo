@@ -28,7 +28,7 @@ const PROBE_STATUS: readonly number[] = [503]
  * Der **eine** Transportweg zur API.
  *
  * @param path - Pfad hinter `API_BASE_URL`.
- * @param init - Methode und Körper.
+ * @param init - Methode, Körper und Abbruchsignal.
  * @param alsoOk - Statuscodes, die trotz `!ok` als Antwort gelten.
  * @returns Der decodierte Körper; `undefined` bei `204`.
  */
@@ -52,7 +52,7 @@ async function request<T>(
 }
 
 export const apiClient = {
-  get: <T>(path: string): Promise<T> => request<T>(path),
+  get: <T>(path: string, signal?: AbortSignal): Promise<T> => request<T>(path, { signal }),
   /** Für die Diagnosewege: `503` ist dort eine Antwort, siehe `PROBE_STATUS`. */
   probe: <T>(path: string): Promise<T> => request<T>(path, undefined, PROBE_STATUS),
   post: <T>(path: string, body?: unknown): Promise<T> =>
