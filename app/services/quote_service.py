@@ -372,18 +372,11 @@ class QuoteService:
           Missverständnis: Eine reine Kursquelle liefert überhaupt keine
           Metadaten, und ihr Name gehört deshalb nicht in dieses Feld.
 
-        **Gemessen, und es entscheidet die Sache:** Seit T-23 setzt
-        `QuoteAdapter` auf der `RawQuote` weder `name` noch `type` noch
-        `exchange` — der Vertragstyp `Quote` hat diese Felder nicht. Der
-        Kursweg trägt also in **keinem** Profil etwas zum Metadatenstand bei.
-        Ihn hier zu nennen wäre immer falsch, nicht nur manchmal.
-
         Deshalb steht hier eine **Bedingung** und keine Konstante: Die
         Kursquelle wird genannt, *wenn* ihre Antwort Metadaten trug — und sonst
-        nicht. Heute trägt sie keine, die Antwort ist also ``None`` und die
-        Metadatenquelle setzt sie in `_enrich`. Liefert eine Anbindung später
-        wieder Name oder Gattung, folgt die Herkunft von selbst, ohne dass
-        jemand daran denken muss.
+        nicht. Über den Plugin-Vertrag ist das höchstens der Name (T-167),
+        etwa von yfinance; eine reine Kursdatei nennt keinen. Trägt danach die
+        Metadatenquelle Kennzahlen bei, setzt `_enrich` ihren Namen ein.
 
         **Gefragt wird die Antwort, nicht der Anbieter.** In einer Kaskade
         sind das zwei verschiedene Dinge: Fällt die erste Quelle durch,
@@ -650,11 +643,11 @@ class QuoteService:
         # könnte. Für ein Paar und eine ISIN-only-Anleihe gibt es aus dem
         # Symbol ohnehin nichts abzuleiten.
         derived_ticker, derived_mic = split_symbol(symbol)
-        # **Der Name reist seit T-38 mit, und ohne ihn wäre jeder Refresh ein
+        # **Der Name reist seit T-38 mit, und ohne ihn wäre mancher Refresh ein
         # 502.** Dieser Weg löst bewusst *nicht* auf — er kennt das Papier ja
-        # schon. Damit gibt es hier niemanden mehr, der einen Namen liefern
-        # könnte: Die Kursquelle trägt ihn nach dem Vertrag nicht, und
-        # `require_core_values` verlangt ihn seit T-38.
+        # schon. Nennt auch die Kursquelle keinen Namen (er ist im Vertrag
+        # freiwillig), gäbe es sonst keinen, und `require_core_values`
+        # verlangt ihn seit T-38.
         #
         # Er kommt deshalb von dort, wo er steht: aus der gespeicherten Zeile,
         # genau wie `instrument_type` daneben. Das ist keine neue Quelle,

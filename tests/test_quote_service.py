@@ -797,12 +797,11 @@ def test_die_herkunft_nennt_die_metadatenquelle_und_nicht_die_kursquelle() -> No
 
 
 def test_ohne_metadatenbeitrag_bleibt_die_herkunft_leer() -> None:
-    """Seit T-23 trägt der Kursweg **nie** Metadaten — dann gibt es keine Herkunft.
+    """Trägt der Kursweg keine Metadaten, gibt es keine Herkunft.
 
-    `QuoteAdapter` setzt auf der `RawQuote` weder `name` noch `type` noch
-    `exchange`; der Vertragstyp `Quote` hat diese Felder gar nicht. Eine
-    NamedQuoteSource zu nennen wäre deshalb immer falsch, nicht nur manchmal — und
-    ein erfundener Ersatzname erst recht.
+    Der Normalfall einer reinen Kursdatei: Der Name ist in `Quote` freiwillig,
+    Gattung und Börse kennt der Vertragstyp nicht. Die Kursquelle hier zu
+    nennen wäre falsch, ein erfundener Ersatzname erst recht.
     """
     without_metadata = RawQuote(
         symbol="RY.TO",

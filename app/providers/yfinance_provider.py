@@ -57,7 +57,9 @@ class YFinanceProvider:
             quote_time=self._quote_time(info),
             currency=self._fast_attr(fast, "currency"),
             volume=self._as_int(self._fast_attr(fast, "last_volume")),
-            name=info.get("longName") or info.get("shortName"),
+            # `shortName` ist gekürzt und auf feste Breite gefüllt („Apple Inc.
+            #      R“); ohne `longName` ist der Name aus der Auflösung der bessere.
+            name=info.get("longName"),
             type=QUOTE_TYPE_MAP.get(quote_type),
             exchange=self._fast_attr(fast, "exchange"),
             isin=self._safe_isin(ticker),
