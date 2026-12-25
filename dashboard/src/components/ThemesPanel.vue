@@ -36,6 +36,7 @@ const labels = computed(
       :current="current"
       :labels="labels"
       :active-label="t('themes.active')"
+      :group-label="t('themes.title')"
       @select="setTheme"
     />
   </section>
