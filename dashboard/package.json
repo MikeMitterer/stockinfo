@@ -14,7 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@mmit/ux-foundation": "^0.11.0",
+    "@mmit/ux-foundation": "^0.12.0",
     "chart.js": "^4.4.3",
     "consola": "^3.2.3",
     "naive-ui": "^2.44.1",
