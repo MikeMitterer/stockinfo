@@ -822,12 +822,14 @@ try {
       await page.waitForTimeout(200)
       const pending = page.locator('.n-base-select-menu:visible .n-base-select-option--pending')
       const atCurrency = async () => (await pending.count()) > 0 && (await pending.first().innerText()).trim() === currency
-      // Erst abwärts, dann aufwärts: Die Liste springt am Ende nicht zurück.
-      for (const key of ['ArrowDown', 'ArrowUp']) {
-        for (let step = 0; step < 120 && !(await atCurrency()); step += 1) await page.keyboard.press(key)
-        if (await atCurrency()) break
+      // Nach jeder Taste ein Bild abwarten: Die Liste zeichnet erst dann nach,
+      // sonst läuft die gesuchte Währung ungesehen durch. Am Ende beginnt sie
+      // wieder von vorn, abwärts genügt also.
+      for (let step = 0; step < 60 && !(await atCurrency()); step += 1) {
+        await page.keyboard.press('ArrowDown')
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       }
-      check((await pending.first().innerText()).trim() === currency, `${currency} nicht in der Auswahl ${label}`)
+      check(await atCurrency(), `${currency} nicht in der Auswahl ${label}`)
       await page.keyboard.press('Enter')
       await page.waitForTimeout(300)
     }
@@ -860,7 +862,7 @@ try {
 
   await way('W12', 'Einstellungen', {}, async (ctx) => {
     let page = await ctx.page('/#/settings?tab=appearance')
-    const theme = page.locator('.ux-themepicker__tile', { hasText: 'Paper' })
+    const theme = page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Paper' })
     await theme.click()
     await settle(page)
     const chosen = await page.locator('html').getAttribute('data-theme')
@@ -893,6 +895,15 @@ try {
     await page.goBack()
     await settle(page)
     check(page.url().endsWith('#/settings?tab=language'), `Zurück führt nicht zum vorigen Reiter: ${page.url()}`)
+    // Reiter mit der Tastatur wechseln; der Fokus geht mit.
+    await page.getByRole('tab', { name: 'Sprache' }).press('End')
+    await settle(page)
+    check(page.url().endsWith('#/settings?tab=about'), `Taste „Ende“ führt nicht zum letzten Reiter: ${page.url()}`)
+    check(await page.getByRole('tab', { name: 'About' }).evaluate((tab) => tab === document.activeElement),
+      'Fokus steht nach dem Wechsel per Tastatur nicht auf dem Reiter')
+    await ctx.shot(page, 'tab-focus')
+    await page.goBack()
+    await settle(page)
     await page.reload()
     await settle(page)
     check((await page.locator('nav, header').first().innerText()).includes('Einstellungen'), 'Deutsch übersteht das Neuladen nicht')
