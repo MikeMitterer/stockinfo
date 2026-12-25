@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCheckbox, NModal } from 'naive-ui'
+import { NButton, NCheckbox } from 'naive-ui'
+import { UxConfirmDialog } from '@mmit/ux-foundation'
 
 import { errorDetailText } from '../api/reason'
 import { useBackups } from '../composables/useBackups'
@@ -24,9 +25,9 @@ const chosen = ref<BackupEntry | null>(null)
 /**
  * Ob der Dialog offen ist — **getrennt** von der gewählten Sicherung.
  *
- * Das Ausblenden läuft als Übergang; würde die Auswahl schon beim Schließen
- * geleert, stünde der Text während der Blende ohne seinen Namen da. Sie fällt
- * deshalb erst, wenn der Dialog weg ist.
+ * Das Ausblenden läuft als Übergang; würde die Auswahl beim Schließen
+ * geleert, stünde der Text während der Blende ohne seinen Namen da. Sie bleibt
+ * deshalb stehen, bis die nächste Sicherung gewählt wird.
  */
 const open = ref<boolean>(false)
 /** Das ausdrückliche Übergehen einer abweichenden Quellenlage. */
@@ -128,17 +129,13 @@ function humanSize(bytes: number): string {
       <p v-else class="hint">{{ t('backups.empty') }}</p>
     </div>
 
-    <NModal
-      :show="open"
-      preset="dialog"
+    <UxConfirmDialog
+      v-model:show="open"
       :title="t('backups.confirmTitle')"
-      :positive-text="t('backups.confirmYes')"
-      :positive-button-props="{ disabled: blocked }"
-      :negative-text="t('backups.confirmNo')"
-      @positive-click="confirm"
-      @negative-click="open = false"
-      @close="open = false"
-      @after-leave="chosen = null"
+      :confirm-label="t('backups.confirmYes')"
+      :cancel-label="t('backups.confirmNo')"
+      :confirm-disabled="blocked"
+      @confirm="confirm"
     >
       <p>{{ t('backups.confirmBody', { name: chosen?.name }) }}</p>
       <!-- Der Neustart steht **vor** der Entscheidung, nicht in der Antwort. -->
@@ -146,7 +143,7 @@ function humanSize(bytes: number): string {
       <NCheckbox v-if="chosen && !chosen.compatible" v-model:checked="force">
         {{ t('backups.forceLabel', { reason: describeReason(chosen.reason!) }) }}
       </NCheckbox>
-    </NModal>
+    </UxConfirmDialog>
   </section>
 </template>
 
@@ -162,5 +159,5 @@ function humanSize(bytes: number): string {
 .backups__state { margin: 0.5rem 0; }
 .backups__state--pending { font-weight: 600; }
 .backups__state--error { color: $color-danger; }
-.backups__restart { font-weight: 600; }
+.backups__restart { margin: 0.5rem 0; font-weight: 600; }
 </style>

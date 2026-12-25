@@ -20,13 +20,3 @@ export function useLastShown<T>(source: () => T | null, onShow?: (value: T) => v
   }, { immediate: true })
   return shown
 }
-
-/**
- * Setzt den Fokus auf eine Naive-Komponente, etwa „Abbrechen" — damit ein
- * versehentliches Enter nichts bestätigt. Erst nach der Einblendung aufrufen,
- * vorher steht das Element noch nicht im Dokument.
- */
-export function focusComponent(target: Ref<{ $el?: unknown } | null>): void {
-  const element = target.value?.$el as HTMLElement | undefined
-  element?.focus()
-}

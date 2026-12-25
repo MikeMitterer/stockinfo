@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { UxAppShell, UxTopProgress, useMinimumDuration, useNotifier } from '@mmit/ux-foundation'
+import { I18nT, useI18n } from 'vue-i18n'
+import { UxAppShell, UxConfirmDialog, UxTopProgress, useMinimumDuration, useNotifier } from '@mmit/ux-foundation'
 
 import AnalysisPanel from './AnalysisPanel.vue'
 import AppHeader from './AppHeader.vue'
-import ConfirmDeleteDialog from './ConfirmDeleteDialog.vue'
-import ConfirmExchangeDialog from './ConfirmExchangeDialog.vue'
 import ExchangesPanel from './ExchangesPanel.vue'
 import FxPanel from './FxPanel.vue'
 import HistoryChart from './HistoryChart.vue'
@@ -17,6 +15,7 @@ import StatusBar from './StatusBar.vue'
 import Toolbar from './Toolbar.vue'
 import { useBackendState, useOwnFailure } from '../composables/useBackendState'
 import { useDaily } from '../composables/useDaily'
+import { useLastShown } from '../composables/useDialog'
 import { useEnvironment } from '../composables/useEnvironment'
 import { useExchanges } from '../composables/useExchanges'
 import { useHashTab } from '../composables/useHashTab'
@@ -78,6 +77,10 @@ const selectedRange = ref<RangeKey>('intraday')
 const refreshingSymbol = ref<string | null>(null)
 const jsonItem = ref<InstrumentSummary | null>(null)
 const pendingRemoval = ref<InstrumentSummary | null>(null)
+
+// Den Inhalt der Rückfragen bis zum Ende der Ausblendung behalten.
+const shownRemoval = useLastShown(() => pendingRemoval.value)
+const shownIntake = useLastShown(() => pendingIntake.value)
 
 const selectedSymbol = computed(() => selectedItem.value?.symbol ?? null)
 const selectedCurrency = computed(() => selectedItem.value?.latest_currency ?? null)
@@ -250,7 +253,7 @@ async function onRefreshOne(item: InstrumentSummary): Promise<void> {
 }
 
 // Löschen ist unwiderruflich (Kurshistorie geht mit verloren) — daher erst Rückfrage
-// im ConfirmDeleteDialog, bevor tatsächlich gelöscht wird (T-11i).
+// im UxConfirmDialog, bevor tatsächlich gelöscht wird (T-11i).
 function onRemove(item: InstrumentSummary): void {
   pendingRemoval.value = item
 }
@@ -344,12 +347,46 @@ function closeChart(): void {
     </div>
 
     <JsonModal :item="jsonItem" @close="jsonItem = null" />
-    <ConfirmExchangeDialog :decision="pendingIntake?.decision ?? null" :identifier="pendingIntake?.identifier ?? ''" :busy="busy" @confirm="onConfirmAdd" @cancel="cancelAdd" />
-  <ConfirmDeleteDialog
-      :item="pendingRemoval"
+
+    <UxConfirmDialog
+      :show="pendingIntake !== null"
+      :title="t('confirmExchange.title')"
+      :confirm-label="t('confirmExchange.confirm')"
+      :cancel-label="t('table.cancel')"
+      :busy="busy"
+      @confirm="onConfirmAdd"
+      @cancel="cancelAdd"
+    >
+      <div v-if="shownIntake" class="question">
+        <I18nT keypath="confirmExchange.found" tag="p">
+          <template #identifier><strong>{{ shownIntake.identifier }}</strong></template>
+          <template #exchange><strong>{{ shownIntake.decision.preferred.name }}</strong></template>
+        </I18nT>
+        <I18nT keypath="confirmExchange.alternative" tag="p">
+          <template #exchange><strong>{{ shownIntake.decision.exchange }}</strong></template>
+          <template #currency><strong>{{ shownIntake.decision.currency }}</strong></template>
+        </I18nT>
+      </div>
+    </UxConfirmDialog>
+
+    <UxConfirmDialog
+      :show="pendingRemoval !== null"
+      :title="t('confirmDelete.title')"
+      :confirm-label="t('table.remove')"
+      :cancel-label="t('table.cancel')"
+      danger
       @confirm="confirmRemoval"
       @cancel="pendingRemoval = null"
-    />
+    >
+      <div v-if="shownRemoval" class="question">
+        <p class="question__item">
+          <strong>{{ shownRemoval.name }}</strong>
+          <span class="question__detail mono">{{ shownRemoval.symbol }}</span>
+        </p>
+        <p class="question__detail">{{ t('confirmDelete.history', shownRemoval.history_count) }}</p>
+        <p class="question__detail">{{ t('confirmDelete.irreversible') }}</p>
+      </div>
+    </UxConfirmDialog>
   </UxAppShell>
 </template>
 
@@ -386,6 +423,24 @@ function closeChart(): void {
 
   // Bei offenem Chart-Dock: Platz lassen, damit das Tabellenende erreichbar bleibt
   &.with-dock { padding-bottom: calc(30vh + 7rem); }
+}
+
+/* Inhalt der Rückfragen; Rahmen und Knöpfe bringt `UxConfirmDialog` mit. */
+.question {
+  display: grid;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+
+  p { margin: 0; }
+
+  &__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  &__detail { @include muted(var(--font-sm)); }
 }
 
 .chart-dock {

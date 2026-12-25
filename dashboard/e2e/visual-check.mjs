@@ -280,6 +280,32 @@ function row(page, text) {
   return page.locator('tbody tr', { hasText: text }).first()
 }
 
+/** Ein versehentliches Enter soll eine Rückfrage abbrechen, nicht bestätigen. */
+async function checkCancelFocused(dialog) {
+  await dialog.waitFor()
+  // Der Fokus wandert erst nach der Einblendung auf den Knopf.
+  await dialog.page().waitForTimeout(600)
+  const focused = await dialog.getByRole('button', { name: 'Cancel' })
+    .evaluate((button) => button === document.activeElement)
+  check(focused, 'Rückfrage: Der Fokus liegt nicht auf „Cancel“')
+}
+
+/** Enter auf „Cancel“, Escape und ein Klick daneben schließen die Rückfrage, jedes für sich. */
+async function checkCancellations(dialog, open) {
+  const page = dialog.page()
+  const cancellations = {
+    Enter: () => page.keyboard.press('Enter'),
+    Escape: () => page.keyboard.press('Escape'),
+    'Klick daneben': () => page.mouse.click(5, 400),
+  }
+  for (const [name, cancel] of Object.entries(cancellations)) {
+    await open()
+    await checkCancelFocused(dialog)
+    await cancel()
+    await dialog.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => check(false, `${name} schließt die Rückfrage nicht`))
+  }
+}
+
 /**
  * Der Balken steht unter dem aktiven Reiter, „About“ rechts abgesetzt.
  *
@@ -472,6 +498,41 @@ try {
       .catch(() => check(false, 'Meldung schließt nicht über die Tastatur'))
     await german.context().close()
     check(await page.locator('tbody tr').count() === PAPERS.length, 'Fehlversuch hat die Übersicht verändert')
+    // Die Offline-Quelle kennt je Papier nur eine Börse; die Rückfrage dazu
+    // kommt deshalb aus einer vorgegebenen Antwort, das Speichern verzögert.
+    const suggestion = {
+      status: 'confirmation_required', name: 'Vanguard', exchange: 'NYSE Arca', currency: 'CHF',
+      identity: { kind: 'listed', ticker: 'VTI', mic: 'ARCX', isin: 'US9229087690' },
+      preferred: { mic: 'XETR', name: 'Xetra', currency: 'EUR' },
+    }
+    const confirmed = []
+    await page.route('**/instruments/intake', async (route) => {
+      const listing = route.request().postDataJSON().confirmed_listing
+      if (listing) {
+        confirmed.push(listing)
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+      }
+      await route.fulfill({ json: suggestion })
+    })
+    await input.fill('vti.arcx')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    const question = page.getByRole('dialog', { name: 'Found on another exchange' })
+    await checkCancelFocused(question)
+    check((await question.innerText()).includes('I suggest NYSE Arca in CHF'), 'Rückfrage nennt die andere Börse nicht')
+    await ctx.shot(page, 'other-exchange')
+    await question.getByRole('button', { name: 'Accept' }).click()
+    await page.keyboard.press('Escape')
+    await page.mouse.click(5, 400)
+    await page.waitForTimeout(600)
+    check(await question.isVisible(), 'Rückfrage schließt, während gespeichert wird')
+    check(await question.getByRole('button', { name: 'Cancel' }).isDisabled(), '„Cancel“ ist während des Speicherns frei')
+    await page.waitForTimeout(1200)
+    await page.keyboard.press('Escape')
+    await question.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => check(false, 'Escape schließt die Rückfrage nach dem Speichern nicht'))
+    await page.waitForTimeout(300)
+    await page.unroute('**/instruments/intake')
+    check(JSON.stringify(confirmed) === JSON.stringify([suggestion.identity]),
+      `bestätigt wurde nicht genau einmal das gezeigte Listing: ${JSON.stringify(confirmed)}`)
   })
 
   await way('W3', 'Übersicht', {}, async (ctx) => {
@@ -687,16 +748,23 @@ try {
   await way('W8', 'Löschen', {}, async (ctx) => {
     const page = await ctx.page('/')
     const target = 'APC.DE'
-    await row(page, target).getByTitle('Delete').click()
-    await page.waitForTimeout(400)
-    const dialog = page.getByRole('dialog')
-    check((await dialog.innerText()).includes('price point'), 'Löschdialog nennt die Kurspunkte nicht')
-    await ctx.shot(page, 'dialog')
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Delete asset?' })
+    const ask = () => row(page, target).getByTitle('Delete').click()
+    await checkCancellations(dialog, ask)
     await settle(page)
     check(await row(page, target).count() === 1, 'Abbrechen hat gelöscht')
-    await row(page, target).getByTitle('Delete').click()
-    await page.waitForTimeout(400)
+    await ask()
+    await checkCancelFocused(dialog)
+    check((await dialog.innerText()).includes('price point'), 'Löschdialog nennt die Kurspunkte nicht')
+    const colors = await dialog.getByRole('button', { name: 'Delete' }).evaluate((button) => {
+      const probe = document.body.appendChild(document.createElement('i'))
+      probe.style.color = 'rgb(var(--status-out))'
+      const danger = getComputedStyle(probe).color
+      probe.remove()
+      return { button: getComputedStyle(button).backgroundColor, danger }
+    })
+    check(colors.button === colors.danger, `„Delete“ trägt ${colors.button} statt der Fehlerfarbe ${colors.danger}`)
+    await ctx.shot(page, 'dialog')
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
     await settle(page)
     check(await row(page, target).count() === 0, 'Bestätigen hat nicht gelöscht')
@@ -879,10 +947,41 @@ try {
     await page.getByRole('button', { name: 'Back up now' }).click()
     await settle(page)
     check(await page.locator('.backups__table tbody tr').count() === 1, 'Sicherung erscheint nicht in der Liste')
+    const dialog = page.getByRole('dialog', { name: 'Restore?' })
+    const schedule = dialog.getByRole('button', { name: 'Schedule' })
+    const restores = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().includes('/restore')) restores.push(request.url())
+    })
+
+    // Eine Sicherung mit fremder Quellenlage gibt es hier nur als Antwort.
+    await page.route('**/backups', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      const list = await (await route.fetch()).json()
+      const reason = { code: 'backup_data_version_differ', params: {}, differences: [{ field: 'example', theirs: ['1'], ours: ['2'] }] }
+      await route.fulfill({ json: { ...list, backups: list.backups.map((entry) => ({ ...entry, compatible: false, reason })) } })
+    })
+    await page.reload()
+    await settle(page)
     await page.getByRole('button', { name: 'Restore' }).first().click()
-    await page.waitForTimeout(400)
+    await checkCancelFocused(dialog)
+    check(await schedule.isDisabled(), 'Unpassende Sicherung lässt sich ohne Häkchen vormerken')
+    await ctx.shot(page, 'confirm-blocked')
+    await dialog.getByRole('checkbox').click()
+    check(await schedule.isEnabled(), 'Häkchen gibt „Schedule“ nicht frei')
+    await ctx.shot(page, 'confirm-forced')
+    await page.unroute('**/backups')
+    await page.reload()
+    await settle(page)
+
+    const ask = () => page.getByRole('button', { name: 'Restore' }).first().click()
+    await checkCancellations(dialog, ask)
+    check(restores.length === 0, 'Abbrechen hat eine Wiederherstellung vorgemerkt')
+    await ask()
+    await checkCancelFocused(dialog)
+    check((await dialog.innerText()).includes('restart'), 'Rückfrage nennt den Neustart nicht')
     await ctx.shot(page, 'confirm')
-    await page.getByRole('button', { name: 'Schedule' }).click()
+    await schedule.click()
     await settle(page)
     check((await page.locator('.backups__state--pending').innerText()).includes('restart is pending'),
       'vorgemerkte Wiederherstellung wird nicht angekündigt')
