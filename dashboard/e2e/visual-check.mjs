@@ -330,6 +330,106 @@ async function checkSettingsTabs(page, when) {
   check(place.gaps.at(-1) > 3 * Math.max(...place.gaps.slice(0, -1)), `${when}: „About“ steht nicht abgesetzt: ${place.gaps}`)
 }
 
+/**
+ * Der Tastaturrahmen des fokussierten Reiters: an allen vier Seiten zu sehen,
+ * frei von der Beschriftung.
+ *
+ * Gemessen am Bild mit und ohne Fokus. Stile allein sagen nicht, ob die
+ * Reiterleiste oder ein Behälter der App den Rahmen abschneidet.
+ */
+async function checkTabFocusRing(page, name) {
+  const tab = page.getByRole('tab', { name })
+  const margin = 12
+  const box = await tab.boundingBox()
+  const clip = {
+    x: Math.floor(box.x) - margin,
+    y: Math.floor(box.y) - margin,
+    width: Math.ceil(box.width) + 2 * margin,
+    height: Math.ceil(box.height) + 2 * margin,
+  }
+  const label = await tab.evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const { left, top, right, bottom } = range.getBoundingClientRect()
+    return { left, top, right, bottom }
+  })
+  const focused = await page.screenshot({ clip, animations: 'disabled' })
+  await tab.evaluate((element) => element.blur())
+  const plain = await page.screenshot({ clip, animations: 'disabled' })
+  await tab.focus()
+  const ring = await page.evaluate(async ({ images, clip, label }) => {
+    const [before, after] = await Promise.all(images.map(async (source) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${source}`
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = clip.width
+      canvas.height = clip.height
+      const drawing = canvas.getContext('2d')
+      drawing.drawImage(image, 0, 0, clip.width, clip.height)
+      return drawing.getImageData(0, 0, clip.width, clip.height).data
+    }))
+    const inner = { left: label.left - clip.x, right: label.right - clip.x, top: label.top - clip.y, bottom: label.bottom - clip.y }
+    // Je Seite die längste geänderte Linie: Zeilen über/unter, Spalten neben der Beschriftung.
+    const rows = new Array(clip.height).fill(0)
+    const columns = new Array(clip.width).fill(0)
+    let onLabel = 0
+    for (let y = 0; y < clip.height; y += 1) {
+      for (let x = 0; x < clip.width; x += 1) {
+        const at = 4 * (y * clip.width + x)
+        if (![0, 1, 2].some((channel) => Math.abs(before[at + channel] - after[at + channel]) > 24)) continue
+        const beside = x + 1 <= inner.left || x >= inner.right
+        const aboveOrBelow = y + 1 <= inner.top || y >= inner.bottom
+        if (!beside && !aboveOrBelow) onLabel += 1
+        if (!beside) rows[y] += 1
+        if (!aboveOrBelow) columns[x] += 1
+      }
+    }
+    const width = inner.right - inner.left
+    const height = inner.bottom - inner.top
+    return {
+      onLabel,
+      top: Math.max(...rows.slice(0, Math.floor(inner.top))) / width,
+      bottom: Math.max(...rows.slice(Math.ceil(inner.bottom))) / width,
+      left: Math.max(...columns.slice(0, Math.floor(inner.left))) / height,
+      right: Math.max(...columns.slice(Math.ceil(inner.right))) / height,
+    }
+  }, { images: [plain.toString('base64'), focused.toString('base64')], clip, label })
+  check(ring.onLabel === 0, `Tastaturrahmen von „${name}“ liegt auf der Beschriftung: ${JSON.stringify(ring)}`)
+  for (const side of ['top', 'right', 'bottom', 'left']) {
+    check(ring[side] > 0.9, `Tastaturrahmen von „${name}“ fehlt an der Seite ${side}: ${JSON.stringify(ring)}`)
+  }
+}
+
+async function checkNoSidewaysScroll(page, when) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  check(overflow <= 1, `${when}: ${overflow} px waagerecht zu breit`)
+}
+
+/** Öffnet jeden sichtbaren Hinweis der Seite: ganz im Bild, und die Seite rollt nicht zur Seite. */
+async function checkHintsInView(ctx, page, when) {
+  const triggers = page.locator('.ux-hint__trigger:visible')
+  const count = await triggers.count()
+  check(count > 0, `${when}: kein Hinweis zu sehen`)
+  const { width, height } = page.viewportSize()
+  for (let index = 0; index < count; index += 1) {
+    const trigger = triggers.nth(index)
+    await trigger.scrollIntoViewIfNeeded()
+    await trigger.hover()
+    const hint = page.locator('.n-tooltip:visible')
+    await hint.waitFor({ timeout: 3000 })
+    // Die Einblendung vergrößert den Hinweis; erst danach stimmt das Maß.
+    await page.waitForTimeout(400)
+    const place = await hint.boundingBox()
+    await ctx.shot(page, `${when}-hint-${index + 1}`, trigger)
+    check(place.x >= 0 && place.x + place.width <= width && place.y >= 0 && place.y + place.height <= height,
+      `${when}: Hinweis ${index + 1} ragt aus dem Bild: ${JSON.stringify(place)}`)
+    await checkNoSidewaysScroll(page, `${when}, Hinweis ${index + 1} offen`)
+    await page.mouse.move(2, 2)
+    await hint.waitFor({ state: 'hidden', timeout: 3000 })
+  }
+}
+
 /** Zählt die Bildpunkte des Diagramms in der Akzentfarbe des gesetzten Themes. */
 function accentPixels(chart) {
   return chart.evaluate((canvas) => {
@@ -902,7 +1002,15 @@ try {
     check(await page.getByRole('tab', { name: 'About' }).evaluate((tab) => tab === document.activeElement),
       'Fokus steht nach dem Wechsel per Tastatur nicht auf dem Reiter')
     await ctx.shot(page, 'tab-focus')
-    await page.goBack()
+    await checkTabFocusRing(page, 'About')
+    await page.getByRole('tab', { name: 'About' }).press('Home')
+    await settle(page)
+    const firstTab = await page.getByRole('tab').first().innerText()
+    check(await page.getByRole('tab', { name: firstTab }).evaluate((tab) => tab === document.activeElement),
+      `Taste „Pos1“ führt nicht zum ersten Reiter „${firstTab}“`)
+    await ctx.shot(page, 'tab-focus-first')
+    await checkTabFocusRing(page, firstTab)
+    await page.goto(`${state.server.base}/#/settings?tab=language`)
     await settle(page)
     await page.reload()
     await settle(page)
@@ -1087,7 +1195,8 @@ try {
 
   await way('W16', 'Schmale Ansicht', {}, async (ctx) => {
     const narrow = { viewport: { width: 390, height: 844 } }
-    for (const view of ['/#/assets', '/#/settings?tab=appearance', '/#/settings?tab=about', '/#/fx']) {
+    const hintViews = new Set(['/#/assets', '/#/exchanges', '/#/settings?tab=environment'])
+    for (const view of ['/#/assets', '/#/exchanges', '/#/settings?tab=appearance', '/#/settings?tab=environment', '/#/settings?tab=about', '/#/fx']) {
       const page = await ctx.page(view, narrow)
       if (view === '/#/assets') {
         // Schmal zeigt die Übersicht Karten; „more“ öffnet die Details.
@@ -1104,9 +1213,10 @@ try {
       const refreshAll = page.getByRole('button', { name: 'Refresh all' })
       check(await refreshAll.isVisible() && !await refreshAll.getByText('Refresh all').isVisible(),
         `${view}: schmal bleibt vom Aktualisieren-Knopf nicht genau das benannte Symbol`)
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-      check(overflow <= 1, `${view}: ${overflow} px waagerecht zu breit`)
-      await ctx.shot(page, view.replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''))
+      await checkNoSidewaysScroll(page, view)
+      const name = view.replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')
+      await ctx.shot(page, name)
+      if (hintViews.has(view)) await checkHintsInView(ctx, page, name)
       await page.context().close()
     }
   })
