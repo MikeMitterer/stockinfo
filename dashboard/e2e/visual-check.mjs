@@ -189,8 +189,8 @@ async function way(id, title, expect, body) {
   const contexts = []
   // Jeder Kontext meldet seine Fehler in dieselben Listen; Sprache und
   // Fensterbreite lassen sich je Seite wählen (W15, W16).
-  const newContext = async ({ locale = 'en-US', viewport = VIEWPORT } = {}) => {
-    const created = await browser.newContext({ viewport, colorScheme: 'dark', locale })
+  const newContext = async ({ locale = 'en-US', viewport = VIEWPORT, hasTouch = false } = {}) => {
+    const created = await browser.newContext({ viewport, colorScheme: 'dark', locale, hasTouch })
     // Ohne Netz zugesagt: Jede Anfrage an etwas anderes als 127.0.0.1 ist ein Fehler.
     created.on('request', (request) => {
       const url = request.url()
@@ -399,6 +399,51 @@ async function checkTabFocusRing(page, name) {
   for (const side of ['top', 'right', 'bottom', 'left']) {
     check(ring[side] > 0.9, `Tastaturrahmen von „${name}“ fehlt an der Seite ${side}: ${JSON.stringify(ring)}`)
   }
+}
+
+/** Drückt `key` auf dem Reiter mit Fokus: Reiter `index` ist danach gewählt und hat den Fokus samt Rahmen. */
+async function checkTabKey(page, key, index) {
+  await page.keyboard.press(key)
+  await settle(page)
+  const tab = page.getByRole('tab').nth(index)
+  const name = await tab.innerText()
+  const reached = await tab.evaluate((element) => ({
+    selected: element.getAttribute('aria-selected') === 'true',
+    focused: element === document.activeElement,
+  }))
+  check(reached.selected && reached.focused, `Taste ${key} führt nicht auf den Reiter „${name}“: ${JSON.stringify(reached)}`)
+  await checkTabFocusRing(page, name)
+}
+
+/**
+ * Hinweise am Handy: Antippen zeigt die Erklärung.
+ *
+ * Mausklick und Antippen sind absichtlich gemischt: Mit ux-foundation 0.14.0
+ * blieb das (i) nach einem Mausklick auf die Karte beim Antippen zu.
+ */
+async function checkHintsOnTap(ctx, options) {
+  const openHint = (page) => page.locator('.n-tooltip:visible')
+  let page = await ctx.page('/#/settings?tab=environment', options)
+  const address = page.url()
+  await page.locator('.ux-hint__trigger').tap()
+  await page.waitForTimeout(500)
+  check(page.url() === address, `Antippen des Hinweises verlässt die Seite: ${page.url()}`)
+  check((await openHint(page).allInnerTexts()).join().includes('default exchange'), 'Antippen zeigt die Erklärung zu „Strict exchange“ nicht')
+  await ctx.shot(page, 'tap-environment')
+  await openHint(page).getByRole('link').tap()
+  await settle(page)
+  check(page.url().endsWith('#/exchanges'), `Verweis im Hinweis führt nicht zur Börsentabelle: ${page.url()}`)
+  check(await page.locator('.exchanges').isVisible(), 'Börsentabelle ist nach dem Verweis nicht zu sehen')
+  await page.context().close()
+
+  page = await ctx.page('/#/assets', options)
+  await page.getByRole('button', { name: /more/ }).first().click()
+  await settle(page)
+  await page.locator('.drilldown .ux-hint__trigger--info').tap()
+  await page.waitForTimeout(500)
+  check(await openHint(page).count() === 1, 'Antippen des (i) öffnet den Hinweis nach einem Mausklick auf die Karte nicht')
+  await ctx.shot(page, 'tap-info')
+  await page.context().close()
 }
 
 async function checkNoSidewaysScroll(page, when) {
@@ -1010,6 +1055,10 @@ try {
       `Taste „Pos1“ führt nicht zum ersten Reiter „${firstTab}“`)
     await ctx.shot(page, 'tab-focus-first')
     await checkTabFocusRing(page, firstTab)
+    // Jeder Druck wechselt um genau einen Reiter, an den Enden im Kreis.
+    const tabCount = await page.getByRole('tab').count()
+    for (let step = 1; step <= tabCount; step += 1) await checkTabKey(page, 'ArrowRight', step % tabCount)
+    for (let step = 1; step <= tabCount; step += 1) await checkTabKey(page, 'ArrowLeft', tabCount - step)
     await page.goto(`${state.server.base}/#/settings?tab=language`)
     await settle(page)
     await page.reload()
@@ -1219,6 +1268,7 @@ try {
       if (hintViews.has(view)) await checkHintsInView(ctx, page, name)
       await page.context().close()
     }
+    await checkHintsOnTap(ctx, { ...narrow, hasTouch: true })
   })
 
   await way('W19', 'Ausfall', {
