@@ -2,6 +2,15 @@
 
 Generated from release tags and Conventional Commits.
 
+## v1.11.0+261226.1828.fed273 — 2026-12-26
+
+Node 26 als Mindestversion und im Docker-Image, Schwachstellen in den Entwicklungswerkzeugen behoben
+
+### Other changes
+
+- Node 26 als Mindestversion und im Docker-Image (T-171) (`0f85bba`)
+- Schwachstellen der Entwicklungswerkzeuge beheben (T-172) (`dc5bf27`)
+
 ## v1.10.0+261226.1612.1508e — 2026-12-26
 
 Readable instrument names from the quote source; hints open on tap and stay on screen on phones; settings tabs and hints work with the keyboard; a backend outage is reported once; dashboard built on shared ux-foundation 0.14.1 components
