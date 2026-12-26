@@ -191,7 +191,7 @@ Arbeitsdatenbank `data/` berührt es nie.
   angepasst, wenn sich ihr Verhalten ändert.
 - **Kein Make-Target, kein README-Abschnitt:** Die Prüfung ist ein Werkzeug
   für die Agenten; einem Lauf kann kein Mensch folgen. Voraussetzung ist
-  Node 24+, wie in [`docs/development.md`](docs/development.md) angegeben.
+  Node 26+, wie in [`docs/development.md`](docs/development.md) angegeben.
 - **Fenster:** Sichtbare Läufe öffnen das Browserfenster auf dem
   Hauptmonitor, links bei x = 100 px, weil dort Mikes Dock liegt (Mike,
   2026-10-02). `HEADLESS=1` bleibt für Läufe ohne Fenster.

@@ -7,7 +7,7 @@
 // erwartet; jeder andere lässt ihn scheitern. Die Arbeitsdatenbank `data/`
 // wird nie berührt, ins Netz geht keine Anfrage.
 //
-// Aufruf aus `dashboard/` (Node 24+, wegen `node:sqlite`):
+// Aufruf aus `dashboard/` (Node 26+):
 //
 //   node e2e/visual-check.mjs               # alle Wege, sichtbares Chrome
 //   HEADLESS=1 node e2e/visual-check.mjs    # ohne Fenster
@@ -152,7 +152,7 @@ function stopServer(server) {
   })
 }
 
-/** Zählt in der Datenbank der Instanz — nur lesend (`node:sqlite`, daher Node 24+). */
+/** Zählt in der Datenbank der Instanz — nur lesend. */
 function readOnlyCount(dataDir, sql) {
   const database = new DatabaseSync(join(dataDir, 'stockinfo.db'), { readOnly: true })
   try {
