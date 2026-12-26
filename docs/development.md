@@ -29,7 +29,7 @@ Installing and running the finished container is described in the
 - **make** (drives setup and start/stop of the services)
 - **overmind** and **tmux** for `make dev-up` (backend and dashboard together)
 - optional **Docker** (to run the container)
-- **Node.js 24+ with npm** (`make setup` installs the dashboard packages;
+- **Node.js 26+ with npm** (`make setup` installs the dashboard packages;
   the backend and prebuilt Docker image do not use Node.js on the host)
 - **pipx** and the **devtools** starter, installed once per machine from a
   local DevTools checkout (its install target); without it `make setup` stops
