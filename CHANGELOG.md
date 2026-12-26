@@ -2,6 +2,43 @@
 
 Generated from release tags and Conventional Commits.
 
+## v1.10.0+261226.1612.1508e — 2026-12-26
+
+Readable instrument names from the quote source; hints open on tap and stay on screen on phones; settings tabs and hints work with the keyboard; a backend outage is reported once; dashboard built on shared ux-foundation 0.14.1 components
+
+### Features
+
+- ✕ der Meldungen in der Sprache der App benennen (T-166) (`90a656b`)
+
+### Fixes
+
+- Kurse im Diagramm mit genug Nachkommastellen zeigen (T-161) (`9d19392`)
+- Ausfallmeldung nach gescheiterter Änderung erneut zeigen (T-164) (`ec24089`)
+- lesbaren Namen der Kursquelle vor dem aus OpenFIGI verwenden (T-167) (`9c703e7`)
+- Farbschema-Auswahl für Hilfstechnik benennen (T-168) (`4e114b2`)
+- langer Datenbankpfad verbreitert die Umgebungsseite am Handy nicht mehr (T-169) (`72dc0c3`)
+
+### Other changes
+
+- Einstellungsrahmen, Theme, Statuszeile und Fortschrittsleiste aus ux-foundation 0.11 (T-160) (`ace15b9`)
+- Kursverlauf über UxLineChart und UxRangeSelector aus ux-foundation (T-161) (`b5b242b`)
+- Aktualisieren-Knopf über UxRefreshButton aus ux-foundation (T-162) (`194972a`)
+- Rückfragen vor Löschen und Börsenwechsel über UxConfirmDialog (T-163) (`2273b25`)
+- Backend-Abfrage über useBackendHealth, Ausfall einmal melden (T-164) (`fc06c50`)
+- Sprachwahl über UxLanguagePicker aus ux-foundation (T-165) (`03cadf0`)
+- Über-Reiter über UxAboutPanel aus ux-foundation (T-165) (`2c13199`)
+- Rückfrage vor dem Wiederherstellen über UxConfirmDialog (T-163) (`91a8d29`)
+- ux-foundation auf 0.13.0 heben (T-168) (`c14c4ed`)
+- ux-foundation auf 0.14.0 heben (T-169) (`39ad70e`)
+- ux-foundation auf 0.14.1 heben (T-170) (`bd1a7f6`)
+
+### Documentation
+
+- Dashboard und Detailbereich auf Stand 1.9.0 (T-166) (`433835f`)
+- Bilder nach Umstellung der Rückfragen quittiert (T-163) (`d273fcf`)
+- Dashboard und Detailbereich mit lesbaren Namen (T-167) (`bbd8b58`)
+- Unraid-Bilder nach T-169 quittiert, sie zeigen die geänderte Seite nicht (T-169) (`9cd33f4`)
+
 ## v1.9.0+261129.1632.f33dd — 2026-11-29
 
 Documented test instance for consumers: local file data and network-free start; dashboard tests on Vitest 5, vue-tsc 3 and audit fixes for the dev tooling
