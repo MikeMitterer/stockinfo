@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NSelect, NTabs } from 'naive-ui'
 
 import SettingsPanel from '../../src/components/SettingsPanel.vue'
@@ -115,9 +115,12 @@ describe('SettingsPanel', () => {
     const wrapper = mountPanel('about')
 
     useTheme().setTheme('paper')
-    await wrapper.vm.$nextTick()
 
-    expect(wrapper.get('.ux-about__logo img').attributes('src')).toContain('mangolila-logo-light.png')
+    // Das Logo folgt `data-theme` über einen MutationObserver; erst nach dessen
+    // Meldung rendert Vue. Ein einzelner Tick reicht dafür nicht verlässlich.
+    await vi.waitFor(() => {
+      expect(wrapper.get('.ux-about__logo img').attributes('src')).toContain('mangolila-logo-light.png')
+    })
   })
 
   it('wechselt im offenen About-Reiter Text und Lizenzziel auf Englisch', async () => {
