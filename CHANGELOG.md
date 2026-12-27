@@ -4,7 +4,7 @@ Generated from release tags and Conventional Commits.
 
 ## v1.11.0+261226.1828.fed273 — 2026-12-26
 
-Node 26 als Mindestversion und im Docker-Image, Schwachstellen in den Entwicklungswerkzeugen behoben
+Node 26 as minimum version and in the Docker image; audit fixes for the dev tooling
 
 ### Other changes
 
