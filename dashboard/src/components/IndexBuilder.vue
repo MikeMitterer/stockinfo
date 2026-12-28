@@ -38,8 +38,9 @@ const indexOptions = computed(() => [
 ])
 
 const isCustom = computed(() => code.value === CUSTOM_INDEX)
-const index = computed(() => MSCI_INDEXES.find((entry) => entry.code === code.value))
 const number = computed(() => (isCustom.value ? ownNumber.value : code.value))
+// Über die Nummer, nicht über die Auswahl: Auch von Hand eingegeben ist sie gemessen.
+const index = computed(() => MSCI_INDEXES.find((entry) => entry.code === number.value))
 const symbol = computed(() =>
   number.value ? msciSymbol(number.value, currency.value, variant.value) : null,
 )
@@ -77,9 +78,13 @@ const parts = computed(() => [
   },
 ])
 
+const resultRef = ref<HTMLElement | null>(null)
+
+/** Übernimmt einen Vorschlag; sein Knopf verschwindet, der Fokus bleibt beim Ergebnis. */
 function apply(option: SeriesOption): void {
   currency.value = option.currency
   variant.value = option.variant
+  resultRef.value?.focus({ preventScroll: true })
 }
 
 function isDigits(value: string): boolean {
@@ -119,7 +124,7 @@ function isDigits(value: string): boolean {
       </div>
     </div>
 
-    <div class="index-builder__result">
+    <div ref="resultRef" class="index-builder__result" tabindex="-1">
       <span class="index-builder__label">{{ t('indexHelp.result') }}</span>
       <p v-if="!symbol" class="index-builder__note">{{ t('indexHelp.numberMissing') }}</p>
       <template v-else>

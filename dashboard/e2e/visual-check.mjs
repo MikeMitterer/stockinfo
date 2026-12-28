@@ -1360,8 +1360,12 @@ try {
     await builder.getByText('JPY', { exact: true }).click()
     check((await builder.locator('.index-builder__status').innerText()).includes('cannot be added'), 'Kombination ohne Kurs wird nicht gemeldet')
     await ctx.shot(page, 'no-price')
-    await builder.locator('.index-builder__suggestion').first().click()
+    await builder.locator('.index-builder__suggestion').first().focus()
+    await page.keyboard.press('Enter')
     check(await symbol.innerText() === '^990500-EUR-STRD', 'Vorschlag stellt die Auswahl nicht um')
+    await page.keyboard.press('Tab')
+    check(await builder.locator('.copy-button button').evaluate((button) => button === document.activeElement),
+      'Nach dem Vorschlag führt Tab nicht zum Clipboard-Icon')
 
     // Eigene Nummer: nur Ziffern, ohne Behauptung über ihre Kurse.
     await builder.locator('.n-select').click()

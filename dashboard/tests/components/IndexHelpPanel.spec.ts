@@ -78,10 +78,20 @@ describe('IndexHelpPanel', () => {
     await chooseIndex(panel, CUSTOM_INDEX)
     expect(panel.find('.index-builder__symbol').exists()).toBe(false)
 
-    await panel.get('.index-builder__number input').setValue('106400')
+    await panel.get('.index-builder__number input').setValue('705130')
 
-    expect(symbolOf(panel)).toBe('^106400-USD-STRD')
+    expect(symbolOf(panel)).toBe('^705130-USD-STRD')
     expect(statusOf(panel)).toContain('Nicht geprüft')
+  })
+
+  it('erkennt eine gemessene Nummer auch, wenn sie von Hand eingegeben ist', async () => {
+    const panel = mountPanel()
+    await chooseIndex(panel, CUSTOM_INDEX)
+
+    await panel.get('.index-builder__number input').setValue('891800')
+
+    expect(statusOf(panel)).toContain('Nur der aktuelle Kurs')
+    expect(panel.get('.index-builder__parts').text()).toContain('MSCI Emerging Markets')
   })
 
   it('kopiert das fertige Kürzel und bestätigt es', async () => {
