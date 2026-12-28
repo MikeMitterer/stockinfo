@@ -28,9 +28,6 @@ export const de = {
     remainder: 'Übrige',
     asOf: 'Stand: {date}',
     ownAsOf: 'Eigener Wert vom {date}',
-    emptyReason:
-      'Zu diesem ETF ist keine Gewichtung gespeichert. Meist gibt es sie nur für ETFs, ' +
-      'die in Europa aufgelegt sind. Aktualisiere das Papier, um sie neu abzufragen.',
   },
   /** Sektoren, wie die Quellen sie nennen; Unbekanntes erscheint unverändert. */
   sectors: {
@@ -158,19 +155,18 @@ export const de = {
     expandAllGroups: 'Alle Gruppen ausklappen',
   },
   chart: {
-    title: 'Kurshistorie',
     priceLabel: 'Kurs',
+    startLabel: 'Start',
+    since: 'seit {date}',
     loading: 'Lade…',
     empty: 'Keine Historie im gewählten Zeitraum.',
     single: 'Im gewählten Zeitraum gibt es erst einen Kurs: {price} ({time}).',
-    close: 'Schließen',
-    periodChange: 'Veränderung über den Zeitraum',
+    periodChange: 'Im Zeitraum',
     vsStart: 'ggü. Start',
-    canvasLabel: 'Kurshistorie {symbol}, {range}',
-    canvasLabelChange: 'Kurshistorie {symbol}, {range}: {change}',
+    canvasLabel: 'Kursverlauf {symbol}, {range}',
+    canvasLabelChange: 'Kursverlauf {symbol}, {range}: {change}',
     rangeLabel: 'Zeitraum',
     ranges: {
-      intraday: '1T',
       oneWeek: '1W',
       oneMonth: '1M',
       threeMonths: '3M',
@@ -491,7 +487,6 @@ export const de = {
     instruments: 'Instrumente konnten nicht geladen werden',
     environment: 'Environment konnte nicht geladen werden',
     exchanges: 'Börsen konnten nicht geladen werden',
-    history: 'Historie konnte nicht geladen werden',
     daily: 'Tageshistorie konnte nicht geladen werden',
     refresh: 'Refresh fehlgeschlagen',
     rawQuote: 'Abfrage fehlgeschlagen',
@@ -651,6 +646,9 @@ export const de = {
     removeOwn: 'Eigenen Wert entfernen',
   },
   drilldown: {
+    tabsLabel: 'Ansicht für {name}',
+    tabHistory: 'Kursverlauf',
+    tabInfo: 'Zusatzinfos',
     fetchedAt: 'Stand der Quelle',
     source: 'Quelle',
     sourceCalculated: 'berechnet aus Tageskursen',

@@ -1,26 +1,29 @@
 import { mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import InfoHint from '../../src/components/InfoHint.vue'
 import InstrumentCard from '../../src/components/InstrumentCard.vue'
 import { i18n } from '../../src/i18n'
 import type { InstrumentSummary } from '../../src/types'
+import { openTab, stubDrilldownBackend } from '../fixtures/drilldown'
 import { makeInstrument } from '../fixtures/instrument'
 
 function mountCard(overrides: Partial<InstrumentSummary> & { isin?: string | null } = {}) {
   return mount(InstrumentCard, {
     props: {
       item: makeInstrument(overrides),
-      selected: false, refreshing: false, saving: false,
+      refreshing: false, saving: false,
       extraetfUrl: '', yahooUrl: '',
     },
-    global: { plugins: [i18n] },
+    global: { plugins: [i18n], stubs: { HistoryChart: true } },
   })
 }
 
 beforeEach(() => {
   i18n.global.locale.value = 'de'
+  stubDrilldownBackend()
 })
+afterEach(() => { vi.unstubAllGlobals() })
 
 // Hinweis zu T-11c (Fußzeilen-Overflow bei 375px): jsdom führt kein echtes
 // Layout aus (keine Box-Maße, kein Zeilenumbruch), daher lässt sich
@@ -52,9 +55,10 @@ describe('InstrumentCard', () => {
     expect(wrapper.findComponent({ name: 'InstrumentDrilldown' }).exists()).toBe(true)
   })
 
-  it('bietet mobil dieselben Felder wie am Schreibtisch (Task 8)', async () => {
+  it('bietet mobil dieselben Felder wie am Schreibtisch', async () => {
     const wrapper = mountCard({ symbol: 'VGWL.DE' })
     await wrapper.find('.icard__toggle').trigger('click')
+    await openTab(wrapper, 'Zusatzinfos')
 
     // Derselbe Detailweg wie in der Tabelle, für dasselbe Papier.
     const details = wrapper.findComponent({ name: 'OpenDetails' })
@@ -82,11 +86,11 @@ describe('InstrumentCard', () => {
     const wrapper = mount(InstrumentCard, {
       props: {
         item: makeInstrument(),
-        selected: false, refreshing: false, saving: false,
+        refreshing: false, saving: false,
         extraetfUrl: '', yahooUrl: '',
         fieldOptions: { provider: ['Vanguard', 'iShares'] },
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [i18n], stubs: { HistoryChart: true } },
     })
     await wrapper.find('.icard__toggle').trigger('click')
 
@@ -95,25 +99,22 @@ describe('InstrumentCard', () => {
     })
   })
 
-  it('emittiert select beim Antippen der Karte', async () => {
+  it('öffnet und schließt beim Antippen des Kopfes denselben Bereich wie der Knopf', async () => {
     const wrapper = mountCard()
     await wrapper.find('.icard__head').trigger('click')
-    expect(wrapper.emitted('select')).toHaveLength(1)
+    expect(wrapper.find('.icard__toggle').attributes('aria-expanded')).toBe('true')
+    expect(wrapper.findComponent({ name: 'InstrumentDrilldown' }).exists()).toBe(true)
+    await wrapper.find('.icard__head').trigger('click')
+    expect(wrapper.findComponent({ name: 'InstrumentDrilldown' }).exists()).toBe(false)
   })
 
-  it('löst beim Aufklappen kein select aus', async () => {
-    const wrapper = mountCard()
-    await wrapper.find('.icard__toggle').trigger('click')
-    expect(wrapper.emitted('select')).toBeUndefined()
-  })
-
-  it('emittiert refresh und remove aus den Aktionen', async () => {
+  it('emittiert refresh und remove aus den Aktionen, ohne aufzuklappen', async () => {
     const wrapper = mountCard()
     await wrapper.find('.instrument-action--refresh').trigger('click')
     await wrapper.find('.instrument-action--remove').trigger('click')
     expect(wrapper.emitted('refresh')).toHaveLength(1)
     expect(wrapper.emitted('remove')).toHaveLength(1)
-    expect(wrapper.emitted('select')).toBeUndefined()
+    expect(wrapper.find('.icard__expanded').exists()).toBe(false)
   })
 
   it('bietet den ISIN-Editor, wenn keine ISIN da ist', async () => {

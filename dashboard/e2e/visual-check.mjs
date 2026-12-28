@@ -280,6 +280,21 @@ function row(page, text) {
   return page.locator('.instrument-row', { hasText: text }).first()
 }
 
+/** Wechselt im offenen Detailbereich auf den Reiter `name`. */
+async function openTab(page, name) {
+  await settle(page)
+  await page.getByRole('tab', { name, exact: true }).click()
+  await settle(page)
+}
+
+/** Dasselbe am Handy: Dort steht statt der Reiter eine Auswahlliste. */
+async function pickSection(page, card, name) {
+  await settle(page)
+  await card.locator('.ux-settings-tabs__select .n-base-selection').click()
+  await page.locator('.n-base-select-option', { hasText: name }).click()
+  await settle(page)
+}
+
 /** Der Knopf im Kopf einer Gruppe der Übersicht. */
 function groupHeader(page, label) {
   return page.locator('.group-header', { hasText: label })
@@ -462,7 +477,7 @@ async function checkHintsOnTap(ctx, options) {
 
   page = await ctx.page('/#/assets', options)
   await page.getByRole('button', { name: /more/ }).first().click()
-  await settle(page)
+  await pickSection(page, page.locator('.icard').first(), 'Details')
   await page.locator('.drilldown .ux-hint__trigger--info').tap()
   await page.waitForTimeout(500)
   check(await openHint(page).count() === 1, 'Antippen des (i) öffnet den Hinweis nach einem Mausklick auf die Karte nicht')
@@ -542,6 +557,9 @@ async function checkStoredAssets(ctx, expected, round) {
   // Eigener Kontext je Runde: Offene Verbindungen des gemeinsamen Kontexts
   // hielten den Server beim Stopp fest (gemessen: `stopServer` hing).
   const page = await ctx.page('/', {})
+  // Hier zählen die gespeicherten Details; ob die Offline-Quellen zu jedem
+  // Papier eine Kursreihe hergeben, ist nicht Gegenstand der Prüfung.
+  await page.route('**/daily?*', (route) => route.fulfill({ json: [] }))
   let detailsChecked = 0
   for (const [key, old] of Object.entries(expected)) {
     check(byKey[key] && canonical(byKey[key]) === canonical(old), `${round}: ${old.symbol} weicht von der Antwort vor der Umstellung ab`)
@@ -556,7 +574,7 @@ async function checkStoredAssets(ctx, expected, round) {
     const texts = Object.values(old.details ?? {}).map((detail) => detail.value).filter((value) => typeof value === 'string')
     if (texts.length === 0) continue
     await line.locator('td.caret-col button').click()
-    await settle(page)
+    await openTab(page, 'Details')
     const detail = await page.locator('.drilldown').first().innerText()
     for (const value of texts) check(detail.includes(value), `${round}: ${old.symbol} zeigt Detail „${value}“ nicht`)
     detailsChecked += 1
@@ -839,10 +857,15 @@ try {
     await ctx.shot(phone, 'narrow-collapsed')
   })
 
-  await way('W4', 'Detailbereich', {}, async (ctx) => {
+  // Nur die Anleihe hat in den Offline-Daten eine Kursreihe; bei den anderen
+  // antwortet der Kursverlauf mit 404 und nennt den Grund an seiner Stelle.
+  const noSeries = { status: 404, url: '/daily?period=' }
+  const noSeriesLog = /useDaily\.load/
+
+  await way('W4', 'Detailbereich', { http: [noSeries], console: [noSeriesLog] }, async (ctx) => {
     const page = await ctx.page('/')
     // Je Identitätsform die Werte aus `examples/assets-standalone.yaml`.
-    // `fields` ist der ganze Feldteil bis „Source as of“, wörtlich: Bitcoin
+    // `fields` ist der ganze Feldteil, wörtlich: Bitcoin
     // hat in der Datei keine Kurshistorie, seine Volatilität fehlt also
     // ausdrücklich („-“). Der Fonds liefert nur den Anbieter; TER und Sitz
     // stehen leer, damit W6 sie von Hand eintragen kann.
@@ -851,17 +874,26 @@ try {
       'BTC-EUR': { fields: 'Volatility (1y)\n-' },
       '^990100-USD-STRD': { fields: 'Volatility (1y)\n-' },
       DE0001102531: { fields: 'No detail fields are declared for this instrument.' },
-      DE0009848119: { fields: 'Total expense ratio (TER)\n-\nFund provider\nDWS\nFund domicile\nFund domicile\n\nSource: yaml-file' },
+      DE0009848119: { texts: ['Source: yaml-file'], fields: 'Total expense ratio (TER)\n-\nFund provider\nDWS\nFund domicile\nFund domicile' },
     }
     for (const [key, { texts = [], fields }] of Object.entries(expectations)) {
       await row(page, key).locator('td.caret-col button').click()
       await settle(page)
+      if (key === 'EUNL.DE') {
+        const reason = await page.locator('.chart').innerText()
+        check(reason.includes('Could not load daily history'), `fehlende Kursreihe ohne Grund im Kursverlauf: ${reason}`)
+        await ctx.shot(page, 'no-series')
+      }
+      const tabs = await page.getByRole('tab').allInnerTexts()
+      const wanted = key === 'EUNL.DE' ? ['Price history', 'Details', 'Countries', 'Sectors'] : ['Price history', 'Details']
+      check(JSON.stringify(tabs) === JSON.stringify(wanted), `${key}: Reiter ${JSON.stringify(tabs)} statt ${JSON.stringify(wanted)}`)
+      await openTab(page, 'Details')
       const detail = page.locator('.drilldown').first()
       check(await detail.isVisible(), `${key}: Detailbereich öffnet nicht`)
       const text = await detail.innerText()
       for (const expected of texts) check(text.includes(expected), `${key}: „${expected}“ fehlt im Detailbereich`)
       if (fields !== undefined) {
-        const shown = text.split('Source as of')[0].trim()
+        const shown = (await detail.locator('.open-details').innerText()).trim()
         check(shown === fields, `${key}: Felder „${shown.replace(/\n/g, ' | ')}“ statt „${fields.replace(/\n/g, ' | ')}“`)
       }
       check(/Source as of: [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(text), `${key}: kein Stand der Quelle im englischen Datumsformat`)
@@ -872,24 +904,24 @@ try {
     // Länder und Sektoren: übersetzte Namen, der Rest auf 100 Prozent und der
     // eigene Stand der Bestände, je Sprache.
     const weightings = {
-      'en-GB': [
-        'Countries\nAs of Jul 31, 2026\nUnited States\n70.50 %\nJapan\n5.70 %\nUnited Kingdom\n3.60 %\nCanada\n3.20 %\nOther\n17.00 %',
-        'Sectors\nAs of Jul 31, 2026\nTechnology\n34.90 %\nFinance\n16.40 %\nConsumer non-cyclicals\n10.80 %\nHealthcare\n9.60 %\nOther\n28.30 %',
-      ],
-      'de-DE': [
-        'Länder\nStand: 31.07.2026\nUSA\n70,50 %\nJapan\n5,70 %\nVereinigtes Königreich\n3,60 %\nKanada\n3,20 %\nÜbrige\n17,00 %',
-        'Sektoren\nStand: 31.07.2026\nTechnologie\n34,90 %\nFinanzen\n16,40 %\nNichtzyklischer Konsum\n10,80 %\nGesundheit\n9,60 %\nÜbrige\n28,30 %',
-      ],
+      'en-GB': {
+        Countries: 'As of Jul 31, 2026\nUnited States\n70.50 %\nJapan\n5.70 %\nUnited Kingdom\n3.60 %\nCanada\n3.20 %\nOther\n17.00 %',
+        Sectors: 'As of Jul 31, 2026\nTechnology\n34.90 %\nFinance\n16.40 %\nConsumer non-cyclicals\n10.80 %\nHealthcare\n9.60 %\nOther\n28.30 %',
+      },
+      'de-DE': {
+        Länder: 'Stand: 31.07.2026\nUSA\n70,50 %\nJapan\n5,70 %\nVereinigtes Königreich\n3,60 %\nKanada\n3,20 %\nÜbrige\n17,00 %',
+        Sektoren: 'Stand: 31.07.2026\nTechnologie\n34,90 %\nFinanzen\n16,40 %\nNichtzyklischer Konsum\n10,80 %\nGesundheit\n9,60 %\nÜbrige\n28,30 %',
+      },
     }
-    for (const [locale, expected] of Object.entries(weightings)) {
+    for (const [locale, sections] of Object.entries(weightings)) {
       const localized = await ctx.page('/', { locale })
       await row(localized, 'EUNL.DE').locator('td.caret-col button').click()
-      await settle(localized)
-      const shown = await localized.locator('.weights').allInnerTexts()
-      check(JSON.stringify(shown.map((text) => text.replace(/\n+/g, '\n'))) === JSON.stringify(expected),
-        `${locale}: Gewichtungen „${shown.join(' || ').replace(/\n+/g, ' | ')}“`)
-      await localized.locator('.weights').first().scrollIntoViewIfNeeded()
-      await ctx.shot(localized, `weights-${locale.slice(0, 2)}`)
+      for (const [name, expected] of Object.entries(sections)) {
+        await openTab(localized, name)
+        const shown = (await localized.locator('.weights').allInnerTexts()).join(' || ').replace(/\n+/g, '\n')
+        check(shown === expected, `${locale}: ${name} „${shown.replace(/\n/g, ' | ')}“`)
+        await ctx.shot(localized, `${locale.slice(0, 2)}-${name}`)
+      }
       await localized.context().close()
     }
   })
@@ -898,18 +930,23 @@ try {
     const page = await ctx.page('/')
     await row(page, 'DE0001102531').locator('td.name button').first().click()
     await settle(page)
-    const dock = page.locator('.chart-dock')
-    check(await dock.isVisible(), 'Kursverlauf öffnet nicht')
-    // Der Tagesverlauf eines frisch aufgenommenen Papiers hat einen Kurs, keine Linie.
-    const single = await dock.innerText()
-    check(/Only one price in the selected range so far: 99\.42 EUR/.test(single), `einzelner Kurs steht nicht als Text da: ${single}`)
-    await ctx.shot(page, 'single')
+    const panel = page.locator('.instrument-row', { hasText: 'DE0001102531' }).locator('xpath=following-sibling::tr[1]')
+    check(await panel.locator('.chart').isVisible(), 'Kursverlauf öffnet nicht direkt unter der Zeile')
+    check(await panel.locator('.price').innerText() === '99.42 EUR', 'aktueller Kurs fehlt im Kopf')
+    check(await panel.getByRole('button', { name: '1M' }).getAttribute('aria-pressed') === 'true', 'Vorgabe ist nicht ein Monat')
+    const ranges = await panel.getByRole('group', { name: 'Period' }).getByRole('button').allInnerTexts()
+    check(ranges.join() === '1W,1M,3M,1Y,Max', `Zeiträume: ${ranges}`)
+    await ctx.shot(page, 'open')
     // Der Verlauf der Vorlage endet am 2026-08-27; „Max“ zeigt ihn sicher.
-    await dock.getByText('Max', { exact: true }).first().click()
+    await panel.getByRole('button', { name: 'Max' }).click()
     await settle(page)
-    const chart = dock.getByRole('img', { name: 'Price history DE0001102531, Max' })
+    const chart = panel.getByRole('img', { name: 'Price history DE0001102531, Max' })
     check(await chart.isVisible(), 'Diagramm fehlt oder trägt keinen Namen')
-    check(await dock.getByRole('button', { name: 'Max' }).getAttribute('aria-pressed') === 'true', 'aktiver Zeitraum nicht gekennzeichnet')
+    check(await panel.getByRole('button', { name: 'Max' }).getAttribute('aria-pressed') === 'true', 'aktiver Zeitraum nicht gekennzeichnet')
+    const table = await page.locator('.table .scroll').evaluate((element) => ({ inner: element.clientWidth, content: element.scrollWidth }))
+    const width = (await chart.boundingBox()).width
+    check(table.content <= table.inner, `Diagramm drückt die Tabelle auseinander: ${JSON.stringify(table)}`)
+    check(width > table.inner - 80, `Diagramm nutzt die Tabellenbreite nicht: ${width} von ${table.inner} px`)
     await page.waitForTimeout(1200)
     check(await accentPixels(chart) > 200, 'kein Kurs in der Akzentfarbe gezeichnet')
     const daily = (await api(state.server, '/quote/DE0001102531/daily?period=max')).body
@@ -925,11 +962,13 @@ try {
       close: 100 + index / 20 + 4 * Math.sin(index / 15),
     }))
     await page.route('**/daily?*', (route) => route.fulfill({ json: year }))
-    await dock.getByRole('button', { name: '1Y' }).click()
+    await panel.getByRole('button', { name: '1Y' }).click()
     await settle(page)
-    const change = (await dock.locator('.change').innerText()).replace('▲ ', '')
+    const change = (await panel.locator('.period-change').innerText()).replace(/^In this period\s+▲ /, '')
     check(/^\+1\d\.\d\d %$/.test(change), `Veränderung des Jahres stimmt nicht: ${change}`)
-    const yearChart = dock.getByRole('img', { name: `Price history DE0001102531, 1Y: ${change}` })
+    check(/^▼ -\d+\.\d\d % since \d\d\/\d\d$/.test((await panel.locator('.day-change').innerText()).replace(/\s+/g, ' ')),
+      `Veränderung zum letzten Schlusskurs stimmt nicht: ${await panel.locator('.day-change').innerText()}`)
+    const yearChart = panel.getByRole('img', { name: `Price history DE0001102531, 1Y: ${change}` })
     check(await yearChart.isVisible(), 'Name des Diagramms nennt Zeitraum und Veränderung nicht')
     await page.waitForTimeout(1200)
     await ctx.shot(page, 'year-tooltip', yearChart)
@@ -938,17 +977,53 @@ try {
     await page.waitForTimeout(1200)
     check(await accentPixels(yearChart) > 200, 'nach dem Theme-Wechsel zeichnet das Diagramm nicht in den neuen Farben')
     await ctx.shot(page, 'year-ocean')
+    // Ein zweites Asset öffnet zusätzlich; ein Klick auf die Zeile schließt es wieder.
+    await row(page, 'EUNL.DE').click()
+    await settle(page)
+    check(await page.locator('.details-row').count() === 2, 'zwei Assets lassen sich nicht zugleich öffnen')
+    await ctx.shot(page, 'two-open')
+    await row(page, 'EUNL.DE').click()
+    await settle(page)
+    check(await page.locator('.details-row').count() === 1, 'Klick auf die Zeile schließt den Bereich nicht')
+    // Bei mittlerer Breite rollt die Tabelle seitlich; der Bereich bleibt im Bild.
+    const desktop = page.viewportSize()
+    const outOfView = () => page.locator('.table .scroll').evaluate((box) => {
+      const frame = box.getBoundingClientRect()
+      return ['.drilldown', '.price', '.period-change', '[role="group"]', 'canvas'].filter((selector) => {
+        const part = box.querySelector(`.details-row ${selector}`)?.getBoundingClientRect()
+        return !part || part.left < frame.left || part.right > frame.right
+      })
+    })
+    for (const width of [820, 1024]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await settle(page)
+      const scrollable = await page.locator('.table .scroll').evaluate((box) => box.scrollWidth - box.clientWidth)
+      check(width !== 820 || scrollable > 0, 'bei 820 px rollt die Tabelle nicht, die Prüfung sagt nichts aus')
+      check((await outOfView()).length === 0, `bei ${width} px außerhalb des Bilds: ${await outOfView()}`)
+      await page.locator('.table .scroll').evaluate((box) => { box.scrollLeft = box.scrollWidth })
+      check((await outOfView()).length === 0, `bei ${width} px nach dem Rollen außerhalb des Bilds: ${await outOfView()}`)
+      await page.locator('.table .scroll').evaluate((box) => { box.scrollLeft = 0 })
+      await page.waitForTimeout(1200)
+      await ctx.shot(page, `medium-${width}`)
+    }
+    await page.setViewportSize(desktop)
+    // Ein einzelner Kurs ergibt keine Linie und steht als Text da.
+    await page.route('**/daily?*', (route) => route.fulfill({ json: daily.slice(-1) }))
+    await panel.getByRole('button', { name: '1W' }).click()
+    await settle(page)
+    const single = await panel.innerText()
+    check(/Only one price in the selected range so far: 99\.42 EUR/.test(single), `einzelner Kurs steht nicht als Text da: ${single}`)
   })
 
   await way('W6', 'Manuelle Eingabe', {
-    http: [{ status: 422, url: '/instruments/' }],
-    console: [/useOverrides\.save/],
+    http: [{ status: 422, url: '/instruments/' }, noSeries],
+    console: [/useOverrides\.save/, noSeriesLog],
   }, async (ctx) => {
     const fund = 'DE0009848119'
     const open = async () => {
       const page = await ctx.page('/')
       await row(page, fund).locator('td.caret-col button').click()
-      await settle(page)
+      await openTab(page, 'Details')
       return page
     }
     const field = (page, label) => page.locator('.drilldown dl > div', { hasText: label })
@@ -1393,7 +1468,7 @@ try {
     }
   })
 
-  await way('W16', 'Schmale Ansicht', {}, async (ctx) => {
+  await way('W16', 'Schmale Ansicht', { http: [noSeries], console: [noSeriesLog] }, async (ctx) => {
     const narrow = { viewport: { width: 390, height: 844 } }
     const hintViews = new Set(['/#/assets', '/#/exchanges', '/#/settings?tab=environment'])
     for (const view of ['/#/assets', '/#/exchanges', '/#/settings?tab=appearance', '/#/settings?tab=environment', '/#/settings?tab=about', '/#/fx', '/#/help']) {
@@ -1416,18 +1491,27 @@ try {
         check(await page.locator('.drilldown').count() > 0, 'Details öffnen sich in der schmalen Ansicht nicht')
         await ctx.shot(page, 'assets-details')
         const etf = page.locator('.icard', { hasText: 'EUNL.DE' })
-        await etf.getByRole('button', { name: /more/ }).click()
+        // Der ETF hat offline keine Kursreihe — die Antwort ist hier gestellt.
+        const closes = Array.from({ length: 28 }, (_, index) => ({
+          date: `2026-08-${String(index + 1).padStart(2, '0')}`, close: 120 + index / 4, currency: 'EUR',
+        }))
+        await page.route('**/daily?*', (route) => route.fulfill({ json: closes }))
+        await etf.locator('.icard__head').click()
         await settle(page)
-        const weights = etf.locator('.weights')
-        check(await weights.count() === 2, 'Länder und Sektoren fehlen in der schmalen Ansicht')
-        await weights.last().scrollIntoViewIfNeeded()
-        await ctx.shot(page, 'assets-weights')
-        await checkNoSidewaysScroll(page, 'Länder und Sektoren')
-        await page.locator('.icard__head').first().click()
+        await etf.getByRole('button', { name: 'Max' }).click()
         await settle(page)
-        const last = await page.locator('.chart-dock').getByRole('button', { name: 'Max' }).boundingBox()
-        await ctx.shot(page, 'chart')
+        const last = await etf.getByRole('button', { name: 'Max' }).boundingBox()
         check(last.x + last.width <= 390, `Zeitraumknöpfe ragen aus dem Bild: ${JSON.stringify(last)}`)
+        await etf.evaluate((element) => element.scrollIntoView())
+        await page.waitForTimeout(1200)
+        await ctx.shot(page, 'chart')
+        await checkNoSidewaysScroll(page, 'Kursverlauf')
+        for (const [name, entry] of [['Countries', 'Japan'], ['Sectors', 'Technology']]) {
+          await pickSection(page, etf, name)
+          check((await etf.locator('.weights').innerText()).includes(entry), `${name} fehlen in der schmalen Ansicht`)
+          await checkNoSidewaysScroll(page, name)
+        }
+        await ctx.shot(page, 'assets-weights')
       }
       const refreshAll = page.getByRole('button', { name: 'Refresh all' })
       check(await refreshAll.isVisible() && !await refreshAll.getByText('Refresh all').isVisible(),

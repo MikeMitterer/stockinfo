@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { NSelect } from 'naive-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -7,8 +7,9 @@ import InfoHint from '../../src/components/InfoHint.vue'
 import InstrumentsTable from '../../src/components/InstrumentsTable.vue'
 import { useTableSort } from '../../src/composables/useTableSort'
 import { i18n } from '../../src/i18n'
+import { openTab, stubDrilldownBackend } from '../fixtures/drilldown'
 import { makeInstrument } from '../fixtures/instrument'
-import type { DetailDefinition, InstrumentSummary } from '../../src/types'
+import type { DetailDefinition, InstrumentSummary, OverrideField } from '../../src/types'
 
 const base = makeInstrument()
 const instruments = [base, makeInstrument({ symbol: 'VGWL.DE', name: 'Vanguard FTSE All-World' })]
@@ -21,41 +22,38 @@ function stubMatchMedia(compact: boolean) {
   }))
 }
 
-/** Ein Feldkatalog mit einem Textfeld — damit der Detailbereich ein Auswahlfeld zeigt. */
-function stubFieldCatalog() {
-  const provider: DetailDefinition = {
-    name: 'provider', kind: 'text', unit: null, label_en: 'Provider', label_de: 'Anbieter',
-    overridable: true, minimum: null, maximum: null, currency_required: false,
-  }
-  vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(
-    new Response(JSON.stringify({ details: [provider] }), {
-      status: 200, headers: { 'Content-Type': 'application/json' },
-    }),
-  )))
+/** Ein Textfeld im Katalog — damit der Detailbereich ein Auswahlfeld zeigt. */
+const providerField: DetailDefinition = {
+  name: 'provider', kind: 'text', unit: null, label_en: 'Provider', label_de: 'Anbieter',
+  overridable: true, minimum: null, maximum: null, currency_required: false,
 }
 
-/** Öffnet den Detailbereich der ersten Zeile und wartet auf den Feldkatalog. */
+/** Öffnet die Zusatzinfos der ersten Zeile und wartet auf den Feldkatalog. */
 async function openWithSelection() {
   stubMatchMedia(false)
-  stubFieldCatalog()
+  stubDrilldownBackend([providerField])
   const wrapper = mountTable()
   await wrapper.get('.row-toggle').trigger('click')
-  await flushPromises()
+  await openTab(wrapper, 'Zusatzinfos')
   return wrapper
 }
 
-function mountTable(rows: InstrumentSummary[] = instruments) {
+const drilldowns = (wrapper: ReturnType<typeof mountTable>) =>
+  wrapper.findAllComponents({ name: 'InstrumentDrilldown' }).map((drilldown) => drilldown.props('item').symbol)
+
+function mountTable(rows: InstrumentSummary[] = instruments, fieldOptions?: Partial<Record<OverrideField, string[]>>) {
   return mount(InstrumentsTable, {
     props: {
-      instruments: rows, selectedSymbol: null, refreshingSymbol: null, savingSymbol: null,
-      extraetfEtfUrl: '', extraetfStockUrl: '', yahooUrl: '',
+      instruments: rows, refreshingSymbol: null, savingSymbol: null,
+      extraetfEtfUrl: '', extraetfStockUrl: '', yahooUrl: '', fieldOptions,
     },
-    global: { plugins: [i18n] },
+    global: { plugins: [i18n], stubs: { HistoryChart: true } },
   })
 }
 
 beforeEach(() => {
   i18n.global.locale.value = 'de'
+  stubDrilldownBackend()
   // sortKey/direction sind Modul-Level-Singletons — zwischen Tests zurücksetzen,
   // sonst hängt eine Sortierung aus einem früheren Test nach.
   useTableSort().setSortKey(null)
@@ -142,18 +140,11 @@ describe('InstrumentsTable — Darstellung nach Breite', () => {
     expect(wrapper.find('.tsort__dir').exists()).toBe(false)
   })
 
-  it('reicht select aus einer Karte nach oben durch', async () => {
-    stubMatchMedia(true)
-    const wrapper = mountTable()
-    await wrapper.find('.icard__head').trigger('click')
-    expect(wrapper.emitted('select')).toHaveLength(1)
-  })
-
   it('zeigt den Leerzustand unabhängig von der Breite', () => {
     stubMatchMedia(true)
     const wrapper = mount(InstrumentsTable, {
       props: {
-        instruments: [], selectedSymbol: null, refreshingSymbol: null, savingSymbol: null,
+        instruments: [], refreshingSymbol: null, savingSymbol: null,
         extraetfEtfUrl: '', extraetfStockUrl: '', yahooUrl: '',
       },
       global: { plugins: [i18n] },
@@ -216,30 +207,32 @@ describe('InstrumentsTable — Datenhinweis', () => {
   })
 })
 
-/*
- * Konflikt gelöst wie im Plan festgehalten: Die Zeile öffnet weiterhin das
- * Chart (`@click`), nur Caret und Symbol klinken sich mit `@click.stop` aus und
- * öffnen stattdessen den Detailbereich.
- */
 describe('InstrumentsTable — Detailbereich', () => {
-  it('öffnet den Detailbereich beim Klick auf das Symbol, ohne das Chart zu öffnen', async () => {
+  // Der Klick auf einen Knopf steigt zur Zeile hoch; zählte er dort ein zweites
+  // Mal, ginge der Bereich sofort wieder zu.
+  it.each(['.caret-only', '.sym .row-toggle', '.name .row-toggle', '.instrument-row', '.instrument-row td.num'])(
+    'öffnet und schließt den Detailbereich mit einem Klick auf %s', async (target) => {
+      stubMatchMedia(false)
+      const wrapper = mountTable()
+
+      await wrapper.get(target).trigger('click')
+      expect(drilldowns(wrapper)).toEqual(['APC.DE'])
+      await wrapper.get(target).trigger('click')
+      expect(drilldowns(wrapper)).toEqual([])
+    },
+  )
+
+  it('hält mehrere Detailbereiche offen; Escape schließt den eigenen', async () => {
     stubMatchMedia(false)
     const wrapper = mountTable()
+    const rows = wrapper.findAll('.instrument-row')
+    await rows[0].trigger('click')
+    await rows[1].trigger('click')
+    expect(drilldowns(wrapper)).toEqual(['APC.DE', 'VGWL.DE'])
 
-    await wrapper.get('.sym .row-toggle').trigger('click')
+    await wrapper.findAll('.details-row')[1].trigger('keydown.esc')
 
-    expect(wrapper.emitted('select')).toBeUndefined()
-    expect(wrapper.findComponent({ name: 'InstrumentDrilldown' }).exists()).toBe(true)
-  })
-
-  it('öffnet beim Klick auf den Namen das Diagramm und keine Details', async () => {
-    stubMatchMedia(false)
-    const wrapper = mountTable()
-
-    await wrapper.get('.name .row-toggle').trigger('click')
-
-    expect(wrapper.emitted('select')).toEqual([[base]])
-    expect(wrapper.findComponent({ name: 'InstrumentDrilldown' }).exists()).toBe(false)
+    expect(drilldowns(wrapper)).toEqual(['APC.DE'])
   })
 
   /*
@@ -308,7 +301,7 @@ describe('InstrumentsTable — Detailbereich', () => {
   it('lässt den Detailbereich offen, wenn Escape die offene Auswahlliste schließt', async () => {
     const wrapper = await openWithSelection()
 
-    const selection = wrapper.get('.drilldown .n-base-selection')
+    const selection = wrapper.get('.open-details .n-base-selection')
     selection.element.classList.add('n-base-selection--active')
 
     /*
@@ -337,7 +330,7 @@ describe('InstrumentsTable — Detailbereich', () => {
   it('schließt den Detailbereich, wenn Escape aus einer geschlossenen Auswahlliste kommt', async () => {
     const wrapper = await openWithSelection()
 
-    await wrapper.get('.drilldown .n-base-selection').trigger('keydown.esc')
+    await wrapper.get('.open-details .n-base-selection').trigger('keydown.esc')
 
     expect(wrapper.findComponent({ name: 'InstrumentDrilldown' }).exists()).toBe(false)
   })
@@ -366,16 +359,6 @@ describe('InstrumentsTable — Detailbereich', () => {
     expect(wrapper.findComponent({ name: 'InstrumentDrilldown' }).exists()).toBe(true)
   })
 
-  it('öffnet weiterhin das Chart bei einem Klick außerhalb von Symbol und Name', async () => {
-    stubMatchMedia(false)
-    const wrapper = mountTable()
-
-    await wrapper.get('.instrument-row').trigger('click')
-
-    expect(wrapper.emitted('select')).toHaveLength(1)
-    expect(wrapper.findComponent({ name: 'InstrumentDrilldown' }).exists()).toBe(false)
-  })
-
   it('spannt den Detailbereich über alle Spalten der Kopfzeile', async () => {
     stubMatchMedia(false)
     const wrapper = mountTable()
@@ -402,14 +385,7 @@ describe('InstrumentsTable — Detailbereich', () => {
 
   it('reicht fieldOptions unverändert an den Detailbereich durch', async () => {
     stubMatchMedia(false)
-    const wrapper = mount(InstrumentsTable, {
-      props: {
-        instruments, selectedSymbol: null, refreshingSymbol: null, savingSymbol: null,
-        extraetfEtfUrl: '', extraetfStockUrl: '', yahooUrl: '',
-        fieldOptions: { provider: ['Vanguard', 'iShares'] },
-      },
-      global: { plugins: [i18n] },
-    })
+    const wrapper = mountTable(instruments, { provider: ['Vanguard', 'iShares'] })
     await wrapper.get('.row-toggle').trigger('click')
 
     expect(wrapper.findComponent({ name: 'InstrumentDrilldown' }).props('fieldOptions')).toEqual({
@@ -427,14 +403,7 @@ describe('InstrumentsTable — Detailbereich', () => {
    */
   it('reicht fieldOptions auch über die Kartenliste bis zum Detailbereich durch (mobil)', async () => {
     stubMatchMedia(true)
-    const wrapper = mount(InstrumentsTable, {
-      props: {
-        instruments, selectedSymbol: null, refreshingSymbol: null, savingSymbol: null,
-        extraetfEtfUrl: '', extraetfStockUrl: '', yahooUrl: '',
-        fieldOptions: { provider: ['Vanguard', 'iShares'] },
-      },
-      global: { plugins: [i18n] },
-    })
+    const wrapper = mountTable(instruments, { provider: ['Vanguard', 'iShares'] })
 
     await wrapper.get('.icard__toggle').trigger('click')
 

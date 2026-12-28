@@ -24,9 +24,6 @@ export const en = {
     remainder: 'Other',
     asOf: 'As of {date}',
     ownAsOf: 'Your value from {date}',
-    emptyReason:
-      'No weighting is stored for this ETF. It is usually available only for ETFs ' +
-      'launched in Europe. Refresh the instrument to request it again.',
   },
   sectors: {
     business_services: 'Business services',
@@ -138,19 +135,18 @@ export const en = {
     expandAllGroups: 'Expand all groups',
   },
   chart: {
-    title: 'Price history',
     priceLabel: 'Price',
+    startLabel: 'Start',
+    since: 'since {date}',
     loading: 'Loading…',
     empty: 'No history in the selected range.',
     single: 'Only one price in the selected range so far: {price} ({time}).',
-    close: 'Close',
-    periodChange: 'Change over the period',
+    periodChange: 'In this period',
     vsStart: 'vs. start',
     canvasLabel: 'Price history {symbol}, {range}',
     canvasLabelChange: 'Price history {symbol}, {range}: {change}',
     rangeLabel: 'Period',
     ranges: {
-      intraday: '1D',
       oneWeek: '1W',
       oneMonth: '1M',
       threeMonths: '3M',
@@ -443,7 +439,6 @@ export const en = {
     instruments: 'Could not load instruments',
     environment: 'Could not load environment',
     exchanges: 'Exchanges could not be loaded',
-    history: 'Could not load history',
     daily: 'Could not load daily history',
     refresh: 'Refresh failed',
     rawQuote: 'Request failed',
@@ -557,6 +552,9 @@ export const en = {
     removeOwn: 'Remove your entry',
   },
   drilldown: {
+    tabsLabel: 'View for {name}',
+    tabHistory: 'Price history',
+    tabInfo: 'Details',
     fetchedAt: 'Source as of',
     source: 'Source',
     sourceCalculated: 'calculated from daily closes',

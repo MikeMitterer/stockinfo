@@ -23,8 +23,8 @@ nutzen die REST-API.
 
 ![StockInfo-Dashboard](unraid/screenshots/dashboard.png)
 
-_Die Seite **Assets**: jedes Instrument mit letztem Kurs und Kennzahlen. Der
-Kursverlauf der gewählten Zeile ist unten angedockt._
+_Die Seite **Assets**: jedes Instrument mit letztem Kurs und Kennzahlen. Ein
+Klick auf eine Zeile öffnet direkt darunter ihren Kursverlauf._
 
 > [!WARNING]
 > StockInfo hat keine Anmeldung: Wer es erreicht, kann seine Daten ändern
@@ -53,13 +53,13 @@ Kursverlauf der gewählten Zeile ist unten angedockt._
 - **Automatische Aktualisierung** – ein Hintergrundjob aktualisiert alle
   bekannten Instrumente in einem festen Abstand; wiederholte Anfragen kommen
   aus der lokalen Datenbank.
-- **Kursverlauf** – eine Intraday-Kurve und Tagesschlusskurse von einer Woche
-  bis „Max“.
+- **Kursverlauf** – der aktuelle Kurs mit seiner Veränderung seit dem letzten
+  Schlusskurs und ein Diagramm der Tagesschlusskurse von einer Woche bis „Max“.
 - **Fonds- und Aktienkennzahlen** – Volumen und Ein-Jahres-Volatilität; bei
   ETFs außerdem TER, Anbieter, Replikation, Fondsgröße, Domizil,
   Fondswährung und Ertragsverwendung.
 - **Länder und Sektoren** – die größten Anteile eines ETF mit ihrem Stichtag,
-  im Detailbereich und in der API.
+  je auf einem eigenen Reiter im Detailbereich und in der API.
 - **[Eigene Werte](#eigene-werte)** – trag ein, was keine Quelle liefert; ein
   Wert aus der Quelle hat Vorrang.
 - **Seite Assets** – nach Typ gruppiert, die Gruppen lassen sich einklappen;
@@ -80,8 +80,8 @@ Kursverlauf der gewählten Zeile ist unten angedockt._
 
 ### Eigene Werte
 
-Was die Quellen nicht liefern, trägst du im aufklappbaren Detailbereich
-einer Zeile von Hand ein. Ein eigener Wert füllt eine Lücke und überschreibt
+Was die Quellen nicht liefern, trägst du von Hand ein: Zeile öffnen und den
+Reiter **Zusatzinfos** wählen. Ein eigener Wert füllt eine Lücke und überschreibt
 nie einen Wert aus der Quelle; er gilt wieder, sobald die Quelle keinen mehr
 liefert. Das ist der vorgesehene Weg für TER und Fondsgröße von ETFs
 außerhalb Europas, die keine freie Quelle verlässlich angibt.

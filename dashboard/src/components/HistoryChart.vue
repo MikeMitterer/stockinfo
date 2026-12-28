@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton } from 'naive-ui'
 import {
+  changePercent,
   UxLineChart,
   UxRangeSelector,
   type ChartLine,
@@ -10,35 +10,39 @@ import {
   type RangeOption,
 } from '@mmit/ux-foundation/charts'
 
-import { periodChangePct } from '../utils/changePct'
-import { formatChartTime } from '../utils/datetime'
+import { periodChangePct, previousClose } from '../utils/changePct'
+import { formatChartDay, formatDateTime } from '../utils/datetime'
 import { formatPrice, TWO_DECIMALS } from '../utils/numberFormat'
-import type { RangeKey } from '../types'
+import type { DailyPoint, InstrumentSummary, RangeKey } from '../types'
 
 /**
- * Der Kursverlauf eines Papiers.
+ * Der Kursverlauf eines Papiers. Seinen Namen nennt die Zeile darüber.
  *
+ * Der Kopf nennt den aktuellen Kurs, das Diagramm die Tagesschlusskurse.
  * Diagramm, Achsen und Farben liefert das Fundament (`UxLineChart`). Hier
  * steht, welche Zeiträume es gibt und wie Kurs, Datum und Veränderung in der
  * Sprache der Oberfläche aussehen.
  */
 const props = defineProps<{
-  series: { x: number; y: number }[]
-  currency: string | null
-  symbol: string | null
+  instrument: InstrumentSummary
+  /** Tagesschlusskurse des Zeitraums, aufsteigend. */
+  daily: DailyPoint[]
   range: RangeKey
   loading: boolean
+  /** Übersetzte Meldung, wenn die Kurse nicht zu laden waren. */
+  error: string | null
 }>()
 
 const emit = defineEmits<{
   (event: 'range-change', range: RangeKey): void
-  (event: 'close'): void
 }>()
 
 const { t, locale } = useI18n()
 
+/** Ab dieser Spanne braucht die Achse das Jahr: Tag und Monat kämen mehrfach vor. */
+const YEAR_ON_AXIS_MS = 400 * 86_400_000
+
 const ranges = computed<RangeOption<RangeKey>[]>(() => [
-  { value: 'intraday', label: t('chart.ranges.intraday') },
   { value: '1w', label: t('chart.ranges.oneWeek') },
   { value: '1m', label: t('chart.ranges.oneMonth') },
   { value: '3m', label: t('chart.ranges.threeMonths') },
@@ -46,21 +50,34 @@ const ranges = computed<RangeOption<RangeKey>[]>(() => [
   { value: 'max', label: t('chart.ranges.max') },
 ])
 
+const series = computed(() => props.daily.map((point) => ({ x: Date.parse(point.date), y: point.close })))
+
 /*
  * Eine Linie braucht zwei Punkte, und einzelne Punkte zeichnet das Diagramm
- * nicht. Ein einzelner Kurs — bei jedem frisch aufgenommenen Papier — steht
- * deshalb als Text da statt in einem leeren Diagramm.
+ * nicht. Ein einzelner Kurs steht deshalb als Text da statt in einem leeren
+ * Diagramm.
  */
-const drawable = computed(() => (props.series.length > 1 ? props.series : []))
+const lines = computed<ChartLine[]>(() => {
+  const points = series.value
+  if (points.length < 2) return []
+  const [first] = points
+  return [
+    { id: 'price', label: t('chart.priceLabel'), points },
+    {
+      id: 'start',
+      label: t('chart.startLabel'),
+      emphasis: 'dashed',
+      points: [first, { x: points[points.length - 1].x, y: first.y }],
+    },
+  ]
+})
 
-const lines = computed<ChartLine[]>(() => [{
-  id: 'price',
-  label: `${t('chart.priceLabel')}${props.currency ? ` (${props.currency})` : ''}`,
-  points: drawable.value,
-}])
-
-// Prozentuale Veränderung erster → letzter Kurs im gewählten Zeitraum.
-const changePct = computed(() => periodChangePct(props.series))
+/** Eine Veränderung, wie sie im Kopf steht; der Pfeil, weil Farbe nie allein informiert. */
+interface Change {
+  arrow: string
+  tone: 'up' | 'down' | 'flat'
+  text: string
+}
 
 /** Formatiert eine Veränderung mit Vorzeichen, etwa „+2,34 %“. */
 function percentText(value: number): string {
@@ -69,68 +86,100 @@ function percentText(value: number): string {
   })
 }
 
+function describeChange(percent: number | null): Change | null {
+  if (percent === null) return null
+  const text = percentText(percent)
+  if (percent === 0) return { arrow: '→', tone: 'flat', text }
+  return percent > 0 ? { arrow: '▲', tone: 'up', text } : { arrow: '▼', tone: 'down', text }
+}
+
+/** Hängt die Währung an, sofern bekannt. */
+function withCurrency(price: string): string {
+  const currency = props.instrument.latest_currency
+  return currency ? `${price} ${currency}` : price
+}
+
+const priceText = computed(() => {
+  const price = props.instrument.latest_price
+  return price === null ? null : withCurrency(formatPrice(price, locale.value))
+})
+
+const priceTime = computed(() => {
+  const time = props.instrument.latest_quote_time
+  return time ? formatDateTime(time, locale.value) : undefined
+})
+
+const lastClose = computed(() => previousClose(props.daily, props.instrument))
+
+const dayChange = computed(() => {
+  const reference = lastClose.value
+  const price = props.instrument.latest_price
+  return reference && price !== null ? describeChange(changePercent(reference.close, price)) : null
+})
+
+// Während des Ladens stehen noch die Kurse des vorigen Zeitraums da.
+const periodChange = computed(() =>
+  props.loading ? null : describeChange(periodChangePct(series.value)),
+)
+
 /*
  * Als `computed`, damit ein Sprachwechsel neue Funktionen ergibt: Daran
  * erkennt das Diagramm, dass es neu zeichnen muss.
  */
 const formatters = computed(() => {
   const language = locale.value
-  const intraday = props.range === 'intraday'
+  const start = series.value[0]
+  const end = series.value[series.value.length - 1]
+  const axisStyle = start && end.x - start.x > YEAR_ON_AXIS_MS ? 'month' : 'day'
   return {
-    value: (price: number) => formatPrice(price, language),
+    axisValue: (price: number) => formatPrice(price, language),
+    value: (price: number) => {
+      const text = withCurrency(formatPrice(price, language))
+      const change = start && price !== start.y ? changePercent(start.y, price) : null
+      return change === null ? text : `${text} (${percentText(change)} ${t('chart.vsStart')})`
+    },
     date: (time: number, context: DateContext) =>
-      formatChartTime(time, language, intraday, context === 'tooltip'),
+      formatChartDay(time, language, context === 'tooltip' ? 'full' : axisStyle),
   }
 })
 
 const emptyText = computed(() => {
   if (props.loading) return t('chart.loading')
-  const [only] = props.series
+  if (props.error) return props.error
+  const [only] = series.value
   if (!only) return t('chart.empty')
-  const price = formatters.value.value(only.y)
   return t('chart.single', {
-    price: props.currency ? `${price} ${props.currency}` : price,
-    time: formatters.value.date(only.x, 'tooltip'),
+    price: withCurrency(formatPrice(only.y, locale.value)),
+    time: formatChartDay(only.x, locale.value, 'full'),
   })
 })
-
-// Pfeil zusätzlich zur Farbe — Farbe ist nie alleiniger Info-Träger.
-const changeArrow = computed(() =>
-  changePct.value === null || changePct.value === 0 ? '→' : changePct.value > 0 ? '▲' : '▼',
-)
-const changeClass = computed(() =>
-  changePct.value === null || changePct.value === 0 ? 'flat' : changePct.value > 0 ? 'up' : 'down',
-)
-const changeText = computed(() =>
-  changePct.value === null ? '' : percentText(changePct.value),
-)
 
 /** Was das Diagramm zeigt, in einem Satz — ein Canvas ist für Hilfstechnik stumm. */
 const chartLabel = computed(() => {
   const named = {
-    symbol: props.symbol ?? '',
+    symbol: props.instrument.symbol,
     range: ranges.value.find((option) => option.value === props.range)?.label ?? '',
   }
-  return changePct.value === null
+  return periodChange.value === null
     ? t('chart.canvasLabel', named)
-    : t('chart.canvasLabelChange', { ...named, change: changeText.value })
+    : t('chart.canvasLabelChange', { ...named, change: periodChange.value.text })
 })
 </script>
 
 <template>
-  <section class="chart card">
-    <header class="head">
-      <h2>
-        {{ t('chart.title') }}<span v-if="symbol" class="sym"> — {{ symbol }}</span>
-      </h2>
+  <div class="chart">
+    <div class="head">
+      <p v-if="priceText" class="now">
+        <span class="price" :title="priceTime">{{ priceText }}</span>
+        <span v-if="dayChange && lastClose" class="day-change" :class="dayChange.tone">
+          {{ dayChange.arrow }} {{ dayChange.text }}
+          <span class="note">{{ t('chart.since', { date: formatChartDay(Date.parse(lastClose.date), locale, 'day') }) }}</span>
+        </span>
+      </p>
       <div class="tools">
-        <span
-          v-if="changePct !== null"
-          class="change"
-          :class="changeClass"
-          :title="t('chart.periodChange')"
-        >
-          {{ changeArrow }} {{ changeText }}
+        <span v-if="periodChange" class="period-change" :class="periodChange.tone">
+          <span class="note">{{ t('chart.periodChange') }}</span>
+          {{ periodChange.arrow }} {{ periodChange.text }}
         </span>
         <UxRangeSelector
           :model-value="range"
@@ -138,61 +187,66 @@ const chartLabel = computed(() => {
           :group-label="t('chart.rangeLabel')"
           @update:model-value="emit('range-change', $event)"
         />
-        <NButton class="x" quaternary circle size="small" :title="t('chart.close')" @click="emit('close')">✕</NButton>
       </div>
-    </header>
-    <!-- Die Legende nennt die Währung; sie steht sonst nirgends im Dock. -->
+    </div>
+    <!-- Ohne Linie bleibt es beim Satz; das Diagramm hielte seine volle Höhe leer frei. -->
+    <p v-if="!loading && lines.length === 0" class="missing">{{ emptyText }}</p>
     <UxLineChart
+      v-else
       :lines="lines"
       :format-value="formatters.value"
+      :format-axis-value="formatters.axisValue"
       :format-date="formatters.date"
-      :format-percent="percentText"
-      :change-label="t('chart.vsStart')"
       :chart-label="chartLabel"
       :empty-text="emptyText"
-      percent-axis
-      legend
     />
-  </section>
+  </div>
 </template>
 
 <style scoped lang="scss">
 @use '../styles/variables' as *;
 
-.chart {
-  // globale .card-Basis — kompakteres Padding wie die Assets-Tabelle
-  padding: 1rem 1.1rem;
-}
-
 .head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
   margin-bottom: 0.75rem;
-  // 371px, Dock offen, gemessen: .head bleibt nowrap → .tools wird von der
-  // Titel-Zeile in seine Content-Breite (261px Range allein) gezwungen, statt
-  // auf den verfügbaren Platz (~204px) zu schrumpfen — „Max" ragt 13px über
-  // den Viewport. .head muss selbst umbrechen, damit .tools bei Platzmangel
-  // in eine eigene volle Zeile unter den Titel fällt (261px < 331px nutzbare
-  // Breite dort passt wieder rein).
+  // Bei Platzmangel fallen die Knöpfe in eine eigene volle Zeile. Ohne den
+  // Umbruch ragte „Max“ bei 371 px über den Rand (gemessen).
   flex-wrap: wrap;
-  h2 { margin: 0; }
-  .sym { color: $color-muted; font-weight: 400; font-family: $font-mono; }
-  .tools { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+}
 
-  // %-Veränderung über den Zeitraum — Vorzeichen + Pfeil, Farbe fix/semantisch
-  .change {
-    font-family: $font-mono;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    font-size: 0.9rem;
-    padding: 0.1rem 0.5rem;
-    border-radius: $radius;
-    white-space: nowrap;
-    &.up { color: $health-ok; background: token(--status-ok, 0.15); }
-    &.down { color: $health-down; background: token(--status-out, 0.15); }
-    &.flat { color: $color-muted; background: $color-surface-2; }
-  }
+.now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  margin: 0;
+}
+
+.price {
+  font-size: var(--font-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tools { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-left: auto; }
+
+.missing { @include muted(var(--font-sm)); margin: 0; }
+
+// Vorzeichen, Pfeil und Farbe; der Zusatz sagt, worauf sich die Zahl bezieht.
+.day-change,
+.period-change {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.9rem;
+  white-space: nowrap;
+
+  &.up { color: $health-ok; }
+  &.down { color: $health-down; }
+  &.flat { color: $color-muted; }
+
+  .note { color: $color-muted; font-weight: 400; }
 }
 </style>

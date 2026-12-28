@@ -8,11 +8,10 @@ import type { DetailValue, WeightShare } from '../../src/types'
 const previousLocale = i18n.global.locale.value
 afterEach(() => { i18n.global.locale.value = previousLocale })
 
-function mountWeights(field: string, shares: WeightShare[] | null, overrides: Partial<DetailValue<WeightShare[]>> = {}) {
+function mountWeights(field: string, shares: WeightShare[], overrides: Partial<DetailValue<WeightShare[]>> = {}) {
   return mount(WeightList, {
     props: {
       field,
-      label: 'Gewichtung',
       value: {
         value: shares, unit: 'percent', currency: null, origin: 'provider', source: 'sample', as_of: '2026-10-30',
         shadowed: false, manual_value: null, manual_currency: null, ...overrides,
@@ -51,13 +50,6 @@ describe('Gewichtung im Detailbereich', () => {
 
   it('zeigt einen Rundungsrest nicht als eigene Zeile', () => {
     expect(mountWeights('countries', [{ name: 'Japan', percentage: 99.97 }]).findAll('li')).toHaveLength(1)
-  })
-
-  it('erklärt, warum eine Gewichtung fehlt', () => {
-    i18n.global.locale.value = 'de'
-    const wrapper = mountWeights('countries', null, { origin: null, source: null, as_of: null })
-    expect(wrapper.find('li').exists()).toBe(false)
-    expect(wrapper.html()).toContain('keine Gewichtung gespeichert')
   })
 
   it('kennzeichnet einen eigenen Wert', () => {
