@@ -311,10 +311,14 @@ class YFinanceResolver:
         if exact is None:
             logger.info("resolve_symbol_unknown", symbol=symbol)
             return NotFound()
+        return self._classified(symbol, exact)
 
+    @staticmethod
+    def _classified(symbol: str, exact: dict) -> Resolution:
+        """Übersetzt den exakten Treffer in die Form, die zu seiner Gattung passt."""
         # **Ein unbekannter `quoteType` wird durchgereicht, nicht zu `None`.**
         # Der Unterschied trägt Matrix `#6`: `None` heißt „die Quelle hat
-        # nichts gesagt", `index` heißt „sie hat etwas gesagt, das wir nicht
+        # nichts gesagt", `future` heißt „sie hat etwas gesagt, das wir nicht
         # führen". Nur im zweiten Fall gibt es einen Grund, der den Benutzer
         # weiterbringt — und das Ticket verlangt ihn ausdrücklich, statt auf
         # `stock` zu runden.
@@ -333,6 +337,16 @@ class YFinanceResolver:
                 kind="pair",
                 base=base.upper(),
                 quote_currency=quote_currency.upper(),
+            )
+        if instrument_type == "index":
+            # Vor der Zerlegung: `FTSEMIB.MI` sieht aus wie ein Listing in
+            # Mailand, ist aber ein Index.
+            return ResolvedInstrument(
+                symbol=symbol,
+                name=_quote_name(exact),
+                type=instrument_type,
+                kind="index",
+                index_symbol=symbol,
             )
 
         ticker, mic = _identity(symbol, exact.get("exchange"))
@@ -598,7 +612,7 @@ class CompositeResolver:
         ‚kenne ich nicht'", weil eine Abwesenheit nichts beweist, solange
         jemand gar nicht nachsehen konnte. `Unsupported` ist aber keine
         Abwesenheit, sondern ein **Befund über das Papier**: Eine Quelle hat
-        ``^GDAXI`` erkannt und die Gattung genannt. Dass eine andere Quelle
+        ``GC=F`` erkannt und die Gattung genannt. Dass eine andere Quelle
         währenddessen ausfiel, ändert daran nichts — sie hätte dasselbe Papier
         allenfalls als etwas anderes erkannt, und das wäre ein Widerspruch,
         keine Ergänzung. Ein 502 hieße hier „versuch es später nochmal" über

@@ -229,7 +229,7 @@ def identity_form(columns: object) -> str | None:
 
     **Die eine Weiche über die Union.** Vor T-31 stand die Frage „ist diese
     Identität vollständig" nur für Listings, und `canonical_identity`
-    beantwortete sie allein. Seither gibt es drei Formen, und die Antwort
+    beantwortete sie allein. Seither gibt es mehrere Formen, und die Antwort
     hängt davon ab, welche gemeint ist.
 
     Rekonstruiert wird aus den **flachen Spalten**, weil beide Seiten sie so
@@ -239,16 +239,16 @@ def identity_form(columns: object) -> str | None:
     nur hier. Codex hat in Runde 4 zu Recht drei Fassungen davon gefunden.
 
     Streng bleibt allein die `listed`-Hälfte: Sie verlangt kanonischen Ticker
-    und echten MIC, wie seit T-21. Für `pair` und `isin_only` gibt es kein
-    Gegenstück dazu — ein Basiswert ist kein Ticker, und die ISIN prüft ihre
-    eigene Prüfziffer.
+    und echten MIC, wie seit T-21. Für `pair`, `isin_only` und `index` gibt es
+    kein Gegenstück dazu — ein Basiswert ist kein Ticker, die ISIN prüft ihre
+    eigene Prüfziffer, und für Indexkürzel gibt es kein Register.
 
     Args:
-        columns: Ein Mapping oder Objekt mit den Feldern ``kind``, ``ticker``,
-            ``mic``, ``base``, ``quote_currency`` und ``isin``.
+        columns: Ein Mapping oder Objekt mit den Identitätsspalten
+            (`app.models.IDENTITY_COLUMNS`).
 
     Returns:
-        ``'listed'``, ``'pair'``, ``'isin_only'`` — oder ``None``, wenn keine
+        ``'listed'``, ``'pair'``, ``'isin_only'``, ``'index'`` — oder ``None``, wenn keine
         Form vollständig belegt ist. ``None`` heißt „noch keine Identität" und
         ist etwas anderes als eine erfundene.
     """
@@ -259,6 +259,8 @@ def identity_form(columns: object) -> str | None:
         return "pair" if read("base") and read("quote_currency") else None
     if kind == "isin_only":
         return "isin_only" if isin_check_digit_is_valid(read("isin")) else None
+    if kind == "index":
+        return "index" if read("index_symbol") else None
     if kind == "listed" and canonical_identity(read("ticker"), read("mic")):
         return "listed"
     return None

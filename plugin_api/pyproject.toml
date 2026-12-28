@@ -7,7 +7,7 @@ name = "stockinfo-plugin-api"
 # Paketversion; unabhängig von API_VERSION und data_version.
 # 0.x: Der Plugin-Vertrag ist noch in Entwicklung; eine allgemeine
 # Stabilitätszusage für externe Autoren hat sich noch nicht bewährt.
-version = "0.4.0"
+version = "0.5.0"
 description = "Vertrag für StockInfo-Datenquellen-Plugins"
 license = "MIT"
 requires-python = ">=3.14"

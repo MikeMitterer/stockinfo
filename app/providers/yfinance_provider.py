@@ -5,6 +5,7 @@ Nutzt ``fast_info`` für die robusten Kernwerte (Preis, Währung, Volumen) und
 """
 
 import math
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -14,6 +15,11 @@ import yfinance as yf
 from app.providers.base import QUOTE_TYPE_MAP, RawQuote, SourceAnswer
 
 logger = structlog.get_logger()
+
+# Yahoos Kürzel für MSCI-Indizes: Indexnummer, Währung, Variante (`STRD` ist
+# der Kursindex, `NETR` und `GRTR` rechnen Dividenden ein). Ob der Code eine
+# Währung ist, prüft wie bei jeder Antwort der Vertrag (`currency_problem`).
+_MSCI_SYMBOL = re.compile(r"\^\d+-(?P<currency>[A-Z]{3})-(?:STRD|NETR|GRTR)")
 
 
 class YFinanceProvider:
@@ -55,7 +61,7 @@ class YFinanceProvider:
             symbol=symbol,
             price=price,
             quote_time=self._quote_time(info),
-            currency=self._fast_attr(fast, "currency"),
+            currency=self._currency(fast, symbol),
             volume=self._as_int(self._fast_attr(fast, "last_volume")),
             # `shortName` ist gekürzt und auf feste Breite gefüllt („Apple Inc.
             #      R“); ohne `longName` ist der Name aus der Auflösung der bessere.
@@ -94,7 +100,7 @@ class YFinanceProvider:
         if history is None or history.empty:
             return SourceAnswer([])
 
-        currency = self._fast_attr(ticker.fast_info, "currency")
+        currency = self._currency(ticker.fast_info, symbol)
         rows: list[dict] = []
         for index, row in history.iterrows():
             close = row["Close"]
@@ -175,6 +181,21 @@ class YFinanceProvider:
             return getattr(fast, name)
         except Exception:
             return None
+
+    @classmethod
+    def _currency(cls, fast: Any, symbol: str) -> str | None:
+        """Die Handelswährung — von Yahoo, sonst aus dem Kürzel eines MSCI-Index.
+
+        Yahoo nennt für MSCI-Indizes keine Währung (gemessen am 2026-12-28 an
+        `fast_info`, `get_info` und den Metadaten der Historie). MSCI schreibt
+        sie ins Kürzel: ``^990100-USD-STRD``. Für jedes andere Symbol bleibt
+        eine fehlende Währung fehlend; geraten wird keine.
+        """
+        reported = cls._fast_attr(fast, "currency")
+        if reported:
+            return reported
+        match = _MSCI_SYMBOL.fullmatch(symbol)
+        return match["currency"] if match else None
 
     def _safe_info(self, ticker: Any) -> dict:
         """Liefert ``ticker.get_info()`` defensiv — leeres Dict bei Fehler."""

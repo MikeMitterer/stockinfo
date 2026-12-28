@@ -18,7 +18,7 @@ Matrix `#6`  Eine nicht aufgenommene Gattung wird mit eigener Kennung
              `unsupported_instrument_type` abgelehnt
 Matrix `#7`  Für ein Paar muss die Kurswährung `quote_currency` entsprechen —
              eine Abweichung ist ein Datenfehler, keine stille Umrechnung
-Matrix `#9`  `BTC-EUR` als `pair`, ein Index als Ablehnung, eine Anleihe als
+Matrix `#9`  `BTC-EUR` als `pair`, ein Future als Ablehnung, eine Anleihe als
              `isin_only` samt `quote_unavailable` ohne liefernde Quelle
 ============ ================================================================
 
@@ -41,7 +41,9 @@ Grünmachen eine Zusicherung ändert, hat den Test an die Lösung angepasst
 statt umgekehrt.
 
 **Was diese Datei schon vor der ersten Produktzeile entschieden hat.** Der
-Index-Fall hat einen der drei erwogenen Wege ausgeschlossen: `^GDAXI` trägt
+Ablehnungsfall hat einen der drei erwogenen Wege ausgeschlossen (damals an
+einem Index; seit T-173 nimmt die App Indizes auf, siehe
+`test_index_identity.py`, und der Fall steht hier an `GC=F`): Das Symbol trägt
 keinen Bindestrich, also lässt sich daraus keine Paar-Identität vorschlagen,
 also wird niemand gefragt — und ohne Frage gibt es keinen Gattungs-Befund
 und damit kein `unsupported_instrument_type`, sondern nur den Zufallsbefund
@@ -350,35 +352,35 @@ def test_ein_kurs_in_fremder_waehrung_wird_abgelehnt(tmp_path: Path, monkeypatch
 # ─── Matrix #6 · die nicht aufgenommene Gattung ───────────────────────────────
 
 
-def test_ein_index_wird_mit_eigener_kennung_abgelehnt(
+def test_ein_terminkontrakt_wird_mit_eigener_kennung_abgelehnt(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """Indizes bleiben draußen — aber sie werden **ehrlich** abgelehnt.
+    """Terminkontrakte bleiben draußen — aber mit dem richtigen Grund.
 
     Der Unterschied ist der ganze Punkt von Matrix `#6`: Ohne eigene Kennung
-    fiele ein Index in den Zufallsbefund der Symbolform („kein Börsensuffix")
-    und der Benutzer läse eine Begründung, die nichts mit dem Grund zu tun
-    hat. `unsupported_instrument_type` sagt, was wirklich los ist — und sagt
-    zugleich, dass eine spätere Entscheidung es ändern kann.
+    fiele ein Terminkontrakt in den Zufallsbefund der Symbolform („kein
+    Börsensuffix") und der Benutzer läse eine Begründung, die nichts mit dem
+    Grund zu tun hat. `unsupported_instrument_type` sagt, was wirklich los ist —
+    und sagt zugleich, dass eine spätere Entscheidung es ändern kann.
     """
     client, repository = _chain(
-        str(tmp_path / "index.db"),
-        _TypedQuoteSource("index"),
-        # Yahoo kennt `^GDAXI` und meldet `INDEX` — die Gattung steht damit
+        str(tmp_path / "future.db"),
+        _TypedQuoteSource("future"),
+        # Yahoo kennt `GC=F` und meldet `FUTURE` — die Gattung steht damit
         # fest, und die App lehnt sie mit **ihrem** Grund ab.
-        _real_resolver_chain(monkeypatch, _YahooSearch("INDEX")),
+        _real_resolver_chain(monkeypatch, _YahooSearch("FUTURE")),
     )
     try:
-        response = client.get("/quote", params={"symbol": "^GDAXI"})
+        response = client.get("/quote", params={"symbol": "GC=F"})
 
         assert response.status_code >= 400, response.text
         assert response.json()["code"] == "unsupported_instrument_type", response.text
-        assert _stored(repository, "^GDAXI") == {}
+        assert _stored(repository, "GC=F") == {}
     finally:
         app.dependency_overrides.clear()
 
 
-class _IndexByIsin(Resolver):
+class _FutureByIsin(Resolver):
     """Ein Plugin, das eine ISIN erkennt und ihre Gattung nicht führt.
 
     **Warum hier ein Plugin steht und nicht Yahoo.** Der ISIN-Weg des
@@ -392,7 +394,7 @@ class _IndexByIsin(Resolver):
     Router darunter sind die echten.
     """
 
-    name = "index-kenner"
+    name = "future-kenner"
     api_version = 2
     SUPPORTED_KINDS = frozenset({"listed"})
     SUPPORTED_TYPES = frozenset({"stock"})
@@ -401,10 +403,10 @@ class _IndexByIsin(Resolver):
         return True
 
     def resolve(self, request):
-        return Unsupported(instrument_type="index")
+        return Unsupported(instrument_type="future")
 
 
-def test_ein_index_wird_auch_ueber_die_isin_mit_seinem_grund_abgelehnt(
+def test_ein_terminkontrakt_wird_auch_ueber_die_isin_mit_seinem_grund_abgelehnt(
     tmp_path: Path,
 ) -> None:
     """Dieselbe Auskunft an der **anderen** Tür (Codex, Runde 6).
@@ -417,9 +419,9 @@ def test_ein_index_wird_auch_ueber_die_isin_mit_seinem_grund_abgelehnt(
     Zwei Türen, ein Sachverhalt, eine Kennung.
     """
     client, repository = _chain(
-        str(tmp_path / "index-isin.db"),
-        _TypedQuoteSource("index"),
-        CompositeResolver(ResolverAdapter(_IndexByIsin(), "XETR")),
+        str(tmp_path / "future-isin.db"),
+        _TypedQuoteSource("future"),
+        CompositeResolver(ResolverAdapter(_FutureByIsin(), "XETR")),
     )
     try:
         response = client.get("/quote/DE0008469008")

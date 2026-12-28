@@ -51,6 +51,11 @@ Format::
           currency: EUR
           closes:
             - {date: "2026-08-27", value: 99.42}
+      - id: msci-world
+        identity: {kind: index, index_symbol: ^990100-USD-STRD}
+        name: MSCI World
+        instrument_type: index
+        price: {value: 1010, currency: USD, as_of: "2026-08-27T17:30:00+02:00"}
     fx_rates:
       - {base: CAD, quote: EUR, rate: 0.6412, as_of: "2026-08-27T17:30:00+02:00"}
 
@@ -78,6 +83,7 @@ from stockinfo_plugin import (
     FxRequest,
     FxResult,
     FxSource,
+    IndexIdentity,
     IsinOnlyIdentity,
     ListedIdentity,
     MetadataSource,
@@ -340,8 +346,12 @@ def _identity_of(entry: dict) -> object:
         )
     if kind == "isin_only":
         return IsinOnlyIdentity(isin=_require_text(identity.get("isin"), f"{where}.isin"))
+    if kind == "index":
+        return IndexIdentity(
+            index_symbol=_require_text(identity.get("index_symbol"), f"{where}.index_symbol")
+        )
     raise FileProblem(
-        f"{where}.kind ist {kind!r} — erlaubt sind listed, pair und isin_only"
+        f"{where}.kind ist {kind!r} — erlaubt sind listed, pair, isin_only und index"
     )
 
 
@@ -355,6 +365,8 @@ def _symbol_of(identity: object) -> str:
         return f"{identity.base}-{identity.quote_currency}"
     if isinstance(identity, ListedIdentity):
         return identity.ticker
+    if isinstance(identity, IndexIdentity):
+        return identity.index_symbol
     return identity.isin
 
 
@@ -689,8 +701,8 @@ class YamlFileSource(
     })
 
     data_version = 1  # Increase only for incompatible changes to stored data.
-    SUPPORTED_KINDS = frozenset({"listed", "pair", "isin_only"})
-    SUPPORTED_TYPES = frozenset({"stock", "etf", "etc", "fund", "crypto", "bond"})
+    SUPPORTED_KINDS = frozenset({"listed", "pair", "isin_only", "index"})
+    SUPPORTED_TYPES = frozenset({"stock", "etf", "etc", "fund", "crypto", "bond", "index"})
 
     FIELDS = (
         FieldSpec(

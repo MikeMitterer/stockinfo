@@ -167,7 +167,7 @@ def test_fields_deklariert_die_berechnete_volatilitaet_fuer_aktien_und_fonds(
 
     assert volatility["sources"] == ["justetf", "calculated"]
     assert {"stock", "fund"} <= set(calculated["instrument_types"])
-    assert calculated["identity_kinds"] == ["listed", "pair"]
+    assert calculated["identity_kinds"] == ["index", "listed", "pair"]
 
 
 def test_instruments_liefert_berechnete_und_justetf_volatilitaet(client: TestClient) -> None:

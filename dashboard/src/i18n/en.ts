@@ -37,6 +37,7 @@ export const en = {
     fund: 'Fund',
     crypto: 'Crypto',
     bond: 'Bond',
+    index: 'Index',
   },
 
   nav: {
@@ -51,6 +52,13 @@ export const en = {
     placeholder: 'ISIN or symbol (e.g. VGWL.DE)',
     add: 'Add',
     refreshAll: 'Refresh all',
+    // The hint next to the field: one example per kind of input.
+    inputHint: 'What can I enter here?',
+    inputIsin: 'ISIN',
+    inputSymbol: 'Symbol with exchange suffix',
+    inputPair: 'Crypto pair',
+    inputIndexWorld: 'MSCI World index',
+    inputIndexAcwi: 'MSCI ACWI index',
   },
   table: {
     title: 'Assets',
@@ -61,7 +69,7 @@ export const en = {
     colIsin: 'ISIN',
     /* Die eine Erklärung für beide Darstellungsformen — siehe die deutsche Fassung. */
     noIsinReason:
-      'A hyphen means there is no ISIN: a currency pair carries none. That is the shape of the instrument, not a gap.',
+      'A hyphen means there is no ISIN: currency pairs and indices are identified by their symbol. You do not need to add anything here.',
     noSymbolReason:
       'A hyphen means there is no exchange symbol: some instruments — an OTC bond, say — are identified by their ISIN alone.',
     colName: 'Name',

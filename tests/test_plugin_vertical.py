@@ -711,14 +711,14 @@ def test_eine_gattung_aus_dem_katalog_bleibt_eine_frage_an_die_naechste_quelle()
 def test_eine_gattung_ausserhalb_des_katalogs_bleibt_eine_ablehnung() -> None:
     """Die Gegenprobe — sonst schwächte der Fall darüber jede Ablehnung ab.
 
-    Ein Index steht in keinem Katalog dieser App, und daran ändert auch die
-    nächste Quelle nichts. Diese Antwort muss durchkommen, sonst ist Matrix
-    `#6` wieder dort, wo sie war: beim Zufallsbefund „kein Börsensuffix".
+    Ein Terminkontrakt steht in keinem Katalog dieser App, und daran ändert
+    auch die nächste Quelle nichts. Diese Antwort muss durchkommen, sonst ist
+    Matrix `#6` wieder dort, wo sie war: beim Zufallsbefund „kein Börsensuffix".
     """
-    answer = ResolverAdapter(_Declines("index"), "XETR").resolve_symbol("^GDAXI")
+    answer = ResolverAdapter(_Declines("future"), "XETR").resolve_symbol("GC=F")
 
     assert isinstance(answer, Unsupported)
-    assert answer.instrument_type == "index"
+    assert answer.instrument_type == "future"
 
 
 def test_eine_nicht_deklarierte_gattung_erreicht_die_metadatenquelle_nicht() -> None:

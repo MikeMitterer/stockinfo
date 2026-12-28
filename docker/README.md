@@ -110,6 +110,7 @@ project-scoped data volume.
 ## What you get
 
 - Stock and ETF quotes by ISIN or symbol and exchange.
+- Indices such as the MSCI World and MSCI ACWI as a benchmark.
 - Cached prices, automatic refreshes and historical price charts.
 - ETF metadata such as TER, provider and fund size (in millions of EUR) when the
   source supplies it.

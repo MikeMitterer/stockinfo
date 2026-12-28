@@ -47,6 +47,8 @@ Kursverlauf der gewählten Zeile ist unten angedockt._
 
 - **Kurse per ISIN oder Symbol** – europäische und US-Aktien und -ETFs; die
   bevorzugte Börse ist einstellbar (Vorgabe Xetra).
+- **Indizes als Vergleichswert** – etwa MSCI World und MSCI ACWI, mit
+  Tagesschlusskursen bis zum Beginn der Quelle.
 - **Automatische Aktualisierung** – ein Hintergrundjob aktualisiert alle
   bekannten Instrumente in einem festen Abstand; wiederholte Anfragen kommen
   aus der lokalen Datenbank.
@@ -90,7 +92,7 @@ Die Standardeinrichtung nutzt diese kostenlosen Quellen:
 
 | Quelle | Wofür |
 |---|---|
-| **Yahoo Finance** | Preise, Währung, Volumen, Name und Tagesschlusskurse für Aktien und ETFs; Fondsanbieter für ETFs außerhalb Europas |
+| **Yahoo Finance** | Preise, Währung, Volumen, Name und Tagesschlusskurse für Aktien, ETFs und Indizes; Fondsanbieter für ETFs außerhalb Europas |
 | **justETF** | Kennzahlen europäischer (UCITS-)ETFs: TER, Anbieter, Replikation, Fondsgröße in Millionen EUR, Ein-Jahres-Volatilität, Ertragsverwendung |
 | **OpenFIGI** | findet das Listing einer ISIN an deiner bevorzugten Börse |
 | **Yahoo-Suche** | Rückfallweg, wenn OpenFIGI ein Instrument nicht auflöst |
@@ -105,7 +107,8 @@ Siehe [Quellenkonfiguration](docs/plugins.md) und die
 keine öffentliche API an. StockInfo liest ihre öffentlichen Webseiten über
 die Open-Source-Bibliotheken `justetf-scraping` und `yfinance`. Die
 Nutzungsbedingungen von justETF verbieten zum Beispiel automatisierte
-Kursabfragen und übermäßige Last.
+Kursabfragen und übermäßige Last. MSCI erlaubt die Nutzung seiner Indexdaten
+nur zur Information und nicht kommerziell.
 
 StockInfo holt von justETF keine Kurse, nur Fondsdaten: einmal je ETF alle
 `METADATA_TTL_DAYS` (Vorgabe 7) und zusätzlich, wenn du ein einzelnes

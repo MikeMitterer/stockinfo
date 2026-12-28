@@ -145,7 +145,7 @@ def quote_by_isin(isin: IsinPath, service: ServiceDep) -> QuoteResponse:
         return service.get_by_isin(isin)
     except UnsupportedInstrumentTypeError as exc:
         # Dieselbe Auskunft wie am Symboleingang. Bis Runde 6 fiel ein
-        # erkannter Index hier in das 404 darunter — für den Benutzer nicht
+        # erkannter Terminkontrakt hier in das 404 darunter — für den Benutzer nicht
         # zu unterscheiden von einer erfundenen ISIN.
         raise unsupported_type_error(exc) from exc
     except InstrumentNotFoundError as exc:

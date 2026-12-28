@@ -22,7 +22,7 @@ class CalculatedMetrics:
 
     name = CALCULATED_SOURCE
     SUPPORTED_TYPES = frozenset(INSTRUMENT_TYPES)
-    SUPPORTED_KINDS = frozenset({"listed", "pair"})
+    SUPPORTED_KINDS = frozenset({"listed", "pair", "index"})
     FIELDS = (
         FieldSpec(
             "volatility",

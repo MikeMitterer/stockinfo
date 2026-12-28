@@ -46,6 +46,8 @@ price history of the selected row is docked at the bottom._
 
 - **Quotes by ISIN or symbol** – European and US stocks and ETFs; the
   preferred exchange is configurable (default Xetra).
+- **Indices as a benchmark** – such as the MSCI World and MSCI ACWI, with daily
+  closes back to the start of the source.
 - **Automatic updates** – a background job refreshes all known instruments
   at a set interval; repeated requests are answered from the local database.
 - **Price history** – an intraday curve and end-of-day closes from one week
@@ -87,7 +89,7 @@ The default setup uses these free sources:
 
 | Source | Used for |
 |---|---|
-| **Yahoo Finance** | prices, currency, volume, name and daily closes for stocks and ETFs; fund provider for ETFs outside Europe |
+| **Yahoo Finance** | prices, currency, volume, name and daily closes for stocks, ETFs and indices; fund provider for ETFs outside Europe |
 | **justETF** | metrics of European (UCITS) ETFs: TER, provider, replication, fund size in millions of EUR, 1-year volatility, distribution policy |
 | **OpenFIGI** | finds the listing of an ISIN at your preferred exchange |
 | **Yahoo search** | fallback when OpenFIGI cannot resolve an instrument |
@@ -101,7 +103,8 @@ See [source configuration](docs/plugins.md) and the
 **No official APIs.** justETF and Yahoo Finance offer no public API for this
 data. StockInfo reads their public web pages through the open-source
 libraries `justetf-scraping` and `yfinance`. justETF's terms of use, for
-example, forbid automated price queries and excessive load.
+example, forbid automated price queries and excessive load. MSCI allows its
+index data to be used for information and non-commercial purposes only.
 
 StockInfo fetches no prices from justETF, only fund data: once per ETF every
 `METADATA_TTL_DAYS` (default 7), plus when you refresh a single instrument by

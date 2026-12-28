@@ -36,6 +36,7 @@ class InstrumentRecord(SQLModel, table=True):
     mic: str | None = None
     base: str | None = None
     quote_currency: str | None = None
+    index_symbol: str | None = None
     listing_id: str | None = None
     exchange: str | None = None
     name: str | None = None

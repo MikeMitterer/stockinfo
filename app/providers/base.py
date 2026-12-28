@@ -10,6 +10,7 @@ from typing import Generic, Protocol, TypeVar
 
 from stockinfo_plugin.types import (
     Identity,
+    IndexIdentity,
     IsinOnlyIdentity,
     ListedIdentity,
     NotFound,
@@ -54,7 +55,7 @@ class SourceAnswer(Generic[PayloadT]):
 # **Offen, nicht abschließend**: Ein neuer Wert ist ein Nachtrag und kein Bruch,
 # und was die App nicht kennt, zeigt sie als das, was die Quelle sagt — statt es
 # auf `stock` zu runden. Das Runden war der Fehler.
-INSTRUMENT_TYPES = ("stock", "etf", "etc", "fund", "crypto", "bond")
+INSTRUMENT_TYPES = ("stock", "etf", "etc", "fund", "crypto", "bond", "index")
 
 # Yahoo quoteType → interner Typ. **Erkennen, nicht Raten** (T-31, Matrix `#4`).
 #
@@ -68,6 +69,7 @@ QUOTE_TYPE_MAP = {
     "EQUITY": "stock",
     "CRYPTOCURRENCY": "crypto",
     "BOND": "bond",
+    "INDEX": "index",
 }
 
 
@@ -82,7 +84,7 @@ class ResolvedInstrument:
     type: str | None = None
     currency: str | None = None
 
-    # Die kanonische Identität (T-21), seit T-31 in **drei Formen**. `symbol`
+    # Die kanonische Identität (T-21), seit T-31 je nach **Form**. `symbol`
     # bleibt daneben stehen: Es ist der **Anbieter-Alias**, mit dem yfinance den
     # Kurs holt und an dem die Profil-Links hängen — die Identität ist das, was
     # jede andere Quelle versteht.
@@ -96,6 +98,7 @@ class ResolvedInstrument:
     mic: str | None = None
     base: str | None = None
     quote_currency: str | None = None
+    index_symbol: str | None = None
 
     def identity(self) -> Identity | None:
         """Die Identität in der Form, die `kind` nennt.
@@ -133,6 +136,8 @@ def identity_from_row(row: object) -> Identity | None:
         return PairIdentity(base=read("base"), quote_currency=read("quote_currency"))
     if form == "isin_only":
         return IsinOnlyIdentity(isin=read("isin"))
+    if form == "index":
+        return IndexIdentity(index_symbol=read("index_symbol"))
     if form == "listed":
         return ListedIdentity(ticker=read("ticker"), mic=read("mic"), isin=read("isin"))
     return None

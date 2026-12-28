@@ -74,6 +74,12 @@ export interface IsinOnlyIdentity {
   isin: string
 }
 
+/** Ein Index — ein Vergleichswert, kein handelbares Papier. */
+export interface IndexIdentity {
+  kind: 'index'
+  index_symbol: string
+}
+
 /**
  * Die Identität eines Papiers, unterschieden über `kind` (T-31).
  *
@@ -83,17 +89,17 @@ export interface IsinOnlyIdentity {
  * leeres Feld hieß dort wahlweise „gibt es nicht" oder „wurde nicht
  * ermittelt", und die Anzeige musste raten. Über `kind` weiß sie es.
  */
-export type Identity = ListedIdentity | PairIdentity | IsinOnlyIdentity
+export type Identity = ListedIdentity | PairIdentity | IsinOnlyIdentity | IndexIdentity
 
 /**
  * Die ISIN dieser Identität — oder `null`, wenn die Form keine trägt.
  *
- * Ein Währungspaar **hat** keine; `null` erfindet hier nichts. Die Funktion
- * steht neben dem Typ, damit die Fallunterscheidung nicht in jeder Komponente
- * neu entsteht.
+ * Währungspaar und Index tragen keine; `null` erfindet hier nichts. Die
+ * Funktion steht neben dem Typ, damit die Fallunterscheidung nicht in jeder
+ * Komponente neu entsteht.
  */
 export function isinOf(identity: Identity): string | null {
-  return identity.kind === 'pair' ? null : identity.isin
+  return 'isin' in identity ? identity.isin : null
 }
 
 /**
@@ -112,16 +118,15 @@ export function symbolOf(instrument: { identity: Identity; symbol: string }): st
 /**
  * Lässt sich für dieses Papier überhaupt eine ISIN nachtragen?
  *
- * **Bei einem Währungspaar nicht** (T-31). Eine Coin hat keine ISIN — das ist
- * keine Lücke, die jemand füllen könnte, sondern eine Eigenschaft der Form.
- * Der Editor dort anzubieten wäre eine Einladung in einen Fehler: Der
- * Speicherversuch liefe gegen den `CHECK` der Datenbank, der für `pair`
- * ausdrücklich `isin IS NULL` verlangt.
+ * **Bei Währungspaar und Index nicht.** Dort ist die fehlende ISIN keine Lücke,
+ * die jemand füllen könnte, sondern eine Eigenschaft der Form. Den Editor dort
+ * anzubieten wäre eine Einladung in einen Fehler: Der Speicherversuch liefe
+ * gegen den `CHECK` der Datenbank, der für beide `isin IS NULL` verlangt.
  *
  * Ein fehlendes Feld darf nicht wie ein Bearbeitungsfehler aussehen.
  */
 export function acceptsIsin(identity: Identity): boolean {
-  return identity.kind !== 'pair'
+  return 'isin' in identity
 }
 
 /**

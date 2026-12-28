@@ -56,5 +56,8 @@ const settingHref = computed(() =>
     :more-label="moreTab ? t('hints.more') : undefined"
     :setting-href="settingHref"
     :setting-label="settingsTab ? t('hints.openSetting') : undefined"
-  />
+  >
+    <!-- Nur mit Inhalt weiterreichen: Ein vorhandener Slot ersetzt den Text. -->
+    <template v-if="$slots.default" #default><slot /></template>
+  </UxInfoHint>
 </template>

@@ -907,10 +907,10 @@ def test_die_dateiquelle_deklariert_alle_formen_und_gattungen() -> None:
     from stockinfo_plugin_examples.yaml_file import YamlFileSource
 
     assert YamlFileSource.SUPPORTED_KINDS == frozenset(
-        {"listed", "pair", "isin_only"}
+        {"listed", "pair", "isin_only", "index"}
     )
     assert YamlFileSource.SUPPORTED_TYPES == frozenset(
-        {"stock", "etf", "etc", "fund", "crypto", "bond"}
+        {"stock", "etf", "etc", "fund", "crypto", "bond", "index"}
     )
 
 

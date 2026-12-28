@@ -49,6 +49,7 @@ export const de = {
     fund: 'Fonds',
     crypto: 'Krypto',
     bond: 'Anleihe',
+    index: 'Index',
   },
 
   nav: {
@@ -63,6 +64,13 @@ export const de = {
     placeholder: 'ISIN oder Symbol (z.B. VGWL.DE)',
     add: 'Hinzufügen',
     refreshAll: 'Alle aktualisieren',
+    // Der Hinweis neben dem Feld: je Art der Eingabe ein Beispiel.
+    inputHint: 'Was kann ich hier eingeben?',
+    inputIsin: 'ISIN',
+    inputSymbol: 'Symbol mit Börsenkürzel',
+    inputPair: 'Kryptopaar',
+    inputIndexWorld: 'Index MSCI World',
+    inputIndexAcwi: 'Index MSCI ACWI',
   },
   table: {
     title: 'Assets',
@@ -78,7 +86,7 @@ export const de = {
      * Strich der Karte.
      */
     noIsinReason:
-      'Ein Bindestrich steht, wo es keine ISIN gibt: Ein Währungspaar trägt keine. Das ist die Form des Papiers, keine Lücke.',
+      'Ein Bindestrich steht, wo es keine ISIN gibt: Währungspaare und Indizes werden über ihr Symbol geführt. Du musst hier nichts nachtragen.',
     noSymbolReason:
       'Ein Bindestrich steht, wo es kein Börsensymbol gibt: Manche Papiere — etwa eine OTC-Anleihe — werden allein über ihre ISIN identifiziert.',
     colName: 'Name',

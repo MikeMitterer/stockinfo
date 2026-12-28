@@ -293,7 +293,7 @@ def test_aufnahme_erhaelt_die_strukturierten_quellenfehler(intake_profile, monke
 
     client, _, _, _, source, _, _ = intake_profile
     if failure == "unsupported":
-        monkeypatch.setattr(source, "resolve", lambda self, request: Unsupported("index"))
+        monkeypatch.setattr(source, "resolve", lambda self, request: Unsupported("future"))
     else:
         answer = (Quote(price=1, currency="USD", as_of=datetime.now(timezone.utc))
                   if failure == "currency" else Unavailable("test failure"))

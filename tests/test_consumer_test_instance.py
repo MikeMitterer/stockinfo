@@ -289,7 +289,9 @@ def test_testinstanz_liefert_kurs_verlauf_devisen_und_details_aus_der_datei_ohne
 
     status, _ = call(base, "/instruments/intake", {"identifier": "DE0001102531"})
     assert status == 201
-    status, daily = call(base, "/quote/DE0001102531/daily")
+    # Ohne `period` endet das Fenster einen Monat vor heute; die Tage in der
+    # Datei sind fest und fielen dann irgendwann heraus.
+    status, daily = call(base, "/quote/DE0001102531/daily?period=max")
     assert status == 200, daily
     assert [(point["date"], point["close"]) for point in daily] == [
         ("2026-11-25", 98.5),

@@ -1,5 +1,5 @@
 {
-  "core_version": "5.0.0",
+  "core_version": "6.0.0",
   "details_version": 0,
   "generation": {
     "header": "StockInfo-Generation",
@@ -137,7 +137,7 @@
         "name": "identity",
         "kind": "object",
         "required": true,
-        "meaning": "The instrument identity, as a discriminated union using 'kind'. kind='listed' contains ticker and mic (ISO 10383, never an aggregate code) and an optional isin; kind='pair' contains base and quote_currency for native crypto not listed on a trading venue; kind='isin_only' contains isin for an OTC bond. Read kind first to determine which fields are present."
+        "meaning": "The instrument identity, as a discriminated union using 'kind'. kind='listed' contains ticker and mic (ISO 10383, never an aggregate code) and an optional isin; kind='pair' contains base and quote_currency for native crypto not listed on a trading venue; kind='isin_only' contains isin for an OTC bond; kind='index' contains index_symbol for an index, a benchmark that cannot be traded. Read kind first to determine which fields are present."
       },
       {
         "name": "price",
@@ -191,7 +191,7 @@
         "name": "type",
         "kind": "string",
         "required": true,
-        "meaning": "Instrument type from the open canonical catalog: 'stock', 'etf', 'etc', 'fund', 'crypto', 'bond'. The list is open: a new value is an addition, not a breaking change. Unknown values are displayed as supplied by the source, without mapping them to a known type."
+        "meaning": "Instrument type from the open canonical catalog: 'stock', 'etf', 'etc', 'fund', 'crypto', 'bond', 'index'. The list is open: a new value is an addition, not a breaking change. Unknown values are displayed as supplied by the source, without mapping them to a known type."
       },
       {
         "name": "volume",
@@ -265,7 +265,7 @@
         "name": "identity",
         "kind": "object",
         "required": true,
-        "meaning": "The instrument identity, as a discriminated union using 'kind'. kind='listed' contains ticker and mic (ISO 10383, never an aggregate code) and an optional isin; kind='pair' contains base and quote_currency for native crypto not listed on a trading venue; kind='isin_only' contains isin for an OTC bond. Read kind first to determine which fields are present."
+        "meaning": "The instrument identity, as a discriminated union using 'kind'. kind='listed' contains ticker and mic (ISO 10383, never an aggregate code) and an optional isin; kind='pair' contains base and quote_currency for native crypto not listed on a trading venue; kind='isin_only' contains isin for an OTC bond; kind='index' contains index_symbol for an index, a benchmark that cannot be traded. Read kind first to determine which fields are present."
       },
       {
         "name": "listing_id",
@@ -307,7 +307,7 @@
         "name": "type",
         "kind": "string",
         "required": true,
-        "meaning": "Instrument type from the open canonical catalog: 'stock', 'etf', 'etc', 'fund', 'crypto', 'bond'. The list is open: a new value is an addition, not a breaking change. Unknown values are displayed as supplied by the source, without mapping them to a known type."
+        "meaning": "Instrument type from the open canonical catalog: 'stock', 'etf', 'etc', 'fund', 'crypto', 'bond', 'index'. The list is open: a new value is an addition, not a breaking change. Unknown values are displayed as supplied by the source, without mapping them to a known type."
       },
       {
         "name": "currency",
@@ -411,7 +411,7 @@
         "name": "close",
         "kind": "number",
         "required": true,
-        "meaning": "Closing price for the day, **unadjusted**, as quoted on that day. Dividends and splits are not factored in. Consumers requiring an adjusted series must calculate it themselves."
+        "meaning": "Closing price for the day, **unadjusted**, as quoted on that day. Dividends and splits are not factored in. Consumers requiring an adjusted series must calculate it themselves. For an index this is the published index level; whether it includes dividends depends on the index variant, not on StockInfo."
       },
       {
         "name": "currency",
@@ -547,7 +547,8 @@
       "Die Art eines Feldes ändern.",
       "Ein optionales Feld zum Pflichtfeld machen.",
       "Die Bedeutung eines Feldes ändern, ohne den Namen zu ändern.",
-      "Einen Statuscode für einen bestehenden Fall austauschen."
+      "Einen Statuscode für einen bestehenden Fall austauschen.",
+      "Eine neue Form in identity.kind: Wer die Formen unterscheidet, kennt ihre Felder nicht."
     ],
     "versioning": {
       "major": "Pflichtfeld entfernt oder unverträglich geändert.",

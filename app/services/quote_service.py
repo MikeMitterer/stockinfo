@@ -16,6 +16,7 @@ from stockinfo_plugin.types import Identity, Unavailable, Unsupported
 from app.contract import required_fields
 from app.exchanges import exchange_name, provider_alias, split_symbol
 from app.models import (
+    IDENTITY_COLUMNS,
     IDENTITY_KEYS,
     IdentityOut,
     ListedIdentityOut,
@@ -99,13 +100,9 @@ def _as_resolved(row: object) -> ResolvedInstrument:
     get = row.get if isinstance(row, dict) else lambda key, default=None: getattr(row, key, default)
     return ResolvedInstrument(
         symbol=str(get("symbol") or ""),
-        isin=get("isin"),
-        kind=str(get("kind") or "listed"),
-        ticker=get("ticker"),
-        mic=get("mic"),
-        base=get("base"),
-        quote_currency=get("quote_currency"),
         type=get("type"),
+        **{column: get(column) for column in IDENTITY_COLUMNS if column != "kind"},
+        kind=str(get("kind") or "listed"),
     )
 
 
@@ -138,8 +135,9 @@ class UnsupportedInstrumentTypeError(Exception):
     """Diese Gattung nimmt die App **bewusst** nicht auf (T-31, Matrix `#6`).
 
     Der Unterschied zu `UnresolvableSymbolError` ist der ganze Punkt. Ein
-    Index scheitert nicht daran, dass sein Symbol keinen Handelsplatz nennt —
-    er scheitert daran, dass Indizes nicht im Gattungskatalog stehen. Fiele er
+    Terminkontrakt scheitert nicht daran, dass sein Symbol keinen Handelsplatz
+    nennt — er scheitert daran, dass Futures nicht im Gattungskatalog stehen.
+    Fiele er
     in die Symbolform-Ablehnung, läse der Benutzer eine Begründung, die mit
     dem Grund nichts zu tun hat, und probierte Schreibweisen durch, die nie
     helfen können.
@@ -184,7 +182,7 @@ def _resolved_from(
 ) -> ResolvedInstrument:
     """Ein `ResolvedInstrument` aus einer Identität, die nicht `listed` ist.
 
-    Für ein Paar und eine ISIN-only-Anleihe gibt es aus dem Symbol nichts
+    Für ein Paar, eine ISIN-only-Anleihe und einen Index gibt es aus dem Symbol nichts
     abzuleiten — die Identität *ist* die Angabe, und sie kommt aus der
     gespeicherten Zeile.
     """
@@ -432,7 +430,7 @@ class QuoteService:
         if isinstance(resolution, Unsupported):
             # **Derselbe Grund wie im Symbolweg** (T-31, Matrix `#6`). Hier
             # fiel er bis Runde 6 in das `InstrumentNotFoundError` darunter,
-            # und ein erkannter Index wurde am ISIN-Eingang zu einem 404. Für
+            # und ein erkannter Terminkontrakt wurde am ISIN-Eingang zu einem 404. Für
             # den Benutzer war das dieselbe Auskunft wie bei einer erfundenen
             # ISIN — er hätte die Kennung nachgeschlagen, die längst stimmte.
             raise UnsupportedInstrumentTypeError(isin, resolution.instrument_type)
@@ -484,9 +482,9 @@ class QuoteService:
         # sein, das gar keinen Handelsplatz hat. Welche Form und welche Gattung
         # dahintersteckt, weiß nur eine Quelle; abgeleitet wird sie **nicht**.
         #
-        # Der Bindestrich in `BTC-EUR` ist dabei kein Argument. Ein `^GDAXI`
-        # trägt gar keins, und trotzdem verlangt Matrix `#6` für ihn eine
-        # eigene Ablehnung statt des Zufallsbefunds „kein Börsensuffix" —
+        # Der Bindestrich in `BTC-EUR` ist dabei kein Argument. Der Future
+        # `GC=F` trägt gar keins, und trotzdem verlangt Matrix `#6` für ihn
+        # eine eigene Ablehnung statt des Zufallsbefunds „kein Börsensuffix" —
         # genau daran ist die Ableitung aus der Symbolform gescheitert.
         resolution = self._resolver.resolve_symbol(symbol)
         if isinstance(resolution, Unsupported):
@@ -524,7 +522,9 @@ class QuoteService:
         Quelle steuert bei, was die Identität nicht sagt; ihre ISIN reist mit,
         denn die sagt etwas über das Papier, nicht über den Handelsplatz.
 
-        **Ablehnung und Ausfall reisen weiter**, sonst käme ein Index als
+        Ausnahme ist ein Index: Er hat keinen Handelsplatz und behält seine Form.
+
+        **Ablehnung und Ausfall reisen weiter**, sonst käme ein Future als
         „Pflichtfelder fehlen" heraus und ein Netzausfall als Aussage über das
         Papier. Die Ablehnung hat **zwei Gestalten** — ein verpacktes
         `Unsupported` und einen Treffer mit fremder Gattung; der eingebaute
@@ -568,6 +568,10 @@ class QuoteService:
             return bare
         if described.type is not None and described.type not in INSTRUMENT_TYPES:
             raise UnsupportedInstrumentTypeError(symbol, described.type)
+        if described.kind == "index":
+            # `FTSEMIB.MI`: Das Kürzel sieht nach Mailand aus, ein Index hat
+            # aber keinen Handelsplatz, den der Benutzer genannt haben könnte.
+            return described
         return replace(
             bare, name=described.name, type=described.type, isin=described.isin
         )
@@ -696,11 +700,7 @@ class QuoteService:
         isin = self._isin_of(resolved, raw)
         identity = identity_from_columns(
             {
-                "kind": resolved.kind,
-                "ticker": resolved.ticker,
-                "mic": resolved.mic,
-                "base": resolved.base,
-                "quote_currency": resolved.quote_currency,
+                **{column: getattr(resolved, column) for column in IDENTITY_COLUMNS},
                 "isin": isin,
             }
         )

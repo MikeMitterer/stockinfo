@@ -213,14 +213,15 @@ def test_ungueltige_mics_werden_abgelehnt(mic: str | None, reason: str) -> None:
         ({"kind": "listed", "ticker": "EUNL", "mic": "XETR"}, "listed"),
         ({"kind": "pair", "base": "BTC", "quote_currency": "EUR"}, "pair"),
         ({"kind": "isin_only", "isin": "DE0001102531"}, "isin_only"),
+        ({"kind": "index", "index_symbol": "^990100-USD-STRD"}, "index"),
         # Ohne `kind` ist die Form `listed` — so stehen die Zeilen da, die
         # vor T-31 angelegt wurden, und so kommen sie aus `ResolvedInstrument`.
         ({"ticker": "EUNL", "mic": "XETR"}, "listed"),
     ],
-    ids=["listed", "pair", "isin_only", "kind_fehlt_heisst_listed"],
+    ids=["listed", "pair", "isin_only", "index", "kind_fehlt_heisst_listed"],
 )
 def test_jede_vollstaendige_form_wird_erkannt(columns: dict, expected: str) -> None:
-    """Die drei Formen, jede in ihrer vollständigen Belegung.
+    """Alle Formen, jede in ihrer vollständigen Belegung.
 
     Diese Funktion ist die **einzige** Stelle, die entscheidet, welche Form
     vorliegt — REST-Modell, Core-Typ und Repository bauen ihren Typ daraus.
@@ -238,6 +239,7 @@ def test_jede_vollstaendige_form_wird_erkannt(columns: dict, expected: str) -> N
         ({"kind": "pair", "quote_currency": "EUR"}, "Paar ohne Basiswert"),
         ({"kind": "isin_only", "isin": "DE0001102532"}, "ISIN mit falscher Prüfziffer"),
         ({"kind": "isin_only", "isin": None}, "ISIN-only ohne ISIN"),
+        ({"kind": "index", "ticker": "^GDAXI"}, "Index ohne Kürzel"),
         ({"kind": "listed", "ticker": "EUNL"}, "Listing ohne MIC"),
         ({"kind": "listed", "mic": "XETR"}, "Listing ohne Ticker"),
         ({"kind": "listed", "ticker": "EUNL", "mic": "US"}, "Länderpräfix ist kein MIC"),
@@ -252,7 +254,7 @@ def test_eine_halbe_identitaet_bekommt_keine_form(columns: dict, reason: str) ->
     Der letzte Fall ist der wichtigste: Eine **unbekannte** `kind` fällt
     durch, statt auf `listed` zurückzufallen. Ein Rückfall wäre hier
     besonders teuer, weil er genau dann greift, wenn eine spätere Version
-    eine vierte Form einführt — die alte Fassung deutete sie dann still zu
+    eine weitere Form einführt — die alte Fassung deutete sie dann still zu
     einem Listing um.
     """
     assert identity_form(columns) is None, reason

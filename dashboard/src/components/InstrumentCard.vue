@@ -68,16 +68,18 @@ function price(value: number | null): string {
         Touch und für die Tastatur unerklärt. Er erscheint nur bei einem Papier
         ohne Symbol, also einmal je Karte statt in jeder Zeile.
       -->
-      <span class="icard__symbol mono">
-        <template v-if="symbolOf(item)">{{ symbolOf(item) }}</template>
-        <template v-else>
-          <span class="dim">{{ t('common.noValue') }}</span>
-          <span class="icard__hint" @click.stop>
-            <InfoHint :text="t('table.noSymbolReason')" />
-          </span>
-        </template>
+      <span class="icard__title">
+        <span class="icard__symbol mono">
+          <template v-if="symbolOf(item)">{{ symbolOf(item) }}</template>
+          <template v-else>
+            <span class="dim">{{ t('common.noValue') }}</span>
+            <span class="icard__hint" @click.stop>
+              <InfoHint :text="t('table.noSymbolReason')" />
+            </span>
+          </template>
+        </span>
+        <span v-if="item.type" class="icard__type badge" :class="item.type">{{ instrumentTypeLabel(item.type) }}</span>
       </span>
-      <span v-if="item.type" class="icard__type badge" :class="item.type">{{ instrumentTypeLabel(item.type) }}</span>
       <span class="icard__price mono">
         {{ price(item.latest_price) }}
         <span class="icard__ccy">{{ item.latest_currency ?? '' }}</span>
@@ -157,10 +159,19 @@ function price(value: number | null): string {
 
 .icard__head {
   display: grid;
-  grid-template-columns: auto auto 1fr;
+  grid-template-columns: 1fr auto;
   align-items: center;
   gap: 0 0.5rem;
   cursor: pointer;
+}
+
+// Neben einem langen Kürzel (`^990100-USD-STRD`) rutscht die Gattung in die
+// nächste Zeile. Der Kurs bleibt einzeilig mit seiner Währung stehen.
+.icard__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
 }
 
 .icard__symbol { font-weight: 600; }
@@ -171,8 +182,8 @@ function price(value: number | null): string {
 .icard__type { @include instrument-type-badge; }
 
 .icard__price {
-  grid-column: 3;
   text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .icard__ccy { color: $color-muted; font-size: 0.75rem; margin-left: 0.2rem; }
