@@ -157,7 +157,7 @@ Das ist ein Rückfall und liest sich auch so: Online gewinnt, wo es einen Kurs
 gibt; die gepflegte Datei springt nur dort ein, wo keiner kommt — bei einer
 Anleihe etwa, die online kein Papier mit Kurs ist.
 
-Drei Feinheiten, die man beim Eintragen kennen sollte:
+Feinheiten, die man beim Eintragen kennen sollte:
 
 - **Die Datei gehört auch in `resolvers`**, sonst hilft sie beim Kurs nicht.
   Ein Papier, das keine Online-Quelle kennt, lässt sich ohne sie gar nicht
@@ -170,6 +170,17 @@ Drei Feinheiten, die man beim Eintragen kennen sollte:
   nachsehen" fällt weiter.
 - `GET /fx` nennt die Quelle, die den Kurs **geliefert** hat, nicht die, die
   vorne steht.
+
+**Frühere Wechselkurse** (`GET /fx/history`) liefert online nur die Quelle
+`bundesbank`. Ohne eigene `sources.yaml` und in der Vorlage
+`sources-fallback.yaml` ist sie eingetragen. Nennt deine `sources.yaml` die
+Rolle `fx` selbst, trag sie dort ein und starte StockInfo neu:
+
+```yaml
+fx: [yfinance, bundesbank]
+```
+
+Den aktuellen Kurs liefert `bundesbank` nicht; `yfinance` bleibt dafür nötig.
 
 [↑ Übersicht](#übersicht)
 

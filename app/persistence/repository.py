@@ -62,6 +62,7 @@ from app.persistence.tables import (
     DetailOverrideRecord,
     DetailValueRecord,
     FxRateRecord,
+    FxSeriesRecord,
     InstrumentRecord,
     QuoteRecord,
     table_of,
@@ -1110,6 +1111,35 @@ class QuoteRepository:
                 set_={
                     "rate": statement.excluded.rate,
                     "quote_time": statement.excluded.quote_time,
+                    "fetched_at": statement.excluded.fetched_at,
+                    "source": statement.excluded.source,
+                },
+            ))
+
+    def get_fx_series(self, base: str, quote: str) -> dict | None:
+        """Die gespeicherte Wechselkursreihe eines Paars (oder ``None``)."""
+        with self._session() as session:
+            row = fetch_one(
+                session,
+                select(table_of(FxSeriesRecord)).where(
+                    col(FxSeriesRecord.base) == base, col(FxSeriesRecord.quote) == quote
+                ),
+            )
+        return {**row, "series": json.loads(row["series"])} if row else None
+
+    def save_fx_series(
+        self, base: str, quote: str, series: dict, fetched_at: str, source: str | None
+    ) -> None:
+        """Ersetzt die Wechselkursreihe eines Paars als Ganzes."""
+        statement = insert(FxSeriesRecord).values(
+            base=base, quote=quote, series=json.dumps(series),
+            fetched_at=fetched_at, source=source,
+        )
+        with self._session(write=True) as session:
+            session.execute(statement.on_conflict_do_update(
+                index_elements=["base", "quote"],
+                set_={
+                    "series": statement.excluded.series,
                     "fetched_at": statement.excluded.fetched_at,
                     "source": statement.excluded.source,
                 },

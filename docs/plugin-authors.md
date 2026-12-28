@@ -44,7 +44,7 @@ A plugin offers one or more of **five roles**:
 | `quotes` | What does it cost right now? |
 | `daily` | What were its closing prices? |
 | `etf_meta` | What are its key figures — expense ratio, provider, domicile? |
-| `fx` | What is the rate between these two currencies? |
+| `fx` | What is the rate between these two currencies? Optionally: what was it in the past? |
 
 One class may serve several roles. The bundled `yaml-file` source serves all
 five from a single file; the US example serves two.
@@ -122,6 +122,24 @@ on: it takes precedence over the name from the resolver and replaces the stored
 one on every refresh. Leave it out if you only have an abbreviated name; the
 existing name then stays.
 
+### Past exchange rates are optional
+
+An `FxSource` may also implement `fetch_rate_history` (since
+`stockinfo-plugin-api` 0.6.0). Leave it out if your provider has no past rates;
+the host then asks the next source in the `fx` chain.
+
+Return an `FxSeries` with every rate you have, one `FxPoint` per day in
+ascending order. There is no time window in the request: the host stores the
+whole series and cuts the window itself.
+
+* **Leave out days without a rate.** Never fill them with the previous day.
+* **Mark stand-ins.** If another currency takes the place of one of the pair,
+  name it in `substitute_currency`, for example `DEM` for the euro before 1999.
+* **Return `Unavailable` for an incomplete download.** The host cannot see the
+  missing part and would store the short series.
+
+The host calls this method without asking `handles` first.
+
 ### Four ways to say no, and they are not interchangeable
 
 | Answer | Means | The host does |
@@ -141,9 +159,9 @@ still owns.
 
 ### Normal role methods never raise
 
-`resolve`, `fetch_quote`, `fetch_daily`, `fetch` and `fetch_rate` turn every
-failure into `Unavailable` (or `None`, where the role says so). The chain
-decides what happens next; a plugin that lets an exception through fails the
+`resolve`, `fetch_quote`, `fetch_daily`, `fetch`, `fetch_rate` and
+`fetch_rate_history` turn every failure into `Unavailable` (or `None`, where
+the role says so). The chain decides what happens next; a plugin that lets an exception through fails the
 contract suite. There is no timeout the host can impose on you — synchronous
 Python in the same process cannot be interrupted — so set your own on every
 I/O call you make.
@@ -481,7 +499,7 @@ resolvers: [us-example, openfigi, yahoo-search, yaml-file]
 etf_meta:  [justetf, yfinance, yaml-file]
 quotes:    [us-example, yfinance, yaml-file]
 daily:     [yfinance, yaml-file]
-fx:        [yfinance, yaml-file]
+fx:        [yfinance, bundesbank, yaml-file]
 
 providers:
   us-example:

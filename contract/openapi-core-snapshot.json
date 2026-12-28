@@ -1,5 +1,5 @@
 {
-  "core_version": "6.1.1",
+  "core_version": "6.2.0",
   "paths": {
     "/fields": {
       "get": {
@@ -26,6 +26,47 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/FxRate"
+              }
+            }
+          },
+          "404": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorDetail"
+              }
+            }
+          },
+          "422": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorDetail"
+              }
+            }
+          },
+          "502": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorDetail"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fx/history": {
+      "get": {
+        "parameters": [
+          "base",
+          "from",
+          "interval",
+          "quote",
+          "to"
+        ],
+        "responses": {
+          "200": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FxHistory"
               }
             }
           },
@@ -980,6 +1021,157 @@
         "details_version"
       ],
       "title": "FieldsResponse",
+      "type": "object"
+    },
+    "FxHistory": {
+      "description": "Frühere Wechselkurse: 1 ``base`` = ``rate`` ``quote``.\n\nReichweite und Abschnitte beschreiben die ganze Reihe, `points` und\n`missing_months` das angefragte Fenster.",
+      "properties": {
+        "base": {
+          "title": "Base",
+          "type": "string"
+        },
+        "cached": {
+          "title": "Cached",
+          "type": "boolean"
+        },
+        "fetched_at": {
+          "title": "Fetched At",
+          "type": "string"
+        },
+        "first_date": {
+          "title": "First Date",
+          "type": "string"
+        },
+        "interval": {
+          "enum": [
+            "month",
+            "day"
+          ],
+          "title": "Interval",
+          "type": "string"
+        },
+        "last_date": {
+          "title": "Last Date",
+          "type": "string"
+        },
+        "missing_months": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Months",
+          "type": "array"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/components/schemas/FxHistoryPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/components/schemas/FxHistorySegment"
+          },
+          "title": "Segments",
+          "type": "array"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source"
+        },
+        "stale": {
+          "title": "Stale",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "base",
+        "quote",
+        "interval",
+        "source",
+        "first_date",
+        "last_date",
+        "segments",
+        "points",
+        "missing_months",
+        "cached",
+        "stale",
+        "fetched_at"
+      ],
+      "title": "FxHistory",
+      "type": "object"
+    },
+    "FxHistoryPoint": {
+      "description": "Der Wechselkurs eines Tages.",
+      "properties": {
+        "date": {
+          "title": "Date",
+          "type": "string"
+        },
+        "rate": {
+          "title": "Rate",
+          "type": "number"
+        }
+      },
+      "required": [
+        "date",
+        "rate"
+      ],
+      "title": "FxHistoryPoint",
+      "type": "object"
+    },
+    "FxHistorySegment": {
+      "description": "Ein Abschnitt der Reihe mit einheitlicher Herkunft.\n\n`substitute_currency` nennt die Währung, die in diesem Abschnitt für eine\nder beiden angefragten einspringt; ``null`` heißt: echte Kurse des Paars.",
+      "properties": {
+        "first_date": {
+          "title": "First Date",
+          "type": "string"
+        },
+        "last_date": {
+          "title": "Last Date",
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Origin"
+        },
+        "substitute_currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Substitute Currency"
+        }
+      },
+      "required": [
+        "first_date",
+        "last_date",
+        "origin",
+        "substitute_currency"
+      ],
+      "title": "FxHistorySegment",
       "type": "object"
     },
     "FxRate": {

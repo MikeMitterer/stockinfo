@@ -164,3 +164,9 @@ class QuoteStore(Protocol):
         fetched_at: str,
         source: str | None = None,
     ) -> None: ...
+
+    def get_fx_series(self, base: str, quote: str) -> dict | None: ...
+
+    def save_fx_series(
+        self, base: str, quote: str, series: dict, fetched_at: str, source: str | None
+    ) -> None: ...

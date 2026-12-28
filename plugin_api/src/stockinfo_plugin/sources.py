@@ -22,8 +22,11 @@ from stockinfo_plugin.types import (
     DailyRequest,
     DailyResult,
     FieldSpec,
+    FxHistoryRequest,
+    FxHistoryResult,
     FxRequest,
     FxResult,
+    NotResponsible,
     QuoteRequest,
     QuoteResult,
     Reading,
@@ -391,6 +394,23 @@ class FxSource(Source):
             `Unavailable`.
         """
         raise NotImplementedError
+
+    def fetch_rate_history(self, request: FxHistoryRequest) -> FxHistoryResult:
+        """Holt alle früheren Kurse eines Paars — freiwillig.
+
+        Eine Quelle ohne Historie lässt die Methode weg; der Host fragt dann
+        die nächste. Sie wird **ohne** vorheriges `handles` gerufen und wirft
+        nicht: Jeder Fehler wird zu `Unavailable`.
+
+        Args:
+            request: Ausgangs- und Zielwährung.
+
+        Returns:
+            `FxSeries` bei Treffer, sonst `NotResponsible`, `NotFound` oder
+            `Unavailable`. Eine unvollständig geladene Reihe ist `Unavailable`:
+            Der Host speichert sie und kann ihr die Lücke nicht ansehen.
+        """
+        return NotResponsible("diese Quelle führt keine früheren Wechselkurse")
 
 
 ROLE_FOR_PROTOCOL: tuple[tuple[type[Source], str], ...] = (

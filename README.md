@@ -64,7 +64,7 @@ price history of the selected row is docked at the bottom._
   columns, links to each instrument's profile on extraETF and Yahoo Finance,
   and the JSON answer of each request to copy.
 - **Exchange rates** – the **FX** page and `GET /fx` convert between
-  currencies.
+  currencies; `GET /fx/history` returns past rates, for USD/EUR back to 1948.
 - **Live analysis** – the **Analysis** page measures each configured source
   role by role, bypassing the cache.
 - **Trading venues** – the **Exchanges** page lists exchange suffixes, regions
@@ -101,6 +101,7 @@ The default setup uses these free sources:
 | **justETF** | metrics of European (UCITS) ETFs: TER, provider, replication, fund size in millions of EUR, 1-year volatility, distribution policy, largest countries and sectors |
 | **OpenFIGI** | finds the listing of an ISIN at your preferred exchange |
 | **Yahoo search** | fallback when OpenFIGI cannot resolve an instrument |
+| **Deutsche Bundesbank** | past exchange rates: ECB reference rates since 1999, before that Frankfurt rates with the Deutsche Mark in place of the euro |
 
 Sources are set in `sources.yaml` next to the database. A bundled file source
 can supply data you maintain yourself, as a fallback or on its own.

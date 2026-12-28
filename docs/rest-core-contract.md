@@ -1,6 +1,6 @@
 # Der REST-Core von StockInfo — was zugesagt ist
 
-**Vertragsversion 6.1.1** · Stand 2026-12-28
+**Vertragsversion 6.2.0** · Stand 2026-12-28
 
 `GET /fields` liefert den Feldvertrag und das aktuelle Detailschema.
 `GET /instrument-types` liefert die Typen der konfigurierten Plugins.
@@ -17,6 +17,7 @@ Tests halten die laufende App gegen dieses Artefakt.
 - [Börsenentscheidung bei der Aufnahme](#börsenentscheidung-bei-der-aufnahme)
 - [Was der Core umfasst](#was-der-core-umfasst)
 - [Die Begriffe, die sich sonst niemand erschließt](#die-begriffe-die-sich-sonst-niemand-erschließt)
+- [Frühere Wechselkurse](#frühere-wechselkurse)
 - [Identität: `listing_id` für Maschinen, `symbol` für Menschen](#identität-listing_id-für-maschinen-symbol-für-menschen)
 - [Fehlerantworten: Kennung statt Satz](#fehlerantworten-kennung-statt-satz)
 - [Die Generation: woran ein Konsument einen Datensatzwechsel erkennt](#die-generation-woran-ein-konsument-einen-datensatzwechsel-erkennt)
@@ -64,7 +65,7 @@ Die Anfragefelder und die 202-Antwort gehören zu Core-Version `4.3.0`.
 
 ## Was der Core umfasst
 
-Fünf öffentliche Modelle, jedes mit eigener Pflichtfeldmenge:
+Sechs öffentliche Modelle, jedes mit eigener Pflichtfeldmenge:
 
 | Modell | Endpunkte |
 |---|---|
@@ -73,6 +74,7 @@ Fünf öffentliche Modelle, jedes mit eigener Pflichtfeldmenge:
 | `daily` | `/quote/{isin}/daily`, `/quote/by-symbol/{symbol}/daily` |
 | `history` | `/quote/{isin}/history`, `/quote/by-symbol/{symbol}/history` |
 | `fx` | `/fx` |
+| `fx_history` | `/fx/history` |
 
 `GET /fields` und `GET /instrument-types` sind ebenfalls im Artefakt und im
 OpenAPI-Schnappschuss erfasst. Diagnoseendpunkte (`/env`, `/analyze`, `/ready`),
@@ -145,6 +147,74 @@ Untereinheiten ab. Die Yahoo-Kursquelle reicht einen solchen Wert nicht als
 gültigen Treffer weiter und rechnet ihn derzeit auch nicht in `GBP` um.
 Ein in Pence notiertes Instrument kann deshalb auf eine andere Quelle oder
 den Cache zurückfallen; ohne beides schlägt der Abruf fehl.
+
+[↑ Übersicht](#übersicht)
+
+## Frühere Wechselkurse
+
+`GET /fx/history?base=USD&quote=EUR` liefert die Kurse eines Währungspaars aus
+der Vergangenheit, in derselben Richtung wie `/fx`: 1 `base` = `rate` `quote`.
+Damit rechnet ein Konsument eine lange Kursreihe in seine Währung um.
+
+| Parameter | Bedeutung |
+|---|---|
+| `interval` | `month` (Vorgabe): der letzte Kurs jedes Monats · `day`: alle Kurse |
+| `from`, `to` | Zeitfenster als Datum, beide einschließlich; ohne Angabe die ganze Reihe |
+
+```json
+{
+  "base": "USD", "quote": "EUR", "interval": "month", "source": "bundesbank",
+  "first_date": "1948-06-21", "last_date": "2026-12-28",
+  "segments": [
+    {"first_date": "1948-06-21", "last_date": "1998-12-30", "origin": "bundesbank", "substitute_currency": "DEM"},
+    {"first_date": "1999-01-04", "last_date": "2026-12-28", "origin": "ecb", "substitute_currency": null}
+  ],
+  "points": [{"date": "1998-12-30", "rate": 0.8553913}, {"date": "1999-01-29", "rate": 0.8784259}],
+  "missing_months": [],
+  "cached": false, "stale": false, "fetched_at": "2026-12-28T18:40:00+00:00"
+}
+```
+
+(`points` und die Nachkommastellen sind gekürzt.)
+
+**Reichweite.** `first_date`, `last_date` und `segments` beschreiben die ganze
+Reihe, auch wenn das Fenster kleiner ist. Ein Fenster außerhalb davon ergibt
+leere `points`.
+
+**Lücken werden nie aufgefüllt.** Tage ohne Kurs fehlen in `points`, etwa
+Wochenenden. Monate ganz ohne Kurs stehen in `missing_months`. Bei JPY/EUR
+sind das Oktober bis Dezember 1971.
+
+**Der letzte Punkt kann mitten im Monat liegen.** `date` nennt den Tag des
+Kurses. Im laufenden Monat ist das der jüngste Kurs, noch nicht der letzte.
+
+**Vor 1999 steht die D-Mark für den Euro.** Den Euro gibt es seit dem
+1. Januar 1999. Die Quelle `bundesbank` rechnet davor mit der Notiz der
+Frankfurter Börse in D-Mark und dem Festkurs 1 EUR = 1,95583 DEM. Solche
+Abschnitte tragen `substitute_currency: "DEM"`.
+
+Eine Rechnung über diesen Abschnitt zeigt, was ein Anleger mit D-Mark erlebt
+hätte. Für Anleger aus anderen Euroländern lief es anders, deshalb gehört ein
+Hinweis dazu. Ein Paar ohne Euro wie USD/CHF ist auch vor 1999 ein echter Kurs;
+`substitute_currency` ist dort `null`.
+
+**Woher die Kurse stammen.** `source` ist die Quelle aus `sources.yaml`,
+`origin` die Stelle, die den Kurs festgestellt hat (oder `null`). Die Quelle
+`bundesbank` liefert Tageskurse, keine Monatsmittel. Ab 1999 sind es die
+Referenzkurse der EZB.
+
+**Wie weit eine Reihe reicht, hängt am Paar.** USD/EUR beginnt im Juni 1948,
+CHF/EUR und GBP/EUR im Dezember 1949, JPY/EUR im Dezember 1969. Währungen ohne
+Frankfurter Notiz beginnen 1999. Stellt die EZB einen Kurs ein, endet die
+Reihe: RUB/EUR am 1. März 2022.
+
+StockInfo speichert eine geladene Reihe und lädt sie frühestens nach 12 Stunden
+neu. Fällt die Quelle aus, kommt der gespeicherte Stand mit `stale: true`.
+
+**Fehler** sind dieselben wie bei `/fx`, dazu `time_range_reversed` für ein
+verdrehtes Fenster. `fx_pair_not_found` heißt hier: Keine Quelle hat eine Reihe.
+Das gilt auch für zwei gleiche Währungen und wenn in `fx:` keine Quelle mit
+früheren Kursen steht ([Auswählen](plugins.md#auswählen-sourcesyaml)).
 
 [↑ Übersicht](#übersicht)
 
@@ -367,7 +437,7 @@ Gekürzter Auszug; `core` und `endpoints` enthalten hier jeweils nur einen Eintr
 
 ```json
 {
-  "core_version": "6.1.1",
+  "core_version": "6.2.0",
   "core": { "quote": [ {"name": "price", "kind": "number", "required": true, "meaning": "Latest known price in the trading currency. Never guessed or converted."} ] },
   "endpoints": { "quote": [ {"path": "/quote/{isin}", "method": "GET", "query": []} ] },
   "generation_id": "550e8400-e29b-41d4-a716-446655440000",
@@ -479,7 +549,9 @@ so nicht.
 
 Die Dateiquelle `yaml-file` bedient alle fünf Rollen aus einer Datei: Auflösung,
 Kurs (`price`), Tagesreihe (`history`), Metadaten (`ter_bps`, `provider`,
-`fund_domicile`, `countries`, `sectors`) und Devisenkurse (`fx_rates`). Sie
+`fund_domicile`, `countries`, `sectors`) und Devisenkurse (`fx_rates`, frühere
+Kurse darin unter `history`). Die Vorlage enthält für USD/EUR eine
+Beispielreihe mit D-Mark-Abschnitt und einem fehlenden Monat. Die Dateiquelle
 kennt die Identitätsformen `listed`, `pair`, `isin_only` und `index` und die
 Gattungen `stock`, `etf`, `etc`, `fund`, `crypto`, `bond` und `index`. Das Format beschreiben die
 Vorlage und der Kopf von [`plugin_api/examples/yaml_file.py`](../plugin_api/examples/yaml_file.py).

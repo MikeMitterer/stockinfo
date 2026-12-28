@@ -387,6 +387,29 @@ def days_are_ordered(days: tuple[date, ...] | list[date]) -> bool:
     return all(earlier < later for earlier, later in zip(days, days[1:]))
 
 
+def fx_series_problem(series: object) -> str:
+    """Was mit einer Wechselkursreihe nicht stimmt — leer, wenn sie taugt.
+
+    Args:
+        series: Eine Reihe mit ``base``, ``quote`` und ``points``.
+
+    Returns:
+        Die Beanstandung als Satz, oder ``""``.
+    """
+    points = getattr(series, "points", None)
+    if not points:
+        return "die Reihe hat keine Kurse"
+    for code in (getattr(series, "base", None), getattr(series, "quote", None)):
+        if problem := currency_problem(code):
+            return problem
+    if not days_are_ordered([point.day for point in points]):
+        return "die Tage sind nicht streng aufsteigend"
+    for point in points:
+        if not is_finite_price(point.rate):
+            return f"unbrauchbarer Kurs {point.rate!r} am {point.day}"
+    return ""
+
+
 def _text_problem(field: str, value: str | None) -> str:
     """Beanstandet ein Identitätsfeld ohne Inhalt oder mit Leerzeichen am Rand."""
     if value and value.strip() == value:

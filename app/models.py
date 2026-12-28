@@ -789,6 +789,47 @@ class FxRate(BaseModel):
     fetched_at: str
 
 
+class FxHistoryPoint(BaseModel):
+    """Der Wechselkurs eines Tages."""
+
+    date: str
+    rate: float
+
+
+class FxHistorySegment(BaseModel):
+    """Ein Abschnitt der Reihe mit einheitlicher Herkunft.
+
+    `substitute_currency` nennt die Währung, die in diesem Abschnitt für eine
+    der beiden angefragten einspringt; ``null`` heißt: echte Kurse des Paars.
+    """
+
+    first_date: str
+    last_date: str
+    origin: str | None
+    substitute_currency: str | None
+
+
+class FxHistory(BaseModel):
+    """Frühere Wechselkurse: 1 ``base`` = ``rate`` ``quote``.
+
+    Reichweite und Abschnitte beschreiben die ganze Reihe, `points` und
+    `missing_months` das angefragte Fenster.
+    """
+
+    base: str
+    quote: str
+    interval: Literal["month", "day"]
+    source: str | None
+    first_date: str
+    last_date: str
+    segments: list[FxHistorySegment]
+    points: list[FxHistoryPoint]
+    missing_months: list[str]
+    cached: bool
+    stale: bool
+    fetched_at: str
+
+
 class SourceEntry(BaseModel):
     """Eine Quelle in einer Rolle — mit dem, was der Betreiber wissen muss.
 

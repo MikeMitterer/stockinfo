@@ -129,6 +129,18 @@ class FxRateRecord(SQLModel, table=True):
     source: str | None = None
 
 
+class FxSeriesRecord(SQLModel, table=True):
+    """Eine gespeicherte Wechselkursreihe aus `fx_series`."""
+
+    __tablename__ = "fx_series"  # type: ignore[assignment]
+
+    base: str = Field(primary_key=True)
+    quote: str = Field(primary_key=True)
+    series: str
+    fetched_at: str
+    source: str | None = None
+
+
 class MetaRecord(SQLModel, table=True):
     """Ein Eintrag aus `meta`: was die Datenbank über sich selbst weiß."""
 

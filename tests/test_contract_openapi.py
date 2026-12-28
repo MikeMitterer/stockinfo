@@ -198,6 +198,7 @@ _CONTRACT_MODELS = {
     "daily": "DailyPoint",
     "history": "QuotePoint",
     "fx": "FxRate",
+    "fx_history": "FxHistory",
     "instrument_types": "InstrumentTypesResponse",
 }
 

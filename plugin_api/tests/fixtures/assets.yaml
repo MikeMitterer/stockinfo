@@ -22,4 +22,10 @@ instruments:
         - {date: "2026-08-27", value: 99.42}
 
 fx_rates:
-  - {base: CAD, quote: EUR, rate: 0.6412, as_of: "2026-08-27T17:30:00+02:00"}
+  - base: CAD
+    quote: EUR
+    rate: 0.6412
+    as_of: "2026-08-27T17:30:00+02:00"
+    history:
+      - {date: "1999-01-29", rate: 0.5823}
+      - {date: "1998-12-30", rate: 0.5521, substitute_currency: DEM}

@@ -38,6 +38,7 @@ from app.plugin_adapters import (
     configuration_problem_of,
 )
 from app.plugin_guard import GuardedSource
+from app.plugins.bundesbank_fx import BundesbankPlugin
 from app.plugins.justetf_metadata import JustEtfMetadataPlugin
 from app.plugins.openfigi_resolver import OpenFigiResolverPlugin
 from app.plugins.yahoo_search_resolver import YahooSearchResolverPlugin
@@ -180,6 +181,10 @@ def _justetf(role: str, config: dict, settings: Settings) -> object:
     return JustEtfMetadataPlugin(config)
 
 
+def _bundesbank(role: str, config: dict, settings: Settings) -> object:
+    return BundesbankPlugin(config)
+
+
 # Die eingebauten Quellen. Ein Plugin tritt ab T-23 über denselben Weg dazu —
 # diese Tabelle ist dann nicht mehr die einzige Quelle von Namen, aber
 # weiterhin ihre Form.
@@ -203,6 +208,12 @@ BUILTIN_SOURCES: tuple[SourceSpec, ...] = (
         _yfinance,
         declaration=YFinanceMetadataPlugin,
         additional_declarations=(YFinancePlugin,),
+    ),
+    SourceSpec(
+        "bundesbank",
+        frozenset({"fx"}),
+        _bundesbank,
+        declaration=BundesbankPlugin,
     ),
 )
 

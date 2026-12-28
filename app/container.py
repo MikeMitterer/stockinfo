@@ -29,6 +29,7 @@ from app.services.backup import BackupService
 from app.services.daily_history import DailyHistoryService
 from app.services.daily_sync import DailyCloseSync
 from app.services.field_catalog import FieldCatalogService
+from app.services.fx_history import FxHistoryService
 from app.services.fx_service import CachedFxService
 from app.services.intake_service import IntakeService
 from app.services.quote_cache import CachedQuoteService
@@ -269,3 +270,14 @@ def get_fx_service() -> CachedFxService:
         get_quote_store(),
         settings.fx_ttl_hours,
     )
+
+
+# Eine Kursreihe wächst um höchstens einen Kurs je Bankarbeitstag. Mit dem
+# stündlichen Takt von `FX_TTL_HOURS` lüde jede Abfrage sie fast immer neu.
+FX_HISTORY_TTL_HOURS = 12
+
+
+@lru_cache
+def get_fx_history_service() -> FxHistoryService:
+    """Baut den (gecachten) Dienst für frühere Wechselkurse."""
+    return FxHistoryService(_market_chain("fx"), get_quote_store(), FX_HISTORY_TTL_HOURS)

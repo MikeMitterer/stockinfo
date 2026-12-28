@@ -111,6 +111,21 @@ _PLUGIN_FIELD_MEANINGS: dict[tuple[str, str], str] = {
     ("fx_rate", "quote"): "Quote currency as an ISO 4217 code.",
     ("fx_rate", "rate"): "Amount of quote currency per unit of base currency.",
     ("fx_rate", "as_of"): "Time when this rate applied, with a time zone.",
+    ("fx_point", "day"): "Day on which the rate applied.",
+    ("fx_point", "rate"): "Amount of quote currency per unit of base currency.",
+    ("fx_point", "origin"): (
+        "Institution that set the rate, if the source combines several."
+    ),
+    ("fx_point", "substitute_currency"): (
+        "Currency standing in for one of the pair on this day, such as DEM for "
+        "the euro before 1999. Null for a genuine rate of the pair."
+    ),
+    ("fx_series", "base"): "Base currency as an ISO 4217 code.",
+    ("fx_series", "quote"): "Quote currency as an ISO 4217 code.",
+    ("fx_series", "points"): (
+        "Past rates in ascending date order, without duplicates and not empty. "
+        "Days without a rate are left out, never filled."
+    ),
     ("reading", "field"): "Metric name as declared by the source.",
     ("reading", "value"): (
         "The value: a number, string or boolean, as appropriate for the metric."
@@ -190,7 +205,9 @@ def plugin_contract() -> dict[str, list[dict]]:
     from stockinfo_plugin.types import (
         DailyBar,
         DailySeries,
+        FxPoint,
         FxRate,
+        FxSeries,
         Quote,
         Reading,
         Resolved,
@@ -203,6 +220,8 @@ def plugin_contract() -> dict[str, list[dict]]:
         ("daily_bar", DailyBar),
         ("daily_series", DailySeries),
         ("fx_rate", FxRate),
+        ("fx_point", FxPoint),
+        ("fx_series", FxSeries),
         ("reading", Reading),
     ):
         described[label] = [

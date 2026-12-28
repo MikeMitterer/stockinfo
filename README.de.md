@@ -66,7 +66,8 @@ Kursverlauf der gewählten Zeile ist unten angedockt._
   sortierbare Spalten, Links zum Profil jedes Instruments bei extraETF und
   Yahoo Finance und die JSON-Antwort jeder Abfrage zum Kopieren.
 - **Wechselkurse** – die Seite **Devisen** und `GET /fx` rechnen zwischen
-  Währungen um.
+  Währungen um; `GET /fx/history` liefert frühere Kurse, für USD/EUR zurück
+  bis 1948.
 - **Live-Analyse** – die Seite **Analyse** misst jede konfigurierte Quelle
   Rolle für Rolle, am Cache vorbei.
 - **Handelsplätze** – die Seite **Börsen** listet Börsensuffixe, Regionen und
@@ -103,6 +104,7 @@ Die Standardeinrichtung nutzt diese kostenlosen Quellen:
 | **justETF** | Kennzahlen europäischer (UCITS-)ETFs: TER, Anbieter, Replikation, Fondsgröße in Millionen EUR, Ein-Jahres-Volatilität, Ertragsverwendung, größte Länder und Sektoren |
 | **OpenFIGI** | findet das Listing einer ISIN an deiner bevorzugten Börse |
 | **Yahoo-Suche** | Rückfallweg, wenn OpenFIGI ein Instrument nicht auflöst |
+| **Deutsche Bundesbank** | frühere Wechselkurse: Referenzkurse der EZB seit 1999, davor Frankfurter Kurse mit der D-Mark anstelle des Euro |
 
 Die Quellen stehen in `sources.yaml` neben der Datenbank. Eine mitgelieferte
 Dateiquelle kann selbst gepflegte Daten liefern, als Rückfall oder allein.
