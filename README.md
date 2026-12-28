@@ -47,7 +47,8 @@ price history of the selected row is docked at the bottom._
 - **Quotes by ISIN or symbol** – European and US stocks and ETFs; the
   preferred exchange is configurable (default Xetra).
 - **Indices as a benchmark** – such as the MSCI World and MSCI ACWI, with daily
-  closes back to the start of the source.
+  closes back to the start of the source. The "?" next to the input field leads
+  to the help page, where you click together the symbol of an index.
 - **Automatic updates** – a background job refreshes all known instruments
   at a set interval; repeated requests are answered from the local database.
 - **Price history** – an intraday curve and end-of-day closes from one week

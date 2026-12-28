@@ -314,13 +314,10 @@ export interface FxRate {
 }
 
 /** Aktive Unterseite/Tab des Dashboards. */
-export type TabKey = 'assets' | 'exchanges' | 'analysis' | 'fx' | 'settings'
+export type TabKey = 'assets' | 'exchanges' | 'analysis' | 'fx' | 'settings' | 'help'
 
 /** Reiter innerhalb der Einstellungsseite (adressierbar via #/settings?tab=…). */
 export type SettingsTab = 'appearance' | 'language' | 'links' | 'backups' | 'environment' | 'about'
-
-/** Bekannte Icon-Namen der Navigation (deckungsgleich mit den Tabs). */
-export type NavIconName = TabKey
 
 /** Ausgewählter Chart-Zeitraum. 'intraday' = Tagesverlauf (Ticks), Rest = EOD. */
 export type RangeKey = 'intraday' | '1w' | '1m' | '3m' | '1y' | 'max'

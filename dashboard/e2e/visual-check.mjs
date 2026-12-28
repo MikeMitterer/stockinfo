@@ -1256,7 +1256,7 @@ try {
     .matchAll(/^ {2}([a-zA-Z]+)[,:]/gm)].map((match) => match[1])
   // Nicht nach Punkt oder Schrägstrich: `.env.example` ist ein Dateiname.
   const rawKey = new RegExp(`(?<![.\\w/-])(?:${catalogSpaces.join('|')})\\.[a-z][A-Za-z]*(?:\\.[a-zA-Z_]+)*\\b`)
-  const views = ['/#/assets', '/#/exchanges', '/#/fx', '/#/analysis',
+  const views = ['/#/assets', '/#/exchanges', '/#/fx', '/#/analysis', '/#/help',
     ...['appearance', 'language', 'backups', 'environment', 'links', 'about'].map((tab) => `/#/settings?tab=${tab}`)]
 
   await way('W15', 'Sprachen', {}, async (ctx) => {
@@ -1285,7 +1285,7 @@ try {
   await way('W16', 'Schmale Ansicht', {}, async (ctx) => {
     const narrow = { viewport: { width: 390, height: 844 } }
     const hintViews = new Set(['/#/assets', '/#/exchanges', '/#/settings?tab=environment'])
-    for (const view of ['/#/assets', '/#/exchanges', '/#/settings?tab=appearance', '/#/settings?tab=environment', '/#/settings?tab=about', '/#/fx']) {
+    for (const view of ['/#/assets', '/#/exchanges', '/#/settings?tab=appearance', '/#/settings?tab=environment', '/#/settings?tab=about', '/#/fx', '/#/help']) {
       const page = await ctx.page(view, narrow)
       if (view === '/#/assets') {
         // Das Indexkürzel ist das längste Symbol im Bestand: Kürzel und Kurs
@@ -1328,6 +1328,63 @@ try {
       await page.context().close()
     }
     await checkHintsOnTap(ctx, { ...narrow, hasTouch: true })
+  })
+
+  await way('W20', 'Hilfe zu Indizes', {}, async (ctx) => {
+    await ctx.context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const page = await ctx.page('/')
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText())
+    await page.locator('.toolbar .ux-hint__trigger').click()
+    await settle(page)
+    check(page.url().endsWith('#/help'), `Das Fragezeichen am Eingabefeld führt nicht zur Hilfe: ${page.url()}`)
+    const builder = page.locator('.index-builder')
+    const symbol = builder.locator('.index-builder__symbol')
+    check(await symbol.innerText() === '^990100-USD-STRD', 'Hilfe beginnt nicht mit dem MSCI World')
+    await ctx.shot(page, 'start')
+
+    // Zusammenklicken: Index aus der Liste, Währung und Variante.
+    await builder.locator('.n-select').click()
+    await page.locator('.n-base-select-option', { hasText: 'MSCI Europe · 990500' }).click()
+    await builder.getByText('EUR', { exact: true }).first().click()
+    await builder.getByText('NETR').first().click()
+    check(await symbol.innerText() === '^990500-EUR-NETR', `Kürzel falsch zusammengesetzt: ${await symbol.innerText()}`)
+    check((await builder.locator('.index-builder__status').innerText()).includes('1998'), 'Beginn der Kursreihe fehlt')
+    const copy = builder.getByRole('button', { name: 'Copy ^990500-EUR-NETR', exact: true })
+    await copy.focus()
+    await page.keyboard.press('Enter')
+    await builder.getByText('copied ✓').waitFor({ timeout: 1000 })
+    await ctx.shot(page, 'copied')
+    check(await clipboard() === '^990500-EUR-NETR', `Zwischenablage: ${await clipboard()}`)
+
+    // Ohne Kurs: Die Seite sagt es und führt zur Kombination mit Reihe.
+    await builder.getByText('JPY', { exact: true }).click()
+    check((await builder.locator('.index-builder__status').innerText()).includes('cannot be added'), 'Kombination ohne Kurs wird nicht gemeldet')
+    await ctx.shot(page, 'no-price')
+    await builder.locator('.index-builder__suggestion').first().click()
+    check(await symbol.innerText() === '^990500-EUR-STRD', 'Vorschlag stellt die Auswahl nicht um')
+
+    // Eigene Nummer: nur Ziffern, ohne Behauptung über ihre Kurse.
+    await builder.locator('.n-select').click()
+    await page.keyboard.type('Own')
+    await page.locator('.n-base-select-option', { hasText: 'Own MSCI number' }).click()
+    check(await symbol.count() === 0, 'Ohne Nummer steht schon ein Kürzel da')
+    await builder.getByRole('textbox', { name: 'Own MSCI number' }).pressSequentially('70x5130')
+    check(await symbol.innerText() === '^705130-EUR-STRD', `Eigene Nummer: ${await symbol.innerText()}`)
+    await ctx.shot(page, 'own-number')
+
+    const dax = page.getByRole('button', { name: 'Copy ^GDAXI', exact: true })
+    await dax.scrollIntoViewIfNeeded()
+    await dax.click()
+    check(await clipboard() === '^GDAXI', 'Kürzel aus der Liste landet nicht in der Zwischenablage')
+    await ctx.shot(page, 'others')
+
+    // Zurück und einfügen: Das Kürzel passt unverändert ins Eingabefeld.
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.locator('.index-help').getByRole('link', { name: 'Assets' }).click()
+    const input = page.getByPlaceholder('ISIN or symbol')
+    await input.focus()
+    await page.keyboard.press('ControlOrMeta+V')
+    check(await input.inputValue() === '^GDAXI', 'Einfügen ins Eingabefeld klappt nicht')
   })
 
   await way('W19', 'Ausfall', {

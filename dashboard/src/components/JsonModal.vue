@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { consola } from 'consola'
-import { ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NModal } from 'naive-ui'
 
+import { useCopy } from '../composables/useCopy'
 import { useLastShown } from '../composables/useDialog'
 import { useRawQuote } from '../composables/useRawQuote'
 import { refOf } from '../types'
 import type { InstrumentSummary } from '../types'
-import { copyText } from '../utils/clipboard'
 
 /**
  * Zeigt die rohe Abfrage samt Antwort — Adresse oben, JSON darunter.
@@ -20,24 +19,15 @@ const props = defineProps<{ item: InstrumentSummary | null }>()
 const emit = defineEmits<{ (event: 'close'): void }>()
 
 const { url, json, loading, error, load } = useRawQuote()
-const copied = ref<string | null>(null)
+const { outcome, copy } = useCopy()
 const { t } = useI18n()
 
 // Eigene Kopie des Papiers, damit der Kasten sich beim Ausblenden nicht leert;
 // ein neues Papier lädt seine Antwort.
 const shown = useLastShown(() => props.item, (item) => void load(refOf(item)))
 
-/** Kopiert Text in die Zwischenablage und zeigt kurz eine Bestätigung. */
-async function copy(text: string, what: string): Promise<void> {
-  if (!(await copyText(text))) {
-    consola.error('JsonModal.copy: Kopieren fehlgeschlagen')
-    return
-  }
-  copied.value = what
-  setTimeout(() => {
-    if (copied.value === what) copied.value = null
-  }, 1500)
-}
+/** Welcher der beiden Knöpfe gerade bestätigt. */
+const copied = computed(() => (outcome.value?.ok ? outcome.value.what : null))
 
 /** Escape, Klick auf die Fläche und das ✕ laufen alle hier zusammen. */
 function onUpdateShow(show: boolean): void {
@@ -59,7 +49,7 @@ function onUpdateShow(show: boolean): void {
       <div class="json__url-row">
         <code class="json__url">{{ url }}</code>
         <NButton class="json__copy" size="small" @click="copy(url, 'url')">
-          {{ copied === 'url' ? t('json.copied') : t('json.copyUrl') }}
+          {{ copied === 'url' ? t('copy.done') : t('json.copyUrl') }}
         </NButton>
       </div>
 
@@ -80,7 +70,7 @@ function onUpdateShow(show: boolean): void {
           :disabled="!json"
           @click="copy(json, 'json')"
         >
-          {{ copied === 'json' ? t('json.copied') : t('json.copyJson') }}
+          {{ copied === 'json' ? t('copy.done') : t('json.copyJson') }}
         </NButton>
       </div>
     </template>
