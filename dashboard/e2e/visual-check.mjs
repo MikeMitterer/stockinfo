@@ -985,6 +985,28 @@ try {
     await row(page, 'EUNL.DE').click()
     await settle(page)
     check(await page.locator('.details-row').count() === 1, 'Klick auf die Zeile schließt den Bereich nicht')
+    // Bei mittlerer Breite rollt die Tabelle seitlich; der Bereich bleibt im Bild.
+    const desktop = page.viewportSize()
+    const outOfView = () => page.locator('.table .scroll').evaluate((box) => {
+      const frame = box.getBoundingClientRect()
+      return ['.drilldown', '.price', '.period-change', '[role="group"]', 'canvas'].filter((selector) => {
+        const part = box.querySelector(`.details-row ${selector}`)?.getBoundingClientRect()
+        return !part || part.left < frame.left || part.right > frame.right
+      })
+    })
+    for (const width of [820, 1024]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await settle(page)
+      const scrollable = await page.locator('.table .scroll').evaluate((box) => box.scrollWidth - box.clientWidth)
+      check(width !== 820 || scrollable > 0, 'bei 820 px rollt die Tabelle nicht, die Prüfung sagt nichts aus')
+      check((await outOfView()).length === 0, `bei ${width} px außerhalb des Bilds: ${await outOfView()}`)
+      await page.locator('.table .scroll').evaluate((box) => { box.scrollLeft = box.scrollWidth })
+      check((await outOfView()).length === 0, `bei ${width} px nach dem Rollen außerhalb des Bilds: ${await outOfView()}`)
+      await page.locator('.table .scroll').evaluate((box) => { box.scrollLeft = 0 })
+      await page.waitForTimeout(1200)
+      await ctx.shot(page, `medium-${width}`)
+    }
+    await page.setViewportSize(desktop)
     // Ein einzelner Kurs ergibt keine Linie und steht als Text da.
     await page.route('**/daily?*', (route) => route.fulfill({ json: daily.slice(-1) }))
     await panel.getByRole('button', { name: '1W' }).click()

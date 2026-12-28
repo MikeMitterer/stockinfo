@@ -457,6 +457,7 @@ function price(value: number | null): string {
             <tr v-if="isOpen(item)" :id="`details-${item.symbol}`" class="details-row" :data-symbol="item.symbol">
               <td :colspan="columns.length + 2">
                 <InstrumentDrilldown
+                  class="details-row__panel"
                   :item="item"
                   :busy="item.symbol === savingSymbol"
                   :field-options="fieldOptions"
@@ -505,7 +506,8 @@ function price(value: number | null): string {
 }
 
 .empty { color: $color-muted; margin: 0.25rem 0 0; }
-.scroll { overflow-x: auto; }
+// Container, damit der Detailbereich die sichtbare Breite kennt (`100cqi`).
+.scroll { overflow-x: auto; container-type: inline-size; }
 
 .cards { display: flex; flex-direction: column; }
 
@@ -702,6 +704,15 @@ thead th { padding-inline: 0.55rem; }
     padding: 0 var(--space-3);
     border-bottom: 1px solid token(--border-default, 0.5);
   }
+}
+
+// So breit wie das Sichtbare, nicht wie die Tabelle: Unter rund 1150 px ist sie
+// breiter als ihr Rahmen, und Zeitraumwahl und jüngste Kurse lägen außerhalb.
+// Beim seitlichen Rollen bleibt der Bereich stehen.
+.details-row__panel {
+  position: sticky;
+  left: var(--space-3);
+  width: calc(100cqi - 2 * var(--space-3));
 }
 
 // Varianten der globalen .badge-Pill
