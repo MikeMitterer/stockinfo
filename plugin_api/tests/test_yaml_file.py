@@ -20,6 +20,7 @@ from examples.yaml_file import YamlFileSource
 from stockinfo_plugin import (
     DailyRequest,
     FxRequest,
+    IndexIdentity,
     IsinOnlyIdentity,
     ListedIdentity,
     QuoteRequest,
@@ -181,6 +182,30 @@ def test_zustaendig_ist_wer_die_zeile_hat() -> None:
     assert source.handles(ResolveRequest(isin=_ABSENT)) is False
 
 
+def test_ein_index_wird_ueber_sein_kuerzel_gefunden_und_bepreist(tmp_path: Path) -> None:
+    """Ein Index hat weder ISIN noch Handelsplatz; das Kürzel ist sein Schlüssel."""
+    path = tmp_path / "index.yaml"
+    path.write_text(
+        """version: 1
+instruments:
+  - id: world
+    identity: {kind: index, index_symbol: ^990100-USD-STRD}
+    name: MSCI World
+    instrument_type: index
+    price: {value: 1010, currency: USD, as_of: "2026-08-27T17:30:00+02:00"}
+""",
+        encoding="utf-8",
+    )
+    source = YamlFileSource({"path": str(path)})
+    identity = IndexIdentity(index_symbol="^990100-USD-STRD")
+
+    resolved = source.resolve(ResolveRequest(symbol="^990100-USD-STRD"))
+    quote = source.fetch_quote(QuoteRequest(identity=identity))
+
+    assert (resolved.identity, resolved.instrument_type) == (identity, "index")
+    assert (quote.price, quote.currency) == (1010, "USD")
+
+
 # Der Rumpf, an dem jede Grenze einzeln verbogen wird. Ein Mutant, der zwei
 # Fehler trägt, belegt nicht, welcher gefunden wurde.
 _SHELL = """version: 1
@@ -330,6 +355,7 @@ wo niemand mehr an die Datei denkt.
         ("base", "identity: {kind: pair, base: 7, quote_currency: EUR}"),
         ("quote_currency", "identity: {kind: pair, base: BTC, quote_currency: 7}"),
         ("isin_only", "identity: {kind: isin_only, isin: 7}"),
+        ("index_symbol", "identity: {kind: index, index_symbol: 7}"),
     ],
 )
 def test_ein_identitaetsfeld_ist_text(tmp_path: Path, field: str, line: str) -> None:

@@ -280,6 +280,11 @@ function row(page, text) {
   return page.locator('tbody tr', { hasText: text }).first()
 }
 
+/** Der gerade offene Hinweis. */
+function openHint(page) {
+  return page.locator('.n-tooltip:visible')
+}
+
 /** Ein versehentliches Enter soll eine Rückfrage abbrechen, nicht bestätigen. */
 async function checkCancelFocused(dialog) {
   await dialog.waitFor()
@@ -422,7 +427,6 @@ async function checkTabKey(page, key, index) {
  * blieb das (i) nach einem Mausklick auf die Karte beim Antippen zu.
  */
 async function checkHintsOnTap(ctx, options) {
-  const openHint = (page) => page.locator('.n-tooltip:visible')
   let page = await ctx.page('/#/settings?tab=environment', options)
   const address = page.url()
   await page.locator('.ux-hint__trigger').tap()
@@ -550,14 +554,15 @@ async function paper(key) {
   return list.find((item) => item.symbol === key || item.identity?.isin === key)
 }
 
-// Die fünf Papiere der Offline-Vorlage, mit der Eingabe, über die sie
-// aufgenommen werden, und dem Kurs aus der Datei (die Anleihe: letzter Schlusskurs).
+// Die Papiere der Offline-Vorlage, mit der Eingabe, über die sie aufgenommen
+// werden, und dem Kurs aus der Datei (Anleihe und Index: letzter Schlusskurs).
 const PAPERS = [
   { input: 'IE00B4L5Y983', symbol: 'EUNL.DE', kind: 'listed', type: 'etf', price: 128.21, shown: '128.21' },
   { input: 'US0378331005', symbol: 'APC.DE', kind: 'listed', type: 'stock', price: 277.4, shown: '277.40' },
   { input: 'BTC-EUR', symbol: 'BTC-EUR', kind: 'pair', type: 'crypto', price: 94500, shown: '94,500.00' },
   { input: 'DE0001102531', symbol: 'DE0001102531', kind: 'isin_only', type: 'bond', price: 99.42, shown: '99.42' },
   { input: 'DE0009848119', symbol: 'DE0009848119', kind: 'isin_only', type: 'fund', price: 142.5, shown: '142.50' },
+  { input: '^990100-USD-STRD', symbol: '^990100-USD-STRD', kind: 'index', type: 'index', price: 1010, shown: '1,010.00' },
 ]
 
 // ─── Ablauf ───────────────────────────────────────────────────────────────
@@ -595,6 +600,17 @@ try {
   }, async (ctx) => {
     const page = await ctx.page('/')
     const input = page.getByPlaceholder('ISIN or symbol')
+    // Das Kürzel eines Index errät niemand: Der Hinweis am Feld nennt es,
+    // auch ohne Maus.
+    await input.focus()
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(500)
+    const hint = (await openHint(page).allInnerTexts()).join()
+    for (const example of ['IE00B3RBWM25', 'VGWL.DE', 'BTC-EUR', '^990100-USD-STRD', '^892400-USD-STRD']) {
+      check(hint.includes(example), `Eingabehinweis nennt ${example} nicht: ${hint}`)
+    }
+    await ctx.shot(page, 'input-hint')
+    await page.keyboard.press('Escape')
     for (const paper of PAPERS) {
       await input.fill(paper.input)
       await page.getByRole('button', { name: 'Add', exact: true }).click()
@@ -682,7 +698,7 @@ try {
 
   await way('W3', 'Übersicht', {}, async (ctx) => {
     const page = await ctx.page('/')
-    check(await page.locator('tbody tr').count() === PAPERS.length, 'nicht fünf Zeilen')
+    check(await page.locator('tbody tr').count() === PAPERS.length, `nicht ${PAPERS.length} Zeilen`)
     check((await page.locator('footer').innerText()).includes(`${PAPERS.length} instruments`), 'Fußzeile nennt die Anzahl nicht')
     const first = async () => (await page.locator('tbody tr').first().innerText()).trim().split(/\s+/)[0]
     // Links in den Kopf klicken: In der Mitte sitzt das Fragezeichen, das
@@ -696,7 +712,7 @@ try {
     await settle(page)
     check(await header.getAttribute('aria-sort') === 'descending', 'Symbolspalte nicht absteigend sortiert')
     const descending = await first()
-    check(ascending === 'APC.DE' && descending === 'EUNL.DE',
+    check(ascending === '^990100-USD-STRD' && descending === 'EUNL.DE',
       `Reihenfolge nach Symbol stimmt nicht (auf ${ascending}, ab ${descending})`)
     // Eine zweite Spalte: Kurs absteigend — Bitcoin vorn, die Anleihe hinten.
     const price = page.locator('th.sortable', { hasText: 'Price' })
@@ -723,6 +739,7 @@ try {
     const expectations = {
       'EUNL.DE': { texts: ['iShares', 'Ireland', '0.2 %', 'yaml-file'] },
       'BTC-EUR': { fields: 'Volatility (1y)\n-' },
+      '^990100-USD-STRD': { fields: 'Volatility (1y)\n-' },
       DE0001102531: { fields: 'No detail fields are declared for this instrument.' },
       DE0009848119: { fields: 'Total expense ratio (TER)\n-\nFund provider\nDWS\nFund domicile\nFund domicile\n\nSource: yaml-file' },
     }
@@ -1233,7 +1250,7 @@ try {
           // Gattungen übersetzt (T-138), nicht als Rohwert `bond`/`fund`. Die Aktie
           // hat W8 gelöscht; die Pille steht per CSS in Großbuchstaben.
           const types = (await page.locator('.badge.type').allInnerTexts()).map((text) => text.toLowerCase())
-          const expected = locale === 'de-DE' ? ['anleihe', 'fonds', 'krypto'] : ['bond', 'fund', 'crypto']
+          const expected = locale === 'de-DE' ? ['anleihe', 'fonds', 'krypto', 'index'] : ['bond', 'fund', 'crypto', 'index']
           for (const label of expected) check(types.includes(label), `${locale}: Gattung „${label}“ fehlt (${types.join(', ')})`)
         }
         await ctx.shot(page, `${locale}-${view.replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')}`)
@@ -1248,6 +1265,17 @@ try {
     for (const view of ['/#/assets', '/#/exchanges', '/#/settings?tab=appearance', '/#/settings?tab=environment', '/#/settings?tab=about', '/#/fx']) {
       const page = await ctx.page(view, narrow)
       if (view === '/#/assets') {
+        // Das Indexkürzel ist das längste Symbol im Bestand: Kürzel und Kurs
+        // bleiben daneben je einzeilig.
+        const card = page.locator('.icard', { hasText: '^990100-USD-STRD' })
+        await card.scrollIntoViewIfNeeded()
+        for (const part of ['.icard__symbol', '.icard__price']) {
+          const { height } = await card.locator(part).boundingBox()
+          check(height < 30, `${part} bricht auf der Indexkarte um (${height} px hoch)`)
+        }
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+        await ctx.shot(page, 'index-card')
+        await page.evaluate(() => window.scrollTo(0, 0))
         // Schmal zeigt die Übersicht Karten; „more“ öffnet die Details.
         await page.getByRole('button', { name: /more/ }).first().click()
         await settle(page)

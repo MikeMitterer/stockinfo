@@ -40,6 +40,7 @@ from app.models import (
     IDENTITY_KEYS,
     OVERRIDE_FIELDS,
     IdentityOut,
+    IndexIdentityOut,
     ListedIdentityOut,
     PairIdentityOut,
     QuoteResponse,
@@ -86,13 +87,15 @@ def _identity_label(identity: IdentityOut) -> str:
     """Wie eine Identität in einer Meldung erscheint.
 
     Je Form die Felder, die sie ausmachen — und nicht ein Format, das für die
-    anderen beiden erfundene Werte bräuchte. Die Meldung liest ein Mensch, der
+    anderen erfundene Werte bräuchte. Die Meldung liest ein Mensch, der
     danach in der Datenbank nachsieht; sie muss ihn dorthin führen.
     """
     if isinstance(identity, PairIdentityOut):
         return f"'{identity.base}/{identity.quote_currency}'"
     if isinstance(identity, ListedIdentityOut):
         return f"'{identity.ticker}/{identity.mic}'"
+    if isinstance(identity, IndexIdentityOut):
+        return f"'{identity.index_symbol}'"
     return f"'{identity.isin}'"
 
 
@@ -109,7 +112,7 @@ def identity_condition(identity: IdentityOut) -> ColumnElement[bool]:
     """Die Bedingung, die genau diese Identität trifft.
 
     Je Form eine andere, und je Form liegt ein eigener partieller Unique-Index
-    darauf. Eine gemeinsame Bedingung über alle sechs Spalten gäbe es zwar,
+    darauf. Eine gemeinsame Bedingung über alle Identitätsspalten gäbe es zwar,
     aber sie könnte keinen Index nutzen und träfe bei ``NULL`` ohnehin nichts —
     SQLite hält zwei ``NULL`` nie für gleich.
 
@@ -133,16 +136,16 @@ class IncompleteIdentityError(ValueError):
 
     Seit T-21 Teil 3 gibt es dafür keinen Zustand mehr, und seit T-31 ist
     „vollständig" je **Form** definiert: Ticker und MIC bei `listed`, Basiswert
-    und Quote-Währung bei `pair`, die ISIN bei `isin_only`. Der `CHECK` im
-    Schema erzwingt es; ohne diesen Fehler liefe der Aufrufer in eine
-    `CHECK`-Verletzung — dieselbe Ablehnung, nur als `500` und ohne zu sagen,
-    was fehlt.
+    und Quote-Währung bei `pair`, die ISIN bei `isin_only`, das Kürzel bei
+    `index`. Der `CHECK` im Schema erzwingt es; ohne diesen Fehler liefe der
+    Aufrufer in eine `CHECK`-Verletzung — dieselbe Ablehnung, nur als `500`
+    und ohne zu sagen, was fehlt.
     """
 
     def __init__(self, symbol: str) -> None:
         super().__init__(
-            f"'{symbol}' trägt keine vollständige Identität in einer der drei "
-            "Formen (listed, pair, isin_only)"
+            f"'{symbol}' trägt keine vollständige Identität in einer der "
+            f"Formen ({', '.join(IDENTITY_KEYS)})"
         )
         self.symbol = symbol
 
@@ -891,7 +894,7 @@ class QuoteRepository:
         ):
             # **Die `listed`-Hälfte bleibt streng** (T-31, Matrix `#3`): Ein
             # Ticker ohne echten MIC war noch nie eine Identität, und die Union
-            # ändert daran nichts. Die beiden anderen Formen prüft der Vertrag
+            # ändert daran nichts. Die anderen Formen prüft der Vertrag
             # bereits an der Quelle, und der `CHECK` fängt den Rest.
             return {}
 
@@ -912,7 +915,7 @@ class QuoteRepository:
                 previous=_identity_label(stored),
                 current=_identity_label(identity),
             )
-        # **Alle sechs Spalten**, nicht nur die der neuen Form: Wechselt eine
+        # **Alle Identitätsspalten**, nicht nur die der neuen Form: Wechselt eine
         # Zeile die Form, blieben die Felder der alten sonst stehen und der
         # `CHECK` schlüge zu.
         return identity_columns(identity)

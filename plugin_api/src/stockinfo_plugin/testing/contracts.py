@@ -314,7 +314,7 @@ class ResolverContract(SourceContract):
         Was „vollständig" heißt, hängt an der Form und steht in
         `invariants.identity_problem`: Ticker und echter MIC bei `listed`,
         Basiswert und Quote-Währung bei `pair`, eine ISIN mit gültiger
-        Prüfziffer bei `isin_only`.
+        Prüfziffer bei `isin_only`, ein Kürzel bei `index`.
 
         Hier stand einmal ``"." not in ticker`` als Prüfung darauf, dass kein
         Börsensuffix mitkommt. Das war falsch: Ein Punkt gehört bei

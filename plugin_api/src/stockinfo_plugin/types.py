@@ -106,7 +106,24 @@ class IsinOnlyIdentity:
     kind: Literal["isin_only"] = "isin_only"
 
 
-Identity = ListedIdentity | PairIdentity | IsinOnlyIdentity
+@dataclass(frozen=True)
+class IndexIdentity:
+    """Ein Index — ein Vergleichswert, kein handelbares Papier.
+
+    Ein Index notiert an keinem Handelsplatz und hat meist keine ISIN; ein MIC
+    wäre hier erfunden. Ein neutrales Register für Indexkürzel gibt es nicht.
+    Das Kürzel steht deshalb so da, wie die Quelle es führt, samt Zeichen wie
+    ``^``.
+
+    Attributes:
+        index_symbol: Kürzel des Index, z.B. ``^GDAXI``.
+    """
+
+    index_symbol: str
+    kind: Literal["index"] = "index"
+
+
+Identity = ListedIdentity | PairIdentity | IsinOnlyIdentity | IndexIdentity
 """Welche Identitätsformen es gibt — unterschieden über ``kind``.
 
 **Bewusst ohne `ticker`/`mic`-Properties auf der Union.** Sie müssten für ein
@@ -127,7 +144,8 @@ def isin_of(identity: Identity) -> str | None:
         identity: Die Identität.
 
     Returns:
-        Die ISIN, oder ``None`` bei einem Paar und bei einem Listing ohne.
+        Die ISIN, oder ``None`` bei einem Paar, einem Index und einem Listing
+        ohne ISIN.
     """
     if isinstance(identity, ListedIdentity):
         return identity.isin
@@ -215,7 +233,7 @@ class Resolved:
             der Felder ``ticker``/``mic``, die nur die `listed`-Form abdeckten.
         name: Anzeigename des Papiers. Pflicht seit T-38.
         instrument_type: Gattung aus dem kanonischen Katalog — ``stock``,
-            ``etf``, ``etc``, ``fund``, ``crypto``, ``bond``. Die Aufzählung
+            ``etf``, ``etc``, ``fund``, ``crypto``, ``bond``, ``index``. Die Aufzählung
             ist **offen**: Ein neuer Wert ist ein Nachtrag und kein Bruch, und
             was der Host nicht kennt, zeigt er als das, was die Quelle sagt,
             statt es auf ``stock`` zu runden. Das Runden war der Fehler.
@@ -261,13 +279,12 @@ class Unsupported:
     """Erkannt — aber nicht von dieser Quelle geführt.
 
     **Die vierte Antwort, und sie hat einen gemessenen Anlass** (T-31, Matrix
-    `#6`). Yahoo kennt ``^GDAXI`` und meldet ``INDEX``. Ohne diesen Typ konnte
-    die Quelle diesen Befund nicht aussprechen: `Resolved` verlangt eine
-    Identität, und ein Index trägt keine der drei Formen — kein kanonisches
-    Listing, kein Paar, keine ISIN. Übrig blieb `NotFound`, also „kenne ich
-    nicht" über ein Papier, das die Quelle gerade erkannt hatte. Der Benutzer
-    las am Ende „das Symbol nennt keinen Handelsplatz": richtig beobachtet und
-    am Grund vorbei.
+    `#6`). Yahoo kennt den Terminkontrakt ``GC=F`` und meldet ``FUTURE``. Ohne
+    diesen Typ konnte die Quelle diesen Befund nicht aussprechen: `Resolved`
+    verlangt eine Identität, und ein Terminkontrakt trägt keine der
+    Identitätsformen. Übrig blieb `NotFound`, also „kenne ich nicht" über ein
+    Papier, das die Quelle gerade erkannt hatte. Der Benutzer las am Ende „das
+    Symbol nennt keinen Handelsplatz": richtig beobachtet und am Grund vorbei.
 
     **Der Unterschied zu den drei anderen** ist die Richtung der Aussage.
     `NotResponsible`, `NotFound` und `Unavailable` sagen etwas über die

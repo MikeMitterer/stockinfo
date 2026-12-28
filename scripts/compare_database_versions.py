@@ -248,7 +248,7 @@ def supplement(snapshot: Path, source_dir: Path, policy: Path, run_dir: Path) ->
 def instrument_key(item: dict) -> str:
     """Schlüssel je Papier über beide Stände: die Identität, nicht die interne ID."""
     identity = item.get("identity") or {}
-    return identity.get("isin") or "/".join(str(identity.get(field)) for field in ("ticker", "mic", "base", "quote_currency"))
+    return identity.get("isin") or "/".join(str(identity.get(field)) for field in ("ticker", "mic", "base", "quote_currency", "index_symbol"))
 
 
 def collect(base: str, fx_pairs: list[tuple[str, str]]) -> dict:

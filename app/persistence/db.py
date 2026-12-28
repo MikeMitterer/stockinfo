@@ -21,6 +21,7 @@ import structlog
 from app.models import OVERRIDE_FIELDS
 from app.persistence.migration import (
     IDENTITY_CHECK,
+    REQUIRED_COLUMNS,
     MigrationPlan,
     apply_migration,
     harden_identity_schema,
@@ -40,7 +41,7 @@ CREATE TABLE IF NOT EXISTS instruments (
     -- Börse gehandelt wird: Eine Coin hat keinen MIC, eine OTC-Anleihe keinen
     -- Ticker. Was „vollständig" heißt, sagt darum der `CHECK` am Tabellenende;
     -- er verlangt je `kind` die Felder dieser Form **und schließt die der
-    -- beiden anderen aus**. Halbe wie doppelte Identitäten bleiben unmöglich.
+    -- anderen aus**. Halbe wie doppelte Identitäten bleiben unmöglich.
     --
     -- `NOT NULL` an den Spalten wäre dafür das falsche Werkzeug: Es gälte für
     -- alle Formen zugleich und verböte gerade die, für die dieses Ticket da
@@ -50,6 +51,7 @@ CREATE TABLE IF NOT EXISTS instruments (
     mic             TEXT,
     base            TEXT,
     quote_currency  TEXT,
+    index_symbol    TEXT,
     -- Opake UUID, bei Anlage einmal erzeugt und nicht aus ticker, mic, ISIN
     -- oder dem lokalen Schlüssel abgeleitet (Vertrag in T-24).
     listing_id      TEXT,
@@ -168,7 +170,7 @@ CREATE TABLE IF NOT EXISTS detail_overrides (
 );
 """
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 """Die Form dieses Schemas — als **Zahl**, die nur wächst.
 
 `schema_outdated()` prüft die Form *strukturell* und beantwortet „ist hier
@@ -413,7 +415,7 @@ def run_migration(database_path: str, rejected_at: str) -> MigrationPlan:
 # (Codex, Runde 30). Eine Liste statt eines Scripts macht ihn unmöglich.
 #
 # **Je Form ein partieller Index — und zwei globale daneben** (T-31). Der
-# `(ticker, mic)`-Index liefe für zwei der drei Formen leer, weil beide Spalten
+# `(ticker, mic)`-Index liefe für alle anderen Formen leer, weil beide Spalten
 # dort `NULL` sind und SQLite `NULL` nie als gleich ansieht. Je Form einer
 # schließt die Lücke.
 #
@@ -430,6 +432,8 @@ _IDENTITY_INDICES = (
     "ON instruments (ticker, mic) WHERE kind = 'listed'",
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_instruments_pair "
     "ON instruments (base, quote_currency) WHERE kind = 'pair'",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_instruments_index_symbol "
+    "ON instruments (index_symbol) WHERE kind = 'index'",
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_instruments_listing_id "
     "ON instruments (listing_id)",
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_instruments_isin "
@@ -450,7 +454,7 @@ def _create_identity_indices(connection: sqlite3.Connection) -> None:
     columns = {
         row["name"] for row in connection.execute("PRAGMA table_info(instruments)")
     }
-    if {"kind", "ticker", "mic", "base", "quote_currency", "listing_id"} <= columns:
+    if columns >= REQUIRED_COLUMNS:
         for statement in _IDENTITY_INDICES:
             connection.execute(statement)
 
@@ -484,15 +488,14 @@ def _migrate(connection: sqlite3.Connection) -> None:
             # Der Detailbereich nennt das; ohne Nachzug bliebe die Angabe auf jeder
             # bestehenden Datenbank für immer leer.
             ("source", "TEXT"),
-            # Die Identitaetsform und ihre Felder (T-31). Der `CHECK` steht nur
-            # im frischen Schema — eine Alt-Datenbank bekaeme ihn erst beim
-            # Tabellen-Neuaufbau, und den gibt es hier nicht: Mikes Entscheidung
-            # vom 2026-08-29 verwirft die Entwicklungsdatenbank, statt sie
-            # umzuziehen. Die Spalten kommen trotzdem mit, damit eine solche
-            # Datenbank lesbar bleibt statt beim ersten SELECT zu brechen.
+            # Die Identitätsform und ihre Felder (T-31, `index_symbol` seit
+            # T-173). Den `CHECK` dazu setzt erst der Tabellen-Neuaufbau in
+            # `harden_identity_schema`; die Spalten kommen vorher, damit eine
+            # ältere Datenbank bis dahin lesbar bleibt.
             ("kind", "TEXT NOT NULL DEFAULT 'listed'"),
             ("base", "TEXT"),
             ("quote_currency", "TEXT"),
+            ("index_symbol", "TEXT"),
         ),
     )
     # Die Herkunft eines Wechselkurses. Bestehende Datenbanken haben die

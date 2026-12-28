@@ -44,13 +44,17 @@ logger = structlog.get_logger()
 IDENTITY_CHECK = """CHECK (
         (kind = 'listed'
             AND ticker IS NOT NULL AND mic IS NOT NULL
-            AND base IS NULL AND quote_currency IS NULL)
+            AND base IS NULL AND quote_currency IS NULL AND index_symbol IS NULL)
      OR (kind = 'pair'
             AND base IS NOT NULL AND quote_currency IS NOT NULL
-            AND ticker IS NULL AND mic IS NULL AND isin IS NULL)
+            AND ticker IS NULL AND mic IS NULL AND isin IS NULL AND index_symbol IS NULL)
      OR (kind = 'isin_only'
             AND isin IS NOT NULL
             AND ticker IS NULL AND mic IS NULL
+            AND base IS NULL AND quote_currency IS NULL AND index_symbol IS NULL)
+     OR (kind = 'index'
+            AND index_symbol IS NOT NULL
+            AND ticker IS NULL AND mic IS NULL AND isin IS NULL
             AND base IS NULL AND quote_currency IS NULL)
     )"""
 """Die Formregel der Identität — **eine** Fassung, zwei Verwender.
@@ -245,6 +249,7 @@ def keeps_its_identity(
     base: str | None = None,
     quote_currency: str | None = None,
     isin: str | None = None,
+    index_symbol: str | None = None,
 ) -> bool:
     """Trägt diese Zeile bereits eine **vollständige** kanonische Identität?
 
@@ -262,6 +267,7 @@ def keeps_its_identity(
         base: Der Basiswert eines Währungspaars.
         quote_currency: Die Gegenwährung eines Währungspaars.
         isin: Die ISIN einer Zeile, die nur über sie identifiziert ist.
+        index_symbol: Das Kürzel eines Index.
 
     Returns:
         ``True``, wenn die Zeile so bleiben darf, wie sie ist.
@@ -270,6 +276,8 @@ def keeps_its_identity(
         return bool(base) and bool(quote_currency)
     if kind == "isin_only":
         return bool(isin)
+    if kind == "index":
+        return bool(index_symbol)
     return bool(ticker) and is_real_mic(mic)
 
 
@@ -295,36 +303,30 @@ def plan_migration(connection: sqlite3.Connection) -> MigrationPlan:
     rejected: list[Rejection] = []
     unchanged = 0
 
-    # **Die Identitätsspalten müssen es noch gar nicht geben.** Auf einer
-    # Datenbank, die noch nie umgezogen ist, fehlen `ticker` und `mic` — und
-    # sie hier anzulegen wäre bereits eine Schemaänderung. Phase 1 ändert
-    # nichts, also fragt sie erst, was da ist, statt es sich zurechtzulegen.
-    has_identity = _has_identity_columns(connection)
+    # **Die Identitätsspalten müssen es noch gar nicht geben.** Welche fehlen,
+    # hängt vom Alter der Datenbank ab: vor T-21 `ticker` und `mic`, vor T-31
+    # die Formspalten, vor T-173 `index_symbol`. Sie hier anzulegen wäre bereits
+    # eine Schemaänderung. Phase 1 ändert nichts, also liest sie nur, was da
+    # ist; eine fehlende Spalte zählt als leer.
+    existing = _instrument_columns(connection)
+    identity_present = [column for column in IDENTITY_COLUMNS if column in existing]
     # Name, Börse, Gattung und Währung stehen **hier** und nicht erst beim
     # Löschen: Der Benutzer soll in der Vorschau sehen, welches Papier er neu
     # erfassen muss — und ein Symbol allein sagt ihm das nicht. Bis Runde 30
     # holte der Plan sie nicht, und der Bericht bekam sie deshalb nur aus der
     # Tabelle; über REST kamen sie nie an.
-    # Ältere Schemata kennen die Formspalten noch nicht. Deshalb dieselbe
-    # Vorsicht wie bei `ticker`/`mic`: fragen, was tatsächlich vorhanden ist.
-    has_forms = _has_form_columns(connection)
-    columns = (
-        "id, symbol, isin, name, exchange, type, currency"
-        + (", ticker, mic" if has_identity else "")
-        + (", kind, base, quote_currency" if has_forms else "")
+    columns = ", ".join(
+        ["id", "symbol", "name", "exchange", "type", "currency", *identity_present]
     )
 
     for row in connection.execute(
         f"SELECT {columns} FROM instruments ORDER BY symbol"
     ).fetchall():
-        if has_identity and keeps_its_identity(
-            row["ticker"],
-            row["mic"],
-            kind=row["kind"] if has_forms else None,
-            base=row["base"] if has_forms else None,
-            quote_currency=row["quote_currency"] if has_forms else None,
-            isin=row["isin"],
-        ):
+        stored = {
+            column: row[column] if column in identity_present else None
+            for column in IDENTITY_COLUMNS
+        }
+        if keeps_its_identity(**stored):
             unchanged += 1
             continue
 
@@ -373,13 +375,13 @@ def schema_outdated(connection: sqlite3.Connection) -> bool:
     genommen:
 
     * die Spalten der Identität — seit T-31 auch `kind`, `base` und
-      `quote_currency`, dazu `listing_id`,
+      `quote_currency`, seit T-173 `index_symbol`, dazu `listing_id`,
     * der `CHECK` je `kind`, der die Belegung je Form erzwingt,
     * das **Fehlen** von `identity_status`.
 
     **`NOT NULL` auf `ticker`/`mic` stand hier bis T-31 und ist der Grund für
     einen P0.** Es war die richtige Invariante, solange es nur Listings gab;
-    seit die Identität drei Formen hat, ist es die falsche — eine Coin hat
+    seit die Identität mehrere Formen hat, ist es die falsche — eine Coin hat
     keinen Ticker. Ein Frischstart auf dem neuen `_SCHEMA` galt damit als
     „veraltet", und der anschließende Umbau härtete die Spalten zurück und
     warf den `CHECK` weg. Ergebnis: Eine frische Datenbank konnte keine
@@ -399,72 +401,41 @@ def schema_outdated(connection: sqlite3.Connection) -> bool:
     Returns:
         ``True``, wenn am Schema noch etwas zu tun ist.
     """
-    columns = {
-        row["name"]: row for row in connection.execute("PRAGMA table_info(instruments)")
-    }
-    if not set(columns) >= T31_COLUMNS:
+    columns = _instrument_columns(connection)
+    if not columns >= REQUIRED_COLUMNS:
         return True
     if "identity_status" in columns:
         return True
     return not _has_identity_check(connection)
 
 
-# Die Spalten, die T-31 für die drei Identitätsformen angelegt hat: die
-# Identitätsspalten ohne `isin` (die gab es vorher schon) und `listing_id`.
-# Fehlt eine davon, steht der Umzug noch aus.
-T31_COLUMNS = (frozenset(IDENTITY_COLUMNS) - {"isin"}) | {"listing_id"}
+# Die Spalten der Zielform: die Identitätsspalten ohne `isin` (die gab es
+# immer) und `listing_id`. Fehlt eine davon, steht der Umzug noch aus.
+REQUIRED_COLUMNS = (frozenset(IDENTITY_COLUMNS) - {"isin"}) | {"listing_id"}
 
 
 def _has_identity_check(connection: sqlite3.Connection) -> bool:
-    """Trägt die Tabelle den `CHECK`, der die Form erzwingt?
+    """Trägt die Tabelle den `CHECK`, der die Form erzwingt — den **heutigen**?
 
     Am Tabellen-DDL abgelesen und nicht an einer Spaltenliste: `PRAGMA
     table_info` kennt `CHECK` nicht, und ein `PRAGMA integrity_check` sagt
     etwas über die Daten, nicht über die Zusage.
+
+    Verglichen wird der ganze Wortlaut; SQLite speichert ihn unverändert. Ein
+    `CHECK` aus der Zeit vor einer neuen Form wiese deren Zeilen ab, er gilt
+    deshalb als veraltet.
     """
     row = connection.execute(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'instruments'"
     ).fetchone()
-    return bool(row) and "kind = 'listed'" in (row["sql"] or "")
+    return bool(row) and IDENTITY_CHECK in (row["sql"] or "")
 
 
-def _has_identity_columns(connection: sqlite3.Connection) -> bool:
-    """Trägt `instruments` die Identitätsspalten schon?
-
-    Auf einer Datenbank, die den Umzug noch vor sich hat, fehlen sie. Die
-    Vorschau darf sie **nicht** anlegen, um sie lesen zu können — sonst hätte
-    Phase 1 die Datenbank angefasst, und die Zusage „es wird nichts verändert"
-    wäre schon gebrochen, bevor der Benutzer die Liste gesehen hat.
-
-    Args:
-        connection: Offene Verbindung; wird nur gelesen.
-
-    Returns:
-        ``True``, wenn `ticker` **und** `mic` existieren.
-    """
-    columns = {
+def _instrument_columns(connection: sqlite3.Connection) -> frozenset[str]:
+    """Welche Spalten `instruments` tatsächlich trägt — nur gelesen."""
+    return frozenset(
         row["name"] for row in connection.execute("PRAGMA table_info(instruments)")
-    }
-    return {"ticker", "mic"} <= columns
-
-
-def _has_form_columns(connection: sqlite3.Connection) -> bool:
-    """Trägt `instruments` die Formspalten aus T-31 schon?
-
-    Getrennt von `_has_identity_columns` gefragt: Ein Bestand kann
-    `ticker`/`mic` haben, aber noch keine Formspalten. Dort ist jede Zeile ein
-    Listing, und die alte Prüfung ist die richtige.
-
-    Args:
-        connection: Offene Verbindung; wird nur gelesen.
-
-    Returns:
-        ``True``, wenn `kind`, `base` **und** `quote_currency` existieren.
-    """
-    columns = {
-        row["name"] for row in connection.execute("PRAGMA table_info(instruments)")
-    }
-    return {"kind", "base", "quote_currency"} <= columns
+    )
 
 
 def _count_rows(
@@ -615,21 +586,20 @@ def _ensure_identity_columns(connection: sqlite3.Connection) -> None:
     Erst hier und nicht in der Vorschau: Eine Spalte anzulegen ist bereits
     eine Änderung, und Phase 1 verspricht, keine zu machen.
 
-    **`kind`, `base` und `quote_currency` kommen seit T-31 dazu**, und zwar
+    **`kind`, `base` und `quote_currency` kommen seit T-31 dazu,
+    `index_symbol` seit T-173**, und zwar
     vor dem Tabellen-Neuaufbau: Der `IDENTITY_CHECK` nennt sie, und eine
     Tabelle, die auf eine fehlende Spalte prüft, lässt sich nicht anlegen.
 
     `kind` bekommt `'listed'` als Vorgabewert — jede Altzeile **ist** ein
-    Listing, denn die beiden anderen Formen gab es vor T-31 nicht. Das ist
+    Listing, denn andere Formen gab es vor T-31 nicht. Das ist
     kein Raten, sondern die einzige Möglichkeit.
 
     Args:
         connection: Offene Verbindung innerhalb der Transaktion.
     """
-    existing = {
-        row["name"] for row in connection.execute("PRAGMA table_info(instruments)")
-    }
-    for column in ("ticker", "mic", "listing_id", "base", "quote_currency"):
+    existing = _instrument_columns(connection)
+    for column in ("ticker", "mic", "listing_id", "base", "quote_currency", "index_symbol"):
         if column not in existing:
             connection.execute(f"ALTER TABLE instruments ADD COLUMN {column} TEXT")
     if "kind" not in existing:

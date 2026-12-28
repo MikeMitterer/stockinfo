@@ -902,11 +902,11 @@ def test_eine_namenlose_quelle_erfindet_keinen_namen() -> None:
 @pytest.mark.parametrize(
     ("answer", "expected"),
     [
-        (Unsupported(instrument_type="index", detail="yahoo: ^GDAXI"),
+        (Unsupported(instrument_type="future", detail="yahoo: GC=F"),
          UnsupportedInstrumentTypeError),
         # Die Form des eingebauten Yahoo-Resolvers: ein Treffer mit fremder
         # Gattung, kein verpacktes `Unsupported`.
-        (_resolved("VGWL.DE", type="index"), UnsupportedInstrumentTypeError),
+        (_resolved("VGWL.DE", type="future"), UnsupportedInstrumentTypeError),
         (Unavailable(error="yahoo: timeout"), QuoteUnavailableError),
     ],
     ids=["verpackte-ablehnung", "treffer-mit-fremder-gattung", "ausgefallene-quelle"],

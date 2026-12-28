@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NInput } from 'naive-ui'
 
+import InfoHint from './InfoHint.vue'
+
 defineOptions({ name: 'AssetToolbar' })
 
 /**
@@ -27,6 +29,20 @@ defineProps<{ busy: boolean }>()
 
 const identifier = ref<string>('')
 
+/**
+ * Was das Feld annimmt, je Art mit einem Beispiel zum Abschreiben.
+ *
+ * Kürzel wie die der MSCI-Indizes errät niemand; der Platzhalter hat nur für
+ * eines Platz. Welche Eingaben ankommen, hängt an den eingestellten Quellen.
+ */
+const inputExamples = [
+  { label: 'toolbar.inputIsin', example: 'IE00B3RBWM25' },
+  { label: 'toolbar.inputSymbol', example: 'VGWL.DE' },
+  { label: 'toolbar.inputPair', example: 'BTC-EUR' },
+  { label: 'toolbar.inputIndexWorld', example: '^990100-USD-STRD' },
+  { label: 'toolbar.inputIndexAcwi', example: '^892400-USD-STRD' },
+]
+
 function submit(): void {
   const value = identifier.value.trim()
   if (value) {
@@ -46,6 +62,14 @@ function submit(): void {
         clearable
         @keyup.enter="submit"
       />
+      <InfoHint :text="t('toolbar.inputHint')">
+        <dl class="input-examples">
+          <template v-for="entry in inputExamples" :key="entry.label">
+            <dt>{{ t(entry.label) }}</dt>
+            <dd class="mono">{{ entry.example }}</dd>
+          </template>
+        </dl>
+      </InfoHint>
       <NButton
         type="primary"
         attr-type="submit"
@@ -59,6 +83,8 @@ function submit(): void {
 </template>
 
 <style scoped lang="scss">
+@use '../styles/variables' as *;
+
 .toolbar {
   margin-bottom: 1.1rem;
 
@@ -73,5 +99,13 @@ function submit(): void {
   }
 
   .add__field { flex: 1; }
+}
+
+.input-examples {
+  margin: 0;
+
+  dt { color: $color-muted; }
+  dd { margin: 0; }
+  dd + dt { margin-top: 0.5rem; }
 }
 </style>
