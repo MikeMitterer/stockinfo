@@ -1,6 +1,6 @@
 # Der REST-Core von StockInfo — was zugesagt ist
 
-**Vertragsversion 5.0.0** · Stand 2026-11-21
+**Vertragsversion 6.0.0** · Stand 2026-12-28
 
 `GET /fields` liefert den Feldvertrag und das aktuelle Detailschema.
 `GET /instrument-types` liefert die Typen der konfigurierten Plugins.
@@ -115,6 +115,23 @@ bereinigte Kurse. Der Daily-Adapter reicht diese Werte weiter; die REST-Antwort
 enthält kein `adjusted`-Feld. Konsumenten dürfen daher derzeit keine
 durchgehend unbereinigte Reihe voraussetzen.
 
+**Dividenden in einer Indexreihe.** StockInfo liefert den Indexstand so, wie die
+Quelle ihn veröffentlicht. Ob er Dividenden enthält, hängt an der Variante des
+Index:
+
+| Index | Dividenden |
+|---|---|
+| `^990100-USD-STRD`, `^892400-USD-STRD` (MSCI World, MSCI ACWI) | nicht enthalten, Kursindex in USD |
+| `^GDAXI` (DAX) | enthalten, Performance-Index in EUR |
+
+Ein Vergleich mit einem ETF ist deshalb nicht ohne Weiteres fair: Dessen
+Tageskurse sind bei Yahoo um Ausschüttungen bereinigt, der MSCI-Kursindex
+nicht. Die Antwort trägt dafür kein eigenes Feld.
+
+**Alter einer Tagesreihe.** Das `date` des letzten Punktes sagt, wie weit die
+Reihe reicht. Liegt es mehrere Handelstage zurück, ist sie veraltet. StockInfo
+ergänzt fehlende Tage bei der Abfrage der Tagesreihe.
+
 **Währung ist Pflicht, nicht Zierde.** Ein Preis ohne Währung ist für eine
 Depotrechnung wertlos, und die naheliegende Vermutung — „wird schon Euro sein" —
 ist bei einem Londoner Listing in Pence falsch. Liefert eine Quelle einen Preis
@@ -143,9 +160,18 @@ den Cache zurückfallen; ohne beides schlägt der Abruf fehl.
 | `listed` | `ticker`, `mic`, optional `isin` | Aktie oder ETF an einem Handelsplatz |
 | `pair` | `base`, `quote_currency` | natives Kryptopaar wie BTC/EUR |
 | `isin_only` | `isin` | außerbörsliche Anleihe |
+| `index` | `index_symbol` | Index wie der MSCI World |
 
 `mic` ist die eindeutige Handelsplatzkennung nach ISO 10383.
 Ticker, MIC und ISIN stehen innerhalb von `identity`, nicht daneben.
+
+**Ein Index ist kein handelbares Papier.** Du erkennst ihn an
+`identity.kind == "index"`, gleichbedeutend an `type == "index"`. Er lässt sich
+nicht kaufen und gehört nicht in ein Depot, sondern dient als Vergleichswert.
+`index_symbol` ist das Kürzel, unter dem die Kursquelle ihn führt, etwa
+`^990100-USD-STRD` für den MSCI World und `^892400-USD-STRD` für den MSCI
+ACWI. Ein quellenübergreifendes Register für solche Kürzel gibt es nicht.
+
 `symbol` bleibt ein Pflichtfeld für die Anzeige, ist aber **nicht garantiert
 eindeutig**. Mehrere Listings können denselben Namen tragen.
 
@@ -265,6 +291,7 @@ anderer Origins freigegeben (`Access-Control-Expose-Headers`).
 | ein neuer Eintrag in `details` | die Art eines Feldes ändern |
 | ein neuer Endpunkt | ein optionales Feld zum Pflichtfeld machen |
 | ein neuer Wert in `source` | die Bedeutung eines Feldes ändern |
+| ein neuer Wert in `type` | eine neue Form in `identity.kind` |
 | | einen Statuscode für einen bestehenden Fall austauschen |
 
 **Regel für den Konsumenten:** Unbekannte Felder werden ignoriert, nicht als
@@ -297,7 +324,7 @@ Gekürzter Auszug; `core` und `endpoints` enthalten hier jeweils nur einen Eintr
 
 ```json
 {
-  "core_version": "5.0.0",
+  "core_version": "6.0.0",
   "core": { "quote": [ {"name": "price", "kind": "number", "required": true, "meaning": "Latest known price in the trading currency. Never guessed or converted."} ] },
   "endpoints": { "quote": [ {"path": "/quote/{isin}", "method": "GET", "query": []} ] },
   "generation_id": "550e8400-e29b-41d4-a716-446655440000",
@@ -410,9 +437,9 @@ so nicht.
 Die Dateiquelle `yaml-file` bedient alle fünf Rollen aus einer Datei: Auflösung,
 Kurs (`price`), Tagesreihe (`history`), Metadaten (`ter_bps`, `provider`,
 `fund_domicile`) und Devisenkurse (`fx_rates`). Sie kennt die Identitätsformen
-`listed`, `pair` und `isin_only` und die Gattungen `stock`, `etf`, `etc`,
-`fund`, `crypto` und `bond`. Das Format beschreiben die Vorlage und der Kopf
-von [`plugin_api/examples/yaml_file.py`](../plugin_api/examples/yaml_file.py).
+`listed`, `pair`, `isin_only` und `index` und die Gattungen `stock`, `etf`,
+`etc`, `fund`, `crypto`, `bond` und `index`. Das Format beschreiben die
+Vorlage und der Kopf von [`plugin_api/examples/yaml_file.py`](../plugin_api/examples/yaml_file.py).
 
 - **Papiere anlegen** wie im Betrieb: `POST /instruments/intake` mit ISIN oder
   Symbol. Danach liefern `/quote/…`, `/quote/…/daily` und die übrigen Routen.

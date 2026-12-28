@@ -59,6 +59,22 @@ instruments:
       currency: EUR
       as_of: "2026-08-27T17:30:00+02:00"
 
+  # Ein Index: das Kürzel, wie die Kursquelle es führt. Die Werte sind erfunden;
+  # MSCI erlaubt keine Weitergabe seiner Reihen.
+  - id: msci-world
+    identity:
+      kind: index
+      index_symbol: ^990100-USD-STRD
+    name: MSCI World
+    instrument_type: index
+    history:
+      currency: USD
+      closes:
+        - date: "2026-08-26"
+          value: 1000.00
+        - date: "2026-08-27"
+          value: 1010.00
+
   - id: german-bond
     identity:
       kind: isin_only

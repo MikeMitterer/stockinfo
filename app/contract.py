@@ -74,8 +74,8 @@ def required_fields(model: str) -> tuple[str, ...]:
 _PLUGIN_FIELD_MEANINGS: dict[tuple[str, str], str] = {
     ("resolved", "identity"): (
         "The identity in its applicable form: 'listed' (ticker + mic), 'pair' "
-        "(base + quote_currency) or 'isin_only' (isin). The 'kind' field "
-        "identifies the form."
+        "(base + quote_currency), 'isin_only' (isin) or 'index' (index_symbol). "
+        "The 'kind' field identifies the form."
     ),
     ("resolved", "name"): (
         "Display name of the instrument. Required: resolving an instrument "
@@ -83,7 +83,7 @@ _PLUGIN_FIELD_MEANINGS: dict[tuple[str, str], str] = {
     ),
     ("resolved", "instrument_type"): (
         "Instrument type from the open catalog: stock, etf, etc, fund, crypto, "
-        "bond. Required: it determines which metadata sources are queried. "
+        "bond, index. Required: it determines which metadata sources are queried. "
         "Without it, the fallback chain silently does not run."
     ),
     ("quote", "price"): "The price. Positive and finite; zero is not a valid price.",

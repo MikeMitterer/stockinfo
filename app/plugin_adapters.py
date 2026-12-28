@@ -43,6 +43,7 @@ from stockinfo_plugin.types import (
     FxRate,
     FxRequest,
     Identity,
+    IndexIdentity,
     IsinOnlyIdentity,
     NotFound,
     NotResponsible,
@@ -179,6 +180,8 @@ def _symbol_of(answer: Resolved, fallback_isin: str) -> str:
         return pair_symbol(identity.base, identity.quote_currency)
     if isinstance(identity, IsinOnlyIdentity):
         return identity.isin
+    if isinstance(identity, IndexIdentity):
+        return identity.index_symbol
     return identity.ticker or fallback_isin
 
 
@@ -193,6 +196,7 @@ def _instrument_from(answer: Resolved, *, fallback_isin: str) -> ResolvedInstrum
       führt, und die einzige, die für ein Paar überhaupt eine ist.
     * `isin_only` → die ISIN selbst. Ein Papier ohne Handelsplatz und ohne
       Ticker hat kein Anbieter-Symbol; die ISIN ist das, woran es hängt.
+    * `index` → das Kürzel, das die Quelle nennt.
 
     Args:
         answer: Die Antwort des Plugins, mit geprüfter Identität.
@@ -220,6 +224,15 @@ def _instrument_from(answer: Resolved, *, fallback_isin: str) -> ResolvedInstrum
             name=answer.name,
             type=answer.instrument_type,
             kind="isin_only",
+        )
+
+    if isinstance(identity, IndexIdentity):
+        return ResolvedInstrument(
+            symbol=identity.index_symbol,
+            name=answer.name,
+            type=answer.instrument_type,
+            kind="index",
+            index_symbol=identity.index_symbol,
         )
 
     return ResolvedInstrument(
@@ -728,8 +741,8 @@ class ResolverAdapter(_Adapter):
         * **Gattung im Katalog** → `NotResponsible`. Die Quelle hat sich
           ehrlich für unzuständig erklärt; die Kette geht weiter, und bleibt
           sie leer, ist das ein 404 und keine Grundsatzaussage.
-        * **Gattung außerhalb** → unverändert weiterreichen. Ein Index wird
-          hier nicht geführt, und daran ändert keine weitere Quelle etwas.
+        * **Gattung außerhalb** → unverändert weiterreichen. Ein Terminkontrakt
+          wird hier nicht geführt, und daran ändert keine weitere Quelle etwas.
 
         Args:
             answer: Die Ablehnung des Plugins.
@@ -791,18 +804,18 @@ class ResolverAdapter(_Adapter):
         # **Zuerst der Katalog, dann die Form** (T-31, Matrix `#6`). Eine
         # Gattung, die StockInfo gar nicht führt, scheitert nicht an ihrer
         # Identität — sie scheitert an einer Entscheidung. Stünde die
-        # Formprüfung davor, käme ein Index als `NotFound` heraus, und der
+        # Formprüfung davor, käme ein Terminkontrakt als `NotFound` heraus, und der
         # Benutzer läse „Symbol nennt keinen Handelsplatz": richtig beobachtet
         # und am Grund vorbei.
         #
         # Ebenso wenig ist es ein **Vertragsverstoß** der Quelle. Yahoo *darf*
-        # einen Index finden; sie behauptet nur nicht, ihn zu bedienen. Die
-        # Deklarationsprüfung unten würde daraus `Unavailable` machen und
+        # einen Terminkontrakt finden; sie behauptet nur nicht, ihn zu bedienen.
+        # Die Deklarationsprüfung unten würde daraus `Unavailable` machen und
         # damit einen Ausfall melden, den es nicht gibt.
         #
         # **Seit `Unsupported` im Vertrag steht, ist das Ergebnis hier dasselbe
         # wie oben** — und zwar aus einem Grund, nicht aus Bequemlichkeit: Ob
-        # das Plugin selbst ablehnt („ich führe keine Indizes") oder ob der
+        # das Plugin selbst ablehnt („ich führe keine Futures") oder ob der
         # Host die Gattung nicht kennt, ist für den Benutzer dieselbe Auskunft.
         # Vorher entstand hier ein `ResolvedInstrument` **ohne Identität**, das
         # nur deshalb funktionierte, weil `quote_service` es zwei Ebenen später

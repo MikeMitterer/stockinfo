@@ -190,7 +190,7 @@ def test_falsche_rolle_und_deklaration_verdecken_gesunde_quelle_nicht(
     [
         ("etf_meta", ["etc", "etf", "fund"]),
         ("fx", []),
-        ("quotes", ["bond", "crypto", "etc", "etf", "fund", "stock"]),
+        ("quotes", ["bond", "crypto", "etc", "etf", "fund", "index", "stock"]),
     ],
 )
 def test_nur_die_konfigurierte_rollenklasse_zaehlt(

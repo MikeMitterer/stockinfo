@@ -143,8 +143,14 @@ class Instance:
         self.port = free_port()
         self.base = f"http://127.0.0.1:{self.port}"
         env = {**os.environ, **NO_RELOAD, "DATABASE_PATH": str(database)}
-        # Jeder Stand nutzt die Plugin-API aus seinem eigenen Archiv.
-        env["PYTHONPATH"] = str(source_dir / "plugin_api" / "src")
+        # Jeder Stand nutzt Plugin-API und Dateiquelle aus seinem eigenen
+        # Archiv. Ohne den Link käme die Dateiquelle aus der gemeinsamen
+        # `.venv` und passte nicht zur Plugin-API des alten Stands.
+        plugin_source = source_dir / "plugin_api" / "src"
+        examples = plugin_source / "stockinfo_plugin_examples"
+        if not examples.exists():
+            examples.symlink_to(source_dir / "plugin_api" / "examples")
+        env["PYTHONPATH"] = str(plugin_source)
         self.log = log.open("w")
         self.process = subprocess.Popen(
             ["sandbox-exec", "-f", str(policy), str(UVICORN), "app.main:app",
@@ -248,7 +254,7 @@ def supplement(snapshot: Path, source_dir: Path, policy: Path, run_dir: Path) ->
 def instrument_key(item: dict) -> str:
     """Schlüssel je Papier über beide Stände: die Identität, nicht die interne ID."""
     identity = item.get("identity") or {}
-    return identity.get("isin") or "/".join(str(identity.get(field)) for field in ("ticker", "mic", "base", "quote_currency"))
+    return identity.get("isin") or "/".join(str(identity.get(field)) for field in ("ticker", "mic", "base", "quote_currency", "index_symbol"))
 
 
 def collect(base: str, fx_pairs: list[tuple[str, str]]) -> dict:

@@ -1,5 +1,5 @@
 {
-  "core_version": "5.0.0",
+  "core_version": "6.0.0",
   "paths": {
     "/fields": {
       "get": {
@@ -997,6 +997,28 @@
       "title": "HTTPValidationError",
       "type": "object"
     },
+    "IndexIdentityOut": {
+      "additionalProperties": false,
+      "description": "Ein Index — ein Vergleichswert, kein handelbares Papier.",
+      "properties": {
+        "index_symbol": {
+          "description": "Kürzel des Index bei der Quelle, z.B. ^GDAXI",
+          "title": "Index Symbol",
+          "type": "string"
+        },
+        "kind": {
+          "const": "index",
+          "default": "index",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "index_symbol"
+      ],
+      "title": "IndexIdentityOut",
+      "type": "object"
+    },
     "InstrumentSummary": {
       "description": "Ein Instrument mit seinem letzten Kurs — für die DB-Übersicht.\n\n``ter``, ``volatility`` und ``accumulating`` sind die **wirksamen** Werte:\nWas die Quelle liefert, gewinnt; ein manueller Wert füllt nur Lücken. Damit\ndie Oberfläche das erklären kann, kommen die manuellen Werte zusätzlich roh\nmit — und zwei Listen sagen, wo sie gerade greifen und wo sie verdeckt sind.",
       "properties": {
@@ -1079,9 +1101,10 @@
           "type": "integer"
         },
         "identity": {
-          "description": "Die Identität in ihrer Form — listed, pair oder isin_only",
+          "description": "Die Identität in ihrer Form — listed, pair, isin_only oder index",
           "discriminator": {
             "mapping": {
+              "index": "#/components/schemas/IndexIdentityOut",
               "isin_only": "#/components/schemas/IsinOnlyIdentityOut",
               "listed": "#/components/schemas/ListedIdentityOut",
               "pair": "#/components/schemas/PairIdentityOut"
@@ -1097,6 +1120,9 @@
             },
             {
               "$ref": "#/components/schemas/IsinOnlyIdentityOut"
+            },
+            {
+              "$ref": "#/components/schemas/IndexIdentityOut"
             }
           ],
           "title": "Identity"
@@ -1777,9 +1803,10 @@
           "title": "Fund Size"
         },
         "identity": {
-          "description": "Die Identität in ihrer Form — listed, pair oder isin_only",
+          "description": "Die Identität in ihrer Form — listed, pair, isin_only oder index",
           "discriminator": {
             "mapping": {
+              "index": "#/components/schemas/IndexIdentityOut",
               "isin_only": "#/components/schemas/IsinOnlyIdentityOut",
               "listed": "#/components/schemas/ListedIdentityOut",
               "pair": "#/components/schemas/PairIdentityOut"
@@ -1795,6 +1822,9 @@
             },
             {
               "$ref": "#/components/schemas/IsinOnlyIdentityOut"
+            },
+            {
+              "$ref": "#/components/schemas/IndexIdentityOut"
             }
           ],
           "title": "Identity"
@@ -1865,7 +1895,7 @@
           "title": "Ter"
         },
         "type": {
-          "description": "stock | etf | etc | fund | crypto | bond",
+          "description": "stock | etf | etc | fund | crypto | bond | index",
           "title": "Type",
           "type": "string"
         },

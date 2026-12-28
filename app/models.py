@@ -231,8 +231,17 @@ class IsinOnlyIdentityOut(BaseModel):
     isin: str = Field(description="Die ISIN; hier ist sie die ganze Identität")
 
 
+class IndexIdentityOut(BaseModel):
+    """Ein Index — ein Vergleichswert, kein handelbares Papier."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["index"] = "index"
+    index_symbol: str = Field(description="Kürzel des Index bei der Quelle, z.B. ^GDAXI")
+
+
 IdentityOut = Annotated[
-    ListedIdentityOut | PairIdentityOut | IsinOnlyIdentityOut,
+    ListedIdentityOut | PairIdentityOut | IsinOnlyIdentityOut | IndexIdentityOut,
     Field(discriminator="kind"),
 ]
 """Die Identität am REST-Rand — diskriminiert über ``kind``.
@@ -245,12 +254,13 @@ dieses Raten ist der Zustand, den T-31 beendet.
 # Die Identitätsspalten der Instrumententabelle, in einer Aufzählung. Sie steht
 # hier und nicht im Repository, weil beide Richtungen — hinein und heraus —
 # dieselbe Menge meinen; zwei Listen liefen beim ersten Zusatzfeld auseinander.
-IDENTITY_COLUMNS = ("kind", "ticker", "mic", "base", "quote_currency", "isin")
+IDENTITY_COLUMNS = ("kind", "ticker", "mic", "base", "quote_currency", "isin", "index_symbol")
 
 IDENTITY_KEYS: dict[str, tuple[str, ...]] = {
     "listed": ("ticker", "mic"),
     "pair": ("base", "quote_currency"),
     "isin_only": ("isin",),
+    "index": ("index_symbol",),
 }
 """Je Identitätsform die Felder, die ein Papier eindeutig machen.
 
@@ -263,7 +273,7 @@ eindeutig ist es über Ticker und MIC.
 def identity_columns(identity: IdentityOut) -> dict[str, str | None]:
     """Die Identität als **vollständige** Spaltenbelegung.
 
-    Vollständig heißt: Jede der sechs Spalten kommt vor, die nicht zur Form
+    Vollständig heißt: Jede Identitätsspalte kommt vor, die nicht zur Form
     gehörenden mit ``None``. Das ist keine Umständlichkeit, sondern die
     Bedingung des `CHECK` — er verlangt je Form ihre Felder *und schließt die
     der anderen aus*. Eine Belegung, die nur die eigenen Felder setzt, ließe
@@ -273,7 +283,7 @@ def identity_columns(identity: IdentityOut) -> dict[str, str | None]:
         identity: Die Identität in ihrer Form.
 
     Returns:
-        Spaltenname → Wert, für alle sechs Identitätsspalten.
+        Spaltenname → Wert, für jede aus `IDENTITY_COLUMNS`.
     """
     # Jede Form trägt genau ihre Felder als Attribute; die übrigen fehlen und
     # werden `None` — das verlangt der `CHECK`.
@@ -311,6 +321,8 @@ def identity_from_columns(row: object) -> IdentityOut | None:
         return PairIdentityOut(base=read("base"), quote_currency=read("quote_currency"))
     if form == "isin_only":
         return IsinOnlyIdentityOut(isin=read("isin"))
+    if form == "index":
+        return IndexIdentityOut(index_symbol=read("index_symbol"))
     if form == "listed":
         return ListedIdentityOut(
             ticker=read("ticker"), mic=read("mic"), isin=read("isin")
@@ -326,14 +338,14 @@ def with_identity(row: dict) -> dict:
     Modellen und nicht in jedem Router: Sonst entstünde die Faltung an jeder
     Ausgabestelle neu und ließe beim ersten Zusatzfeld eine davon zurück.
 
-    Die sechs flachen Spalten werden dabei **entfernt**. Sie daneben stehen zu
+    Die flachen Spalten werden dabei **entfernt**. Sie daneben stehen zu
     lassen wäre die zweite Wahrheit, die T-31 gerade beseitigt.
 
     Args:
         row: Eine Instrumentenzeile mit den flachen Identitätsspalten.
 
     Returns:
-        Dieselbe Zeile mit `identity` statt der sechs Spalten. Trägt die Zeile
+        Dieselbe Zeile mit `identity` statt der flachen Spalten. Trägt die Zeile
         keine vollständige Form, fehlt `identity` — die Modellprüfung meldet
         das dann als das, was es ist, statt eine halbe Identität auszuliefern.
     """
@@ -377,7 +389,7 @@ class QuoteResponse(BaseModel):
     # früher ab und macht daraus eine typisierte 502 mit Grund. Ohne sie käme
     # hier ein `ValidationError` an — ein 500, der dem Aufrufer nichts sagt.
     name: str
-    type: str = Field(description="stock | etf | etc | fund | crypto | bond")
+    type: str = Field(description="stock | etf | etc | fund | crypto | bond | index")
     # Ebenfalls Pflicht und nicht nullable — aus demselben Grund wie `ticker`
     # und `mic` weiter unten. Das Artefakt sagt sie seit T-24 zu, das
     # veröffentlichte Schema führte sie trotzdem als nullable. Ein Preis ohne
@@ -412,7 +424,7 @@ class QuoteResponse(BaseModel):
     # leeres `mic` „gibt es nicht" oder „wurde nicht ermittelt" heißt — und
     # genau diese Unterscheidung ist der Grund für die Union.
     identity: IdentityOut = Field(
-        description="Die Identität in ihrer Form — listed, pair oder isin_only"
+        description="Die Identität in ihrer Form — listed, pair, isin_only oder index"
     )
 
     price: float
@@ -536,7 +548,7 @@ class InstrumentSummary(BaseModel):
     # **Seit T-31 ein Feld statt dreier.** Welche Felder darin stehen, sagt
     # `kind`; siehe `QuoteResponse.identity` für die Begründung.
     identity: IdentityOut = Field(
-        description="Die Identität in ihrer Form — listed, pair oder isin_only"
+        description="Die Identität in ihrer Form — listed, pair, isin_only oder index"
     )
     # **Kein Teil der Identität**, sondern der Schlüssel der gespeicherten
     # Zeile: opak, dauerhaft, unabhängig von der Form. Deshalb steht sie

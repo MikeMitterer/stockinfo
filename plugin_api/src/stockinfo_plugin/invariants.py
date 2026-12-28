@@ -387,6 +387,13 @@ def days_are_ordered(days: tuple[date, ...] | list[date]) -> bool:
     return all(earlier < later for earlier, later in zip(days, days[1:]))
 
 
+def _text_problem(field: str, value: str | None) -> str:
+    """Beanstandet ein Identitätsfeld ohne Inhalt oder mit Leerzeichen am Rand."""
+    if value and value.strip() == value:
+        return ""
+    return f"{field} fehlt oder trägt Leerzeichen: {value!r}"
+
+
 def identity_problem(  # noqa: PLR0911 - eine Rückgabe je verletzter Identitätsregel
     identity: object, collectors: frozenset[str] = frozenset()
 ) -> str:
@@ -402,8 +409,8 @@ def identity_problem(  # noqa: PLR0911 - eine Rückgabe je verletzter Identität
     braucht es Marktwissen, und das steht nicht im Vertrag.
 
     Args:
-        identity: Eine `ListedIdentity`, `PairIdentity` oder
-            `IsinOnlyIdentity`.
+        identity: Eine `ListedIdentity`, `PairIdentity`, `IsinOnlyIdentity`
+            oder `IndexIdentity`.
         collectors: Interne Sammelcodes, die kein echter Handelsplatz sind.
 
     Returns:
@@ -412,14 +419,16 @@ def identity_problem(  # noqa: PLR0911 - eine Rückgabe je verletzter Identität
     # Lokaler Import: `types` bezieht seine Regeln von hier, und ein
     # Modulimport in die andere Richtung schlösse den Kreis.
     from stockinfo_plugin.types import (
+        IndexIdentity,
         IsinOnlyIdentity,
         ListedIdentity,
         PairIdentity,
     )
 
     if isinstance(identity, ListedIdentity):
-        if not identity.ticker or identity.ticker.strip() != identity.ticker:
-            return f"ticker fehlt oder trägt Leerzeichen: {identity.ticker!r}"
+        problem = _text_problem("ticker", identity.ticker)
+        if problem:
+            return problem
         if not is_real_mic(identity.mic, collectors):
             return (
                 f"mic {identity.mic!r} ist kein MIC nach ISO 10383 — vier "
@@ -431,12 +440,8 @@ def identity_problem(  # noqa: PLR0911 - eine Rückgabe je verletzter Identität
         return ""
 
     if isinstance(identity, PairIdentity):
-        if not identity.base or identity.base.strip() != identity.base:
-            return f"base fehlt oder trägt Leerzeichen: {identity.base!r}"
         problem = currency_problem(identity.quote_currency)
-        if problem:
-            return f"quote_currency {problem}"
-        return ""
+        return _text_problem("base", identity.base) or (problem and f"quote_currency {problem}")
 
     if isinstance(identity, IsinOnlyIdentity):
         if not isin_check_digit_is_valid(identity.isin):
@@ -446,9 +451,12 @@ def identity_problem(  # noqa: PLR0911 - eine Rückgabe je verletzter Identität
             )
         return ""
 
+    if isinstance(identity, IndexIdentity):
+        return _text_problem("index_symbol", identity.index_symbol)
+
     return (
         f"{type(identity).__name__} ist keine Identitätsform des Vertrags "
-        "(listed, pair, isin_only)"
+        "(listed, pair, isin_only, index)"
     )
 
 

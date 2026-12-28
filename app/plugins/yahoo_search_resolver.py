@@ -38,7 +38,6 @@ from typing import Any
 from stockinfo_plugin import (
     MicCoverage,
     NotFound,
-    PairIdentity,
     Resolution,
     Resolved,
     Resolver,
@@ -66,8 +65,8 @@ class YahooSearchResolverPlugin(Resolver):
     # Vorfilter die Quelle ab, die als einzige antworten konnte — und die
     # Aufnahme einer Coin scheiterte an einer Deklaration statt an einer
     # fehlenden Fähigkeit.
-    SUPPORTED_KINDS = frozenset({"listed", "pair"})
-    SUPPORTED_TYPES = frozenset({"stock", "etf", "etc", "fund", "crypto"})
+    SUPPORTED_KINDS = frozenset({"listed", "pair", "index"})
+    SUPPORTED_TYPES = frozenset({"stock", "etf", "etc", "fund", "crypto", "index"})
 
     def __init__(
         self,
@@ -137,7 +136,7 @@ class YahooSearchResolverPlugin(Resolver):
         # `#6`) — und zwar vor der Pflichtfeldprüfung darunter, nicht danach.
         #
         # `Unsupported` braucht keinen Namen; es trägt nur die Gattung. Stünde
-        # die Pflichtprüfung davor, käme ein Index **ohne** Namen als
+        # die Pflichtprüfung davor, käme ein Terminkontrakt **ohne** Namen als
         # `NotFound` heraus, und der Benutzer läse wieder den Zufallsbefund,
         # den T-31 gerade abgeschafft hat. Die Reihenfolge ist hier also keine
         # Stilfrage, sondern die Zusicherung selbst.
@@ -155,28 +154,26 @@ class YahooSearchResolverPlugin(Resolver):
         if not answer.name or not answer.type:
             return NotFound()
 
-        if answer.kind == "pair":
+        # Paar und Index kommen ohne Handelsplatz aus.
+        identity = answer.identity()
+        if answer.kind != "listed" and identity is not None:
             return Resolved(
-                identity=PairIdentity(
-                    base=answer.base or "", quote_currency=answer.quote_currency or ""
-                ),
-                name=answer.name,
-                instrument_type=answer.type,
+                identity=identity, name=answer.name, instrument_type=answer.type
             )
 
         if not answer.ticker or not answer.mic:
             # **Hier stand `NotFound` — über ein Papier, das gerade erkannt
             # wurde.** Der Kommentar daneben behauptete, die Gattung reise
             # mit; die Zeile darunter warf sie weg, weil `Resolved` eine
-            # Identität verlangt und ein Index keine der drei Formen trägt.
+            # Identität verlangt und das Papier keine der Formen trägt.
             # Der Benutzer las am Ende „das Symbol nennt keinen
             # Handelsplatz" — richtig beobachtet und am Grund vorbei.
             #
             # Seit `API_VERSION` 2 gibt es die Antwort dafür. Unterschieden
             # werden **zwei** Fälle, und der Unterschied ist genau Matrix `#6`:
             #
-            # * Eine Gattung, die diese Quelle **nicht zusagt** (`index`,
-            #   `currency`, `future`): `Unsupported`. Sie sagt damit nichts
+            # * Eine Gattung, die diese Quelle **nicht zusagt** (`currency`,
+            #   `future`): `Unsupported`. Sie sagt damit nichts
             #   über StockInfo — was der Host führt, entscheidet er selbst.
             #   Diese Weiche steht seit T-38 **weiter oben**, weil sie ohne
             #   Namen auskommt und die Pflichtfeldprüfung sie sonst

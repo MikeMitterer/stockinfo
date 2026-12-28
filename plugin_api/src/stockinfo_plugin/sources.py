@@ -97,7 +97,7 @@ class Source:
 
     SUPPORTED_KINDS: frozenset[str] = frozenset({"listed"})
     """Welche Identitätsformen diese Quelle bedient — ``listed``, ``pair``,
-    ``isin_only``.
+    ``isin_only``, ``index``.
 
     **Ein grober Vorfilter, keine zweite Zuständigkeitsprüfung.** Die
     eigentliche Entscheidung bleibt `handles`; diese Menge erspart der Kette

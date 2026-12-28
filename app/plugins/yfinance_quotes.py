@@ -31,6 +31,7 @@ from stockinfo_plugin import (
     FxRate,
     FxRequest,
     FxResult,
+    IndexIdentity,
     ListedIdentity,
     MicCoverage,
     NotFound,
@@ -60,7 +61,7 @@ class YFinancePlugin(QuoteSource, DailyCloseSource, FxSource):
         "quotes": MicCoverage(ONLINE_MICS),
         "daily": MicCoverage(ONLINE_MICS),
     })
-    SUPPORTED_KINDS = frozenset({"listed", "pair"})
+    SUPPORTED_KINDS = frozenset({"listed", "pair", "index"})
     # **Ausgeschrieben, seit eine leere Menge „nichts zugesagt" heisst.** Sie
     # stand hier gar nicht, und der Vorfilter las das als „alles" — die Zusage
     # im Vertrag war damit folgenlos. yfinance bepreist tatsaechlich jede
@@ -84,13 +85,14 @@ class YFinancePlugin(QuoteSource, DailyCloseSource, FxSource):
     def _symbol(self, identity: object) -> str | None:
         """Die Identität als yfinance-Symbol — oder ``None``, wenn keins passt.
 
-        Zwei Formen, zwei Schreibweisen, und die Weiche läuft über ``kind`` und
+        Je Form eine Schreibweise, und die Weiche läuft über ``kind`` und
         **nie** über die Gestalt des Symbols:
 
         * `listed` → `provider_alias`, das weiß, dass Toronto ``.TO`` heißt und
           Xetra ``.DE``.
         * `pair` → ``{base}-{quote_currency}``, also ``BTC-EUR``. yfinance
           kennt diese Schreibweise nativ.
+        * `index` → das Kürzel selbst, etwa ``^GDAXI``.
 
         Der Bindestrich ist damit **Trennzeichen der Paarform** und kein
         Erkennungsmerkmal: Aus ``BTC-EUR`` zu schließen, es handle sich um ein
@@ -115,6 +117,8 @@ class YFinancePlugin(QuoteSource, DailyCloseSource, FxSource):
         """
         if isinstance(identity, PairIdentity):
             return pair_symbol(identity.base, identity.quote_currency)
+        if isinstance(identity, IndexIdentity):
+            return identity.index_symbol
         if not isinstance(identity, ListedIdentity):
             return None
         if identity.mic not in EXCHANGES:

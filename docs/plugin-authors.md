@@ -64,7 +64,7 @@ called, and it is not an error — it is a configuration.
 `plugin_contract`. Their `meaning` descriptions are always in English,
 regardless of `Accept-Language` or the dashboard language.
 
-### Identity comes in three shapes
+### Identity comes in four shapes
 
 Not every paper trades on an exchange, so there is no single "identity" field:
 
@@ -73,18 +73,24 @@ Not every paper trades on an exchange, so there is no single "identity" field:
 | `ListedIdentity` | `ticker` + `mic`, optionally `isin` | shares, ETFs, ETCs, listed bonds |
 | `PairIdentity` | `base` + `quote_currency` | native crypto (`BTC`/`EUR`) |
 | `IsinOnlyIdentity` | `isin` | OTC bonds, funds without a venue |
+| `IndexIdentity` (since `stockinfo-plugin-api` 0.5.0) | `index_symbol` | indices such as the MSCI World |
 
 A ticker without a venue is ambiguous — `RY` exists in Toronto and in New
 York, at different prices in different currencies. A venue without a ticker
-says nothing. Both shapes exist because forcing every paper into
+says nothing. The other shapes exist because forcing every paper into
 `ticker` + `mic` meant a coin needed an invented exchange.
+
+An index has no venue and cannot be traded. Report its symbol exactly as your
+provider spells it, including characters such as `^`; there is no neutral
+registry for index symbols. If your provider names no currency for an index,
+do not guess one: a quote without a currency is rejected.
 
 Declare which shapes you serve in `SUPPORTED_KINDS`. The default is
 `{"listed"}`, and an **empty** set means "promised nothing" — not "everything".
 
 ### Genus is an open list
 
-`stock`, `etf`, `etc`, `fund`, `crypto`, `bond`. Declare yours in
+`stock`, `etf`, `etc`, `fund`, `crypto`, `bond`, `index`. Declare yours in
 `SUPPORTED_TYPES`. The list grows; an empty set again means you promised
 nothing rather than everything, so a genus added next year does not silently
 become your responsibility.
@@ -126,8 +132,8 @@ existing name then stays.
 | `Unsupported` | "recognised, and I do not carry this *kind* of paper" | 400 |
 
 `Unsupported` is the only one that says something about the *paper* rather
-than about your source: an index is not a tradeable instrument, and no amount
-of retrying will make it one.
+than about your source: StockInfo carries no futures contracts, and no amount
+of retrying will change that.
 
 The difference between `NotFound` and `Unavailable` is the reason the union
 exists. An outage that arrives as "not found" deletes a paper the operator
