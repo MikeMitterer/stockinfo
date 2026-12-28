@@ -118,7 +118,8 @@ export function seriesOptions(index: MsciIndex): SeriesOption[] {
 export const WORLD_SYMBOL = msciSymbol(MSCI_WORLD.code, 'USD', 'STRD')
 export const ACWI_SYMBOL = msciSymbol(MSCI_ACWI.code, 'USD', 'STRD')
 
-export interface OtherIndex {
+/** Ein Index mit langer Kursreihe, fertig zum Kopieren. */
+export interface ListedIndex {
   name: string
   symbol: string
   currency: string
@@ -128,8 +129,17 @@ export interface OtherIndex {
   withDividends?: boolean
 }
 
-/** Indizes mit festem Kürzel, nach Region. */
-export const OTHER_INDEXES: Readonly<Record<'america' | 'europe' | 'asia', readonly OtherIndex[]>> = {
+/** Alle Indizes mit langer Kursreihe: die von MSCI, die übrigen nach Region. */
+export const LISTED_INDEXES: Readonly<Record<'msci' | 'america' | 'europe' | 'asia', readonly ListedIndex[]>> = {
+  msci: MSCI_INDEXES.flatMap((index) =>
+    seriesOptions(index).map(({ currency, variant, since }) => ({
+      name: index.name,
+      symbol: msciSymbol(index.code, currency, variant),
+      currency,
+      since,
+      withDividends: variant !== 'STRD',
+    })),
+  ),
   america: [
     { name: 'S&P 500', symbol: '^GSPC', currency: 'USD', since: '1928-01-23' },
     { name: 'S&P 500 Total Return', symbol: '^SP500TR', currency: 'USD', since: '1988-01-04', withDividends: true },

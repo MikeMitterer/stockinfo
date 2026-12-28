@@ -36,7 +36,30 @@ const symbolOf = (panel: Panel) => panel.get('.index-builder__symbol').text()
 const statusOf = (panel: Panel) => panel.get('.index-builder__status').text()
 
 describe('IndexHelpPanel', () => {
-  it('beginnt mit dem MSCI World und seiner langen Kursreihe', () => {
+  it('beginnt mit den Indizes, die eine lange Kursreihe haben', async () => {
+    const panel = mountPanel()
+
+    const entries = panel.findAll('.index-help__groups section')[0].findAll('li').map((entry) => entry.text())
+    expect(entries).toHaveLength(7)
+    expect(entries[0]).toContain('MSCI World')
+    expect(entries[0]).toContain('USD · Kurse ab 1972')
+    expect(entries.filter((entry) => entry.includes('mit Dividenden'))).toEqual([
+      expect.stringContaining('^990500-EUR-NETR'),
+    ])
+
+    await panel.get('.index-help__groups button[aria-label="^990100-USD-STRD kopieren"]').trigger('click')
+    expect(writeText).toHaveBeenCalledWith('^990100-USD-STRD')
+  })
+
+  it('hält den Baukasten eingeklappt und sagt vorab, was er meist liefert', () => {
+    const details = mountPanel().get('details')
+
+    expect(details.attributes('open')).toBeUndefined()
+    expect(details.find('.index-builder').exists()).toBe(true)
+    expect(details.get('summary').text()).toContain('meisten Kombinationen')
+  })
+
+  it('zeigt im Baukasten zuerst den MSCI World und seine lange Kursreihe', () => {
     const panel = mountPanel()
 
     expect(symbolOf(panel)).toBe('^990100-USD-STRD')

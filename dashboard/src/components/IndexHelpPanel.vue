@@ -4,12 +4,15 @@ import { I18nT, useI18n } from 'vue-i18n'
 import { tabHref } from '../composables/useHashTab'
 import { MSCI_INDEX_EXAMPLE } from '../config'
 import { formatDateTime } from '../utils/datetime'
-import { CHECKED_ON, OTHER_INDEXES } from '../utils/indexCatalog'
+import { CHECKED_ON, LISTED_INDEXES } from '../utils/indexCatalog'
 import CopyButton from './CopyButton.vue'
 import IndexBuilder from './IndexBuilder.vue'
 
 /**
- * Hilfe zu Indizes: Kürzel zusammenstellen, Nummern finden, weitere Indizes.
+ * Hilfe zu Indizes: zuerst alle mit langer Kursreihe, fertig zum Kopieren.
+ *
+ * Der Baukasten für andere MSCI-Kürzel ist eingeklappt: Kaum eine seiner
+ * Kombinationen hat eine Kursreihe, und die mit einer stehen schon in der Liste.
  *
  * Zum Nachschlagen, deshalb nicht im Menü — der Weg hierher ist das
  * Fragezeichen am Eingabefeld der Assets.
@@ -24,26 +27,11 @@ const { t, locale } = useI18n()
       <I18nT keypath="indexHelp.intro" tag="p" class="index-help__text">
         <template #assets><a :href="tabHref('assets')">{{ t('nav.assets') }}</a></template>
       </I18nT>
-      <h3>{{ t('indexHelp.build') }}</h3>
-      <IndexBuilder />
-    </section>
-
-    <section class="card">
-      <h3>{{ t('indexHelp.numbersTitle') }}</h3>
-      <I18nT keypath="indexHelp.numbersText" tag="p" class="index-help__text">
-        <template #link>
-          <a :href="MSCI_INDEX_EXAMPLE.url" target="_blank" rel="noopener noreferrer">{{ MSCI_INDEX_EXAMPLE.name }}</a>
-        </template>
-        <template #number><strong class="mono">{{ MSCI_INDEX_EXAMPLE.code }}</strong></template>
-      </I18nT>
-    </section>
-
-    <section class="card">
-      <h3>{{ t('indexHelp.othersTitle') }}</h3>
-      <p class="index-help__text">{{ t('indexHelp.othersText') }}</p>
-      <div class="index-help__regions">
-        <section v-for="(entries, region) in OTHER_INDEXES" :key="region">
-          <h4>{{ t(`indexHelp.regions.${region}`) }}</h4>
+      <h3>{{ t('indexHelp.listTitle') }}</h3>
+      <p class="index-help__text">{{ t('indexHelp.listText') }}</p>
+      <div class="index-help__groups">
+        <section v-for="(entries, group) in LISTED_INDEXES" :key="group">
+          <h4>{{ t(`indexHelp.groups.${group}`) }}</h4>
           <ul>
             <li v-for="entry in entries" :key="entry.symbol">
               <strong>{{ entry.name }}</strong>
@@ -60,6 +48,26 @@ const { t, locale } = useI18n()
         </section>
       </div>
     </section>
+
+    <!-- `details` statt NCollapse: ohne Zutun mit der Tastatur bedienbar und für Hilfstechnik benannt. -->
+    <details class="card">
+      <summary>
+        <h3>{{ t('indexHelp.build') }}</h3>
+        <span class="index-help__meta">{{ t('indexHelp.buildText') }}</span>
+      </summary>
+      <div class="index-help__more">
+        <IndexBuilder />
+        <section>
+          <h4>{{ t('indexHelp.numbersTitle') }}</h4>
+          <I18nT keypath="indexHelp.numbersText" tag="p" class="index-help__text">
+            <template #link>
+              <a :href="MSCI_INDEX_EXAMPLE.url" target="_blank" rel="noopener noreferrer">{{ MSCI_INDEX_EXAMPLE.name }}</a>
+            </template>
+            <template #number><strong class="mono">{{ MSCI_INDEX_EXAMPLE.code }}</strong></template>
+          </I18nT>
+        </section>
+      </div>
+    </details>
 
     <p class="index-help__meta">{{ t('indexHelp.checked', { date: formatDateTime(CHECKED_ON, locale) }) }}</p>
   </article>
@@ -83,12 +91,22 @@ const { t, locale } = useI18n()
   }
   &__meta { @include muted(var(--font-sm)); margin: 0; }
 
-  &__regions {
+  &__groups {
     display: grid;
     gap: var(--space-6);
 
-    @include up(md) { grid-template-columns: repeat(3, 1fr); }
+    @include up(md) { grid-template-columns: repeat(2, 1fr); }
+    @include up(lg) { grid-template-columns: repeat(4, 1fr); }
   }
+
+  summary {
+    cursor: pointer;
+
+    // Einzeilig neben dem Dreieck; der Satz dazu steht darunter.
+    h3 { display: inline; }
+    .index-help__meta { display: block; margin-top: var(--space-1); }
+  }
+  &__more { @include stack(var(--space-6)); margin-top: var(--space-4); }
 
   ul { @include stack(var(--space-3)); list-style: none; margin: 0; padding: 0; }
   li { @include stack(0); }

@@ -382,7 +382,11 @@ export const en = {
     intro:
       'You can add an index such as the MSCI World as a benchmark. ' +
       'Copy its symbol here and paste it into the input field under {assets}.',
-    build: 'Build the symbol of an MSCI index',
+    listTitle: 'Indices with a long price history',
+    listText: 'These indices let you compare over a longer period.',
+    groups: { msci: 'MSCI', america: 'USA', europe: 'Europe', asia: 'Asia' },
+    build: 'Build another MSCI symbol',
+    buildText: 'Most combinations only have the current price. Those with a long price history are already listed above.',
     index: 'Index',
     ownNumber: 'Own MSCI number',
     ownNumberPlaceholder: 'Number, e.g. 990100',
@@ -413,9 +417,6 @@ export const en = {
     numbersText:
       'In the address of its page at MSCI. Open {link}, for example: ' +
       'the address bar shows {number}. Then choose “Own MSCI number” above.',
-    othersTitle: 'More indices',
-    othersText: 'These indices have a fixed symbol and a long price history.',
-    regions: { america: 'USA', europe: 'Europe', asia: 'Asia' },
     since: '{currency} · prices from {year}',
     withDividends: 'dividends included',
     checked:
