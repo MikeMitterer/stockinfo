@@ -22,8 +22,8 @@ English and German. Scripts, spreadsheets and other apps use the REST API.
 
 ![StockInfo dashboard](unraid/screenshots/dashboard.png)
 
-_The **Assets** page: every instrument with its latest price and metrics. The
-price history of the selected row is docked at the bottom._
+_The **Assets** page: every instrument with its latest price and metrics. A
+click on a row opens its price history right below._
 
 > [!WARNING]
 > StockInfo has no login: anyone who can reach it can change or delete its
@@ -51,13 +51,13 @@ price history of the selected row is docked at the bottom._
   to the help page, where you copy the symbol of an index.
 - **Automatic updates** – a background job refreshes all known instruments
   at a set interval; repeated requests are answered from the local database.
-- **Price history** – an intraday curve and end-of-day closes from one week
-  to "Max".
+- **Price history** – the current price with its change since the last close,
+  and a chart of end-of-day closes from one week to "Max".
 - **Fund and stock metrics** – volume and 1-year volatility; for ETFs also
   TER, provider, replication, fund size, domicile, fund currency and
   distribution policy.
 - **Countries and sectors** – the largest shares of an ETF with their reporting
-  date, in the detail area and in the API.
+  date, each on its own tab in the detail area, and in the API.
 - **[Your own values](#your-own-values)** – fill in what no source provides;
   a source value takes precedence.
 - **Assets page** – grouped by type, with groups you can collapse; sortable
@@ -77,8 +77,8 @@ price history of the selected row is docked at the bottom._
 
 ### Your own values
 
-Whatever the sources do not deliver can be entered by hand in the expandable
-detail area of a row. A manual value fills a gap and never overwrites a
+Whatever the sources do not deliver can be entered by hand: open a row and
+choose the **Details** tab. A manual value fills a gap and never overwrites a
 source value; it applies again as soon as the source stops providing one.
 This is the intended route for TER and fund size of ETFs outside Europe,
 which no free source states reliably.

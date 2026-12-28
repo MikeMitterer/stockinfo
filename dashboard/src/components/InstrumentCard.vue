@@ -15,7 +15,6 @@ import { formatTwoDecimals } from '../utils/numberFormat'
 
 const props = defineProps<{
   item: InstrumentSummary
-  selected: boolean
   refreshing: boolean
   extraetfUrl: string
   yahooUrl: string
@@ -26,7 +25,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (event: 'select', item: InstrumentSummary): void
   (event: 'refresh', item: InstrumentSummary): void
   (event: 'remove', item: InstrumentSummary): void
   (event: 'json', item: InstrumentSummary): void
@@ -36,7 +34,7 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 
-// Auf-/Zuklappen der Kennzahlen — pro Karte lokal, ID muss eindeutig sein.
+// Auf-/Zuklappen des Detailbereichs — pro Karte lokal, ID muss eindeutig sein.
 const expanded = ref<boolean>(false)
 const detailsId = computed(() => `icard-details-${props.item.symbol}`)
 
@@ -57,8 +55,8 @@ function price(value: number | null): string {
 </script>
 
 <template>
-  <article class="icard card" :class="{ 'icard--selected': selected }">
-    <div class="icard__head" @click="emit('select', item)">
+  <article class="icard card" :class="{ 'icard--open': expanded }">
+    <div class="icard__head" @click="toggle">
       <!--
         Dieselbe Regel wie in der Tabelle: Ein Papier der Form `isin_only` hat
         kein Börsensymbol, und die Karte darf keins behaupten.
@@ -135,8 +133,8 @@ function price(value: number | null): string {
       </dl>
 
       <!--
-        Derselbe Detailbereich wie am Schreibtisch (Task 8) — acht Felder statt
-        der bisherigen drei `ManualMetric`, an derselben Stelle wie bisher.
+        Derselbe Detailbereich wie am Schreibtisch; die Reiter ersetzt hier eine
+        Auswahlliste.
       -->
       <InstrumentDrilldown
         :item="item"
@@ -154,7 +152,7 @@ function price(value: number | null): string {
 .icard {
   padding: 0.85rem 0.9rem;
   margin: 0 0 0.6rem;
-  &--selected { background: token(--accent, 0.12); box-shadow: inset 3px 0 0 $color-accent; }
+  &--open { box-shadow: inset 3px 0 0 $color-accent; }
 }
 
 .icard__head {

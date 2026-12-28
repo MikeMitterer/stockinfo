@@ -282,14 +282,6 @@ export interface ExchangesResponse {
   unspecified_support?: ExchangeSupport[]
 }
 
-export interface QuotePoint {
-  price: number
-  quote_time: string
-  volume: number | null
-  currency: string
-  fetched_at: string
-}
-
 export interface DailyPoint {
   date: string
   close: number
@@ -319,8 +311,8 @@ export type TabKey = 'assets' | 'exchanges' | 'analysis' | 'fx' | 'settings' | '
 /** Reiter innerhalb der Einstellungsseite (adressierbar via #/settings?tab=…). */
 export type SettingsTab = 'appearance' | 'language' | 'links' | 'backups' | 'environment' | 'about'
 
-/** Ausgewählter Chart-Zeitraum. 'intraday' = Tagesverlauf (Ticks), Rest = EOD. */
-export type RangeKey = 'intraday' | '1w' | '1m' | '3m' | '1y' | 'max'
+/** Zeitraum der Tagesschlusskurse, im Diagramm wie in der Abfrage (`period`). */
+export type RangeKey = '1w' | '1m' | '3m' | '1y' | 'max'
 
 /** Eine einzelne Stufe der On-Demand-Analyse (z.B. Kurs, Historie, Metadaten). */
 export interface AnalyzeStage {

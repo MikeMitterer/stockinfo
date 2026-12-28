@@ -22,7 +22,6 @@ import { formatTwoDecimals } from '../utils/numberFormat'
 
 const props = defineProps<{
   instruments: InstrumentSummary[]
-  selectedSymbol: string | null
   refreshingSymbol: string | null
   /** Papier, dessen manuelle Kennzahlen gerade gespeichert werden. */
   savingSymbol: string | null
@@ -34,7 +33,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (event: 'select', item: InstrumentSummary): void
   (event: 'refresh', item: InstrumentSummary): void
   (event: 'remove', item: InstrumentSummary): void
   (event: 'set-isin', payload: { symbol: string; isin: string }): void
@@ -106,26 +104,26 @@ function onSortSelect(value: string): void {
 }
 
 /*
- * Der Detailbereich (Task 8): höchstens einer gleichzeitig offen, gehalten über das
- * Symbol des Papiers — nicht über einen Index, der bei jeder Umsortierung ein
- * anderes Papier träfe.
+ * Die offenen Detailbereiche, gehalten über das Symbol des Papiers — nicht über
+ * einen Index, der bei jeder Umsortierung ein anderes Papier träfe. Mehrere
+ * zugleich, damit sich zwei Kursverläufe vergleichen lassen.
  */
-const openSymbol = ref<string | null>(null)
+const openSymbols = ref(new Set<string>())
 
 /** Ist der Detailbereich dieses Papiers gerade offen? */
 function isOpen(item: InstrumentSummary): boolean {
-  return openSymbol.value === item.symbol
+  return openSymbols.value.has(item.symbol)
 }
 
 /**
- * Öffnet/schließt den Detailbereich eines Papiers — ausgelöst von Symbol oder Name.
+ * Öffnet/schließt den Detailbereich eines Papiers, von jeder Stelle seiner Zeile.
  *
  * Eigener Name statt `toggle`: Das ist schon die Spaltensortierung von
  * `useTableSort()`, ein zweiter `toggle` für etwas ganz anderes wäre hier
  * verwirrend.
  */
 function toggleDrawer(item: InstrumentSummary): void {
-  openSymbol.value = isOpen(item) ? null : item.symbol
+  if (!openSymbols.value.delete(item.symbol)) openSymbols.value.add(item.symbol)
 }
 
 /**
@@ -169,8 +167,8 @@ function onEscapeCapture(event: KeyboardEvent): void {
 }
 
 /**
- * Escape schließt den offenen Detailbereich — der Ausweg, den die Teststrategie
- * verlangt.
+ * Escape schließt den Detailbereich, aus dem oder aus dessen Zeile die Taste
+ * kommt; von anderswo in der Tabelle schließt sie alle.
  *
  * Der Handler sitzt am Wurzelelement der Komponente, nicht am `document`:
  * Öffnen und Schließen betreffen nur diese Tabelle, und ein globaler Listener
@@ -198,7 +196,9 @@ function onEscape(event: KeyboardEvent): void {
 
   if (event.defaultPrevented) return
   if (wasOpen) return
-  openSymbol.value = null
+  const row = event.target instanceof Element ? event.target.closest<HTMLElement>('tr[data-symbol]') : null
+  if (row?.dataset.symbol) openSymbols.value.delete(row.dataset.symbol)
+  else openSymbols.value.clear()
 }
 
 /** Baut den extraETF-Profil-Link (ISIN-basiert, ETF/Stock unterschieden). */
@@ -280,13 +280,11 @@ function price(value: number | null): string {
             v-for="item in group.items"
             :key="item.symbol"
             :item="item"
-            :selected="item.symbol === selectedSymbol"
             :refreshing="item.symbol === refreshingSymbol"
             :saving="item.symbol === savingSymbol"
             :extraetf-url="extraetfLink(item)"
             :yahoo-url="yahooLink(item)"
             :field-options="fieldOptions"
-            @select="emit('select', $event)"
             @refresh="emit('refresh', $event)"
             @remove="emit('remove', $event)"
             @json="emit('json', $event)"
@@ -362,8 +360,9 @@ function price(value: number | null): string {
           <template v-for="item in group.items" :key="item.symbol">
             <tr
               class="instrument-row"
-              :class="{ selected: item.symbol === selectedSymbol }"
-              @click="emit('select', item)"
+              :class="{ open: isOpen(item) }"
+              :data-symbol="item.symbol"
+              @click="toggleDrawer(item)"
             >
               <td class="caret-col">
                 <button
@@ -378,10 +377,6 @@ function price(value: number | null): string {
                 </button>
               </td>
               <td class="sym mono">
-                <!--
-                  Caret und Symbol öffnen die Details. Name und übrige
-                  Datenzellen wählen das Papier für das Diagramm aus.
-                -->
                 <!--
                   Ein Papier der Form `isin_only` hat kein Börsensymbol. Der
                   Strich steht an dessen Stelle und **in derselben
@@ -425,7 +420,9 @@ function price(value: number | null): string {
                 <button
                   type="button"
                   class="row-toggle"
-                  @click.stop="emit('select', item)"
+                  :aria-expanded="isOpen(item)"
+                  :aria-controls="`details-${item.symbol}`"
+                  @click.stop="toggleDrawer(item)"
                 >
                   {{ item.name }}
                 </button>
@@ -440,7 +437,7 @@ function price(value: number | null): string {
               </td>
               <!--
                 Die drei Kennzahlen sind hier nur noch zu sehen (T-09) — gepflegt
-                wird in der aufklappbaren Zeile (Task 8), nicht mehr an Ort und
+                wird in der aufklappbaren Zeile, nicht mehr an Ort und
                 Stelle in der Zelle.
               -->
               <td class="num mono dim"><MetricValue :item="item" field="ter" /></td>
@@ -457,7 +454,7 @@ function price(value: number | null): string {
                 />
               </td>
             </tr>
-            <tr v-if="isOpen(item)" :id="`details-${item.symbol}`" class="details-row">
+            <tr v-if="isOpen(item)" :id="`details-${item.symbol}`" class="details-row" :data-symbol="item.symbol">
               <td :colspan="columns.length + 2">
                 <InstrumentDrilldown
                   :item="item"
@@ -587,7 +584,7 @@ thead th { padding-inline: 0.55rem; }
   cursor: pointer;
   transition: background 0.1s ease;
   &:hover { background: $color-surface-2; }
-  &.selected { background: token(--accent, 0.12); box-shadow: inset 3px 0 0 $color-accent; }
+  &.open { background: token(--accent, 0.12); box-shadow: inset 3px 0 0 $color-accent; }
 }
 
 /*
@@ -696,13 +693,13 @@ thead th { padding-inline: 0.55rem; }
   white-space: nowrap;
 }
 
-// Der Detailbereich (Task 8): eigene Zeile unter der Instrumentenzeile, über die
-// volle Spaltenbreite. Kein Zeilen-Hover/-Klick wie bei der Instrumentenzeile
-// — sie öffnet nichts, es gibt nichts zu klicken außer den Bedienelementen
-// darin.
+// Kursverlauf und Zusatzinfos: eigene Zeile unter der Instrumentenzeile, über
+// die volle Spaltenbreite. Ein Klick auf die Fläche selbst löst nichts aus.
 .details-row {
   td {
-    padding: 0;
+    // Seitlich der Platz, um den die Reiterleiste für ihren Tastaturring
+    // übersteht (6 px, `UxSettingsTabs`); ohne ihn rollt die Tabelle.
+    padding: 0 var(--space-3);
     border-bottom: 1px solid token(--border-default, 0.5);
   }
 }

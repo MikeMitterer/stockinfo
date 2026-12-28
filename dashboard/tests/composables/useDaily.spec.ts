@@ -53,14 +53,13 @@ describe('useDaily', () => {
     expect(daily.value).toEqual([{ close: 2 }])
   })
 
-  it('clear leert Punkte und Fehler', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
-      new Response(JSON.stringify([{ close: 100 }]), { status: 200 }),
-    ))
-    const { daily, error, load, clear } = useDaily()
+  it('zeigt nach einem Fehlschlag nicht die Kurse des vorigen Zeitraums', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ close: 100 }]), { status: 200 }))
+      .mockResolvedValueOnce(new Response('boom', { status: 502 })))
+    const { daily, load } = useDaily()
+    await load({ isin: 'IE00B3RBWM25', symbol: 'VGWL.DE' }, '1m')
     await load({ isin: 'IE00B3RBWM25', symbol: 'VGWL.DE' }, 'max')
-    clear()
     expect(daily.value).toEqual([])
-    expect(error.value).toBeNull()
   })
 })

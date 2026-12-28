@@ -7,7 +7,6 @@ import AnalysisPanel from './AnalysisPanel.vue'
 import AppHeader from './AppHeader.vue'
 import ExchangesPanel from './ExchangesPanel.vue'
 import FxPanel from './FxPanel.vue'
-import HistoryChart from './HistoryChart.vue'
 import IndexHelpPanel from './IndexHelpPanel.vue'
 import InstrumentsTable from './InstrumentsTable.vue'
 import JsonModal from './JsonModal.vue'
@@ -16,19 +15,17 @@ import StatusBar from './StatusBar.vue'
 import Toolbar from './Toolbar.vue'
 import { useBackendState, useOwnFailure } from '../composables/useBackendState'
 import { useCollapsedGroups } from '../composables/useCollapsedGroups'
-import { useDaily } from '../composables/useDaily'
 import { useLastShown } from '../composables/useDialog'
 import { useEnvironment } from '../composables/useEnvironment'
 import { useExchanges } from '../composables/useExchanges'
 import { useHashTab } from '../composables/useHashTab'
-import { useHistory } from '../composables/useHistory'
 import { useInstrumentActions } from '../composables/useInstrumentActions'
 import { useInstruments } from '../composables/useInstruments'
 import { useOverrides } from '../composables/useOverrides'
 import { useRefresh } from '../composables/useRefresh'
 import { useSources } from '../composables/useSources'
 import { refOf } from '../types'
-import type { OverridePatch, InstrumentSummary, RangeKey } from '../types'
+import type { OverridePatch, InstrumentSummary } from '../types'
 import { currenciesFromExchanges } from '../utils/currencies'
 import { buildFieldOptions } from '../utils/fieldOptions'
 
@@ -50,33 +47,17 @@ const fxCurrencies = computed(() => currenciesFromExchanges(exchanges.value))
 const { instruments, load: loadInstruments, error: instrumentsError } = useInstruments()
 const { expand: expandGroup } = useCollapsedGroups()
 /**
- * Vorschlagslisten des Detailbereichs (Task 8) — einmal hier gebildet, nicht in
+ * Vorschlagslisten des Detailbereichs — einmal hier gebildet, nicht in
  * jeder Tabellen- oder Kartenzeile neu: Bei zwanzig Zeilen wäre das sonst
  * zwanzigmal dieselbe Ableitung aus Instrumentenliste und Börsentabelle.
  */
 const metricFieldOptions = computed(() => buildFieldOptions(instruments.value, exchanges.value))
-const {
-  load: loadHistory,
-  loading: historyLoading,
-  clear: clearHistory,
-  error: historyError,
-  points,
-} = useHistory()
-const {
-  load: loadDaily,
-  loading: dailyLoading,
-  clear: clearDaily,
-  error: dailyError,
-  daily,
-} = useDaily()
 const { refreshing, trigger, error: refreshError } = useRefresh()
 const { busy, add, confirmAdd, cancelAdd, pendingIntake, refreshOne, remove, setIsin, error: actionsError } = useInstrumentActions()
 const { saving: savingSymbol, save: saveOverrides, error: overridesError } = useOverrides()
 const health = useBackendState()
 
 const { tab: activeTab, settingsTab } = useHashTab()
-const selectedItem = ref<InstrumentSummary | null>(null)
-const selectedRange = ref<RangeKey>('intraday')
 const refreshingSymbol = ref<string | null>(null)
 const jsonItem = ref<InstrumentSummary | null>(null)
 const pendingRemoval = ref<InstrumentSummary | null>(null)
@@ -85,12 +66,8 @@ const pendingRemoval = ref<InstrumentSummary | null>(null)
 const shownRemoval = useLastShown(() => pendingRemoval.value)
 const shownIntake = useLastShown(() => pendingIntake.value)
 
-const selectedSymbol = computed(() => selectedItem.value?.symbol ?? null)
-const selectedCurrency = computed(() => selectedItem.value?.latest_currency ?? null)
-const chartLoading = computed(() => historyLoading.value || dailyLoading.value)
-
 /*
- * Fehler aller Composables als Toast — nicht als Banner im Textfluss: Eine
+ * Fehler der Übersicht als Toast — nicht als Banner im Textfluss: Eine
  * Meldung zwischen Kopf und Tabelle schiebt beim Erscheinen alles nach unten,
  * und man klickt daneben.
  *
@@ -107,8 +84,6 @@ const { notify } = useNotifier(ref(0), (n) => t('errors.closesIn', { n }))
 const errorSources: Record<string, typeof instrumentsError> = {
   instruments: instrumentsError,
   actions: actionsError,
-  history: historyError,
-  daily: dailyError,
   refresh: refreshError,
   overrides: overridesError,
 }
@@ -167,16 +142,6 @@ notify(
 // Mindestdauer blitzte die Leiste nur auf.
 const progressVisible = useMinimumDuration(computed(() => refreshing.value || busy.value || rechecking.value))
 
-// Einheitliche Chart-Serie {x = Zeit (ms), y = Kurs} aus Intraday-Ticks oder EOD.
-const chartSeries = computed<{ x: number; y: number }[]>(() => {
-  if (selectedRange.value === 'intraday') {
-    return [...points.value]
-      .reverse()
-      .map((point) => ({ x: Date.parse(point.quote_time), y: point.price }))
-  }
-  return daily.value.map((point) => ({ x: Date.parse(point.date), y: point.close }))
-})
-
 /** Alles, was das Dashboard beim Öffnen braucht. */
 async function loadOverview(): Promise<void> {
   await Promise.all([loadEnv(), loadInstruments(), loadExchanges(), loadSources()])
@@ -186,29 +151,7 @@ onMounted(loadOverview)
 
 health.onRecovered(() => {
   void loadOverview()
-  void loadChart()
 })
-
-async function loadChart(): Promise<void> {
-  const item = selectedItem.value
-  if (!item) return
-  const range = selectedRange.value
-  if (range === 'intraday') {
-    await loadHistory(refOf(item))
-  } else {
-    await loadDaily(refOf(item), range)
-  }
-}
-
-async function select(item: InstrumentSummary): Promise<void> {
-  selectedItem.value = item
-  await loadChart()
-}
-
-async function onRangeChange(range: RangeKey): Promise<void> {
-  selectedRange.value = range
-  await loadChart()
-}
 
 async function onRefreshAll(): Promise<void> {
   await trigger()
@@ -258,7 +201,6 @@ async function onRefreshOne(item: InstrumentSummary): Promise<void> {
   try {
     await refreshOne(refOf(item))
     await loadInstruments()
-    if (selectedItem.value?.symbol === item.symbol) await loadChart()
   } finally {
     refreshingSymbol.value = null
   }
@@ -275,15 +217,7 @@ async function confirmRemoval(): Promise<void> {
   if (!item) return
   pendingRemoval.value = null
   await remove(refOf(item))
-  if (selectedItem.value?.symbol === item.symbol) closeChart()
   await loadInstruments()
-}
-
-/** Schließt das Chart-Dock und verwirft die geladene Historie. */
-function closeChart(): void {
-  selectedItem.value = null
-  clearHistory()
-  clearDaily()
 }
 </script>
 
@@ -307,19 +241,17 @@ function closeChart(): void {
 
     <UxTopProgress :active="progressVisible" :label="t('common.loading')" />
 
-    <main class="content" :class="{ 'with-dock': selectedItem && activeTab === 'assets' }">
+    <main class="content">
       <template v-if="activeTab === 'assets'">
         <Toolbar :busy="busy" @add="onAdd" />
         <InstrumentsTable
           :instruments="instruments"
-          :selected-symbol="selectedSymbol"
           :refreshing-symbol="refreshingSymbol"
           :saving-symbol="savingSymbol"
           :extraetf-etf-url="env?.extraetf_etf_url ?? ''"
           :extraetf-stock-url="env?.extraetf_stock_url ?? ''"
           :yahoo-url="env?.yahoo_url ?? ''"
           :field-options="metricFieldOptions"
-          @select="select"
           @refresh="onRefreshOne"
           @remove="onRemove"
           @set-isin="onSetIsin"
@@ -345,19 +277,6 @@ function closeChart(): void {
         @open-status="activeTab = 'settings'"
       />
     </template>
-
-    <!-- Chart-Dock: erscheint bei Zeilen-Auswahl am unteren Rand, über der StatusBar -->
-    <div v-if="selectedItem && activeTab === 'assets'" class="chart-dock">
-      <HistoryChart
-        :series="chartSeries"
-        :currency="selectedCurrency"
-        :symbol="selectedSymbol"
-        :range="selectedRange"
-        :loading="chartLoading"
-        @range-change="onRangeChange"
-        @close="closeChart"
-      />
-    </div>
 
     <JsonModal :item="jsonItem" @close="jsonItem = null" />
 
@@ -433,9 +352,6 @@ function closeChart(): void {
    * beginnt und endet von selbst an der richtigen Stelle.
    */
   padding: 1.25rem;
-
-  // Bei offenem Chart-Dock: Platz lassen, damit das Tabellenende erreichbar bleibt
-  &.with-dock { padding-bottom: calc(30vh + 7rem); }
 }
 
 /* Inhalt der Rückfragen; Rahmen und Knöpfe bringt `UxConfirmDialog` mit. */
@@ -454,27 +370,5 @@ function closeChart(): void {
   }
 
   &__detail { @include muted(var(--font-sm)); }
-}
-
-.chart-dock {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: $status-h;
-  z-index: 15;
-  background: token(--surface-page, 0.94);
-  backdrop-filter: blur(8px);
-  border-top: 1px solid $color-border;
-  padding: 0.6rem 1.25rem 0.75rem;
-
-  // Card-Chrome des Charts im Dock neutralisieren — das Dock ist der Rahmen
-  :deep(.chart) {
-    border: none;
-    background: transparent;
-    padding: 0;
-    margin: 0;
-    max-width: 1200px;
-    margin-inline: auto;
-  }
 }
 </style>

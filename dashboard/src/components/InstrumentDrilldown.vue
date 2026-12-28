@@ -1,25 +1,32 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { UxSettingsTabs, type SettingsTabItem } from '@mmit/ux-foundation'
 
+import HistoryChart from './HistoryChart.vue'
 import InfoHint from './InfoHint.vue'
 import OpenDetails from './OpenDetails.vue'
-import type { OverridePatch, InstrumentSummary } from '../types'
+import WeightList from './WeightList.vue'
+import { useDaily } from '../composables/useDaily'
+import { useFieldCatalog } from '../composables/useFieldCatalog'
+import { localizedLabel } from '../i18n/locales'
+import { refOf } from '../types'
+import type { DetailValue, InstrumentSummary, OverridePatch, RangeKey, WeightShare } from '../types'
 import { formatDateTime } from '../utils/datetime'
 
 /**
- * Die aufklappbare Zeile (Task 8) — Pflege der Kennzahlen an einer Stelle,
- * egal ob aus der Tabelle oder der Kartenliste geöffnet.
+ * Der aufgeklappte Bereich unter einem Asset, in Tabelle und Kartenliste
+ * derselbe: Kursverlauf, Zusatzinfos und je Gewichtung (Länder, Sektoren) ein
+ * Reiter, sofern das Papier eine hat.
  *
- * Die Felder kommen aus `details` und dem Feldkatalog (`OpenDetails`). Bis
- * T-141 gab es daneben einen zweiten, älteren Weg über `MetricEditor` für ein
- * Backend ohne `details`; Dashboard und Backend kommen im selben Image, und das
- * Backend schickt `details` immer (Entscheidung q-9).
+ * Reiter und Handy-Auswahl kommen aus dem Fundament (`UxSettingsTabs`), wie
+ * auf der Einstellungsseite. Es hält nur den offenen Reiter im Dokument;
+ * Zeitraum und Kurse liegen deshalb hier, sonst wären sie nach einem Wechsel weg.
  *
- * Die Herkunft (Quelle, Zeitpunkt, Erklärung) folgt darunter als schmale
- * Fußzeile, durch eine feine Linie abgesetzt. Die allgemeine Erklärung — woher
- * die Daten kommen, dass sich nur ergänzen lässt, was die Quelle nicht liefert
- * — sitzt im Hinweis hinter dem Zeitstempel statt als Dauertext.
+ * Die Herkunft (Quelle, Zeitpunkt, Erklärung) steht unter den Zusatzinfos und
+ * Gewichtungen als schmale Fußzeile. Die allgemeine Erklärung — woher die Daten
+ * kommen, dass sich nur ergänzen lässt, was die Quelle nicht liefert — sitzt im
+ * Hinweis hinter dem Zeitstempel statt als Dauertext.
  */
 const props = defineProps<{
   item: InstrumentSummary
@@ -35,9 +42,55 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 
-function onCommit(patch: OverridePatch): void {
-  emit('commit', patch)
+const { daily, loading: dailyLoading, error: dailyError, load: loadDaily } = useDaily()
+const range = ref<RangeKey>('1m')
+
+function loadChart(): void {
+  void loadDaily(refOf(props.item), range.value)
 }
+
+function onRangeChange(next: RangeKey): void {
+  range.value = next
+  loadChart()
+}
+
+// Jedes Laden der Liste bringt neue Objekte, auch nach einer gespeicherten
+// Kennzahl. Neue Schlusskurse kann es nur mit einem neuen Kurs geben; nach
+// einem Fehlschlag, etwa einem Ausfall des Backends, ist die Liste der Anlass
+// für den nächsten Versuch.
+watch(() => props.item, (item, previous) => {
+  if (dailyError.value !== null || item.latest_quote_time !== previous.latest_quote_time) loadChart()
+})
+
+const { definitions, loading: catalogLoading, error: catalogError, load: loadCatalog } = useFieldCatalog()
+const fields = computed(() => definitions.value.filter((definition) =>
+  Object.hasOwn(props.item.details, definition.name),
+))
+const singleFields = computed(() => fields.value.filter((definition) => definition.kind !== 'weights'))
+
+/** Nur Gewichtungen mit Einträgen; ohne sie gibt es keinen Reiter. */
+const weightings = computed(() => fields.value
+  .filter((definition) => definition.kind === 'weights')
+  .map((definition) => ({
+    name: definition.name,
+    label: localizedLabel(definition, locale.value),
+    value: props.item.details[definition.name] as DetailValue<WeightShare[]>,
+  }))
+  .filter((weighting) => (weighting.value.value ?? []).length > 0))
+
+const tabs = computed<SettingsTabItem[]>(() => [
+  { key: 'history', label: t('drilldown.tabHistory') },
+  { key: 'info', label: t('drilldown.tabInfo') },
+  ...weightings.value.map(({ name, label }) => ({ key: name, label })),
+])
+const pickedTab = ref('history')
+/** Fällt der Reiter einer Gewichtung weg, steht wieder der Kursverlauf da. */
+const activeTab = computed(() => tabs.value.some(({ key }) => key === pickedTab.value) ? pickedTab.value : 'history')
+
+// Schon beim Aufbau, nicht erst nach dem Einhängen: `loading` steht dann beim
+// ersten Rendern, und „keine Felder" blitzt nicht kurz auf.
+loadChart()
+void loadCatalog()
 
 /** StockInfos eigene Berechnung (`app/calculated_metrics.py`), kein Plugin aus `sources.yaml`. */
 const calculatedSource = 'calculated'
@@ -68,9 +121,39 @@ const detailSources = computed(() => [...new Set(providerValues.value.map((value
 
 <template>
   <div class="drilldown">
-    <OpenDetails :item="item" :busy="busy" :field-options="fieldOptions" @commit="onCommit" />
+    <UxSettingsTabs
+      :tab="activeTab"
+      :tabs="tabs"
+      :select-label="t('drilldown.tabsLabel', { name: item.name })"
+      @update:tab="pickedTab = $event"
+    >
+      <template #history>
+        <HistoryChart
+          :instrument="item"
+          :daily="daily"
+          :range="range"
+          :loading="dailyLoading"
+          :error="dailyError"
+          @range-change="onRangeChange"
+        />
+      </template>
+      <template #info>
+        <OpenDetails
+          :item="item"
+          :definitions="singleFields"
+          :loading="catalogLoading"
+          :error="catalogError"
+          :busy="busy"
+          :field-options="fieldOptions"
+          @commit="emit('commit', $event)"
+        />
+      </template>
+      <template v-for="weighting in weightings" :key="weighting.name" #[weighting.name]>
+        <WeightList :field="weighting.name" :value="weighting.value" />
+      </template>
+    </UxSettingsTabs>
 
-    <div class="drilldown__source">
+    <div v-if="activeTab !== 'history'" class="drilldown__source">
       <!--
         Zuerst wer, dann wann: Ohne Absender ist der Zeitstempel eine Zahl ohne
         Aussage. Der Name kommt aus der Antwort und nennt die Quelle, die
@@ -103,16 +186,15 @@ const detailSources = computed(() => [...new Set(providerValues.value.map((value
 @use '../styles/variables' as *;
 
 /*
- * Einspaltig gestapelt: Die Felder oben bekommen die ganze Breite, die
- * Herkunft folgt darunter als schmale Fußzeile, durch `.drilldown__source`
- * abgesetzt (Nacharbeit Sichtprüfung, Befund 3 — vorher zweispaltig, mit einer
- * fast leeren rechten Spalte).
+ * Einspaltig gestapelt: Die Reiter bekommen die ganze Breite, die Herkunft
+ * folgt darunter als schmale Fußzeile. Den seitlichen Abstand gibt die Zelle
+ * oder die Karte, in der der Bereich steht.
  */
 .drilldown {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-3) var(--space-1);
+  padding: var(--space-3) 0;
 }
 
 // Schmale Fußzeile, per feiner Linie von den Feldern abgesetzt.

@@ -26,22 +26,26 @@ export function formatDateTime(iso: string, locale: string): string {
 }
 
 /**
- * Formatiert einen Zeitpunkt des Kursverlaufs.
+ * Welche Teile eines Tages im Kursverlauf stehen: `day` „27.08.“,
+ * `month` „08/2026“, `full` „27.08.2026“.
+ */
+const chartDayStyles = {
+  day: { day: '2-digit', month: '2-digit' },
+  month: { month: '2-digit', year: 'numeric' },
+  full: { day: '2-digit', month: '2-digit', year: 'numeric' },
+} satisfies Record<string, Intl.DateTimeFormatOptions>
+
+/**
+ * Formatiert einen Tag des Kursverlaufs.
  *
  * Tageskurse sind reine Kalendertage und stehen auf Mitternacht UTC; sie
  * werden auch in UTC gelesen, sonst zeigten Zeitzonen westlich davon den
- * Vortag. Ticks des Tagesverlaufs sind Zeitpunkte und erscheinen in Ortszeit.
+ * Vortag.
  *
- * @param time - Zeitpunkt in Millisekunden.
+ * @param time - Mitternacht UTC des Tages in Millisekunden.
  * @param locale - Sprache der Oberfläche, etwa `de` oder `en`.
- * @param intraday - Tick des Tagesverlaufs statt Tageskurs.
- * @param full - Vollständig wie im Tooltip statt knapp wie an der Achse.
+ * @param style - Welche Teile des Datums erscheinen.
  */
-export function formatChartTime(time: number, locale: string, intraday: boolean, full: boolean): string {
-  const day: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit' }
-  const clock: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
-  const options: Intl.DateTimeFormatOptions = intraday
-    ? { ...(full ? day : {}), ...clock }
-    : { ...day, ...(full ? { year: 'numeric' } : {}), timeZone: 'UTC' }
-  return new Intl.DateTimeFormat(locale, options).format(time)
+export function formatChartDay(time: number, locale: string, style: keyof typeof chartDayStyles): string {
+  return new Intl.DateTimeFormat(locale, { ...chartDayStyles[style], timeZone: 'UTC' }).format(time)
 }

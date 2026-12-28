@@ -1,9 +1,11 @@
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import InstrumentDrilldown from '../../src/components/InstrumentDrilldown.vue'
 import OpenDetails from '../../src/components/OpenDetails.vue'
 import DetailEditor from '../../src/components/DetailEditor.vue'
 import { i18n } from '../../src/i18n'
 import { useOverrides } from '../../src/composables/useOverrides'
+import { openTab, stubDrilldownBackend } from '../fixtures/drilldown'
 import { makeInstrument } from '../fixtures/instrument'
 import type { DetailDefinition, DetailValue } from '../../src/types'
 
@@ -48,13 +50,11 @@ describe('Offene Detailfelder', () => {
     expect(wrapper.text()).toBe(expected)
   })
 
-  it('zeigt ein vorher unbekanntes Plugin-Feld und reicht die Eingabe weiter', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ details: [definition] }))))
+  it('zeigt ein vorher unbekanntes Plugin-Feld und reicht die Eingabe weiter', () => {
     const wrapper = mount(OpenDetails, {
-      props: { item: makeInstrument({ details: { 'sample.risk': value } }) },
+      props: { item: makeInstrument({ details: { 'sample.risk': value } }), definitions: [definition] },
       global: { plugins: [i18n] },
     })
-    await flushPromises()
     expect(wrapper.text()).toContain('Risiko')
     wrapper.getComponent(DetailEditor).vm.$emit('commit', { value: 0, currency: null })
     // `labels` nennt die angezeigte Beschriftung für eine Fehlermeldung (T-139).
@@ -64,12 +64,12 @@ describe('Offene Detailfelder', () => {
   })
 
   it('zeigt BTC-EUR keine Fondsfelder aus dem globalen Katalog', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ details: [definition, { ...definition, name: 'fund_currency' }] }))))
-    const wrapper = mount(OpenDetails, {
+    stubDrilldownBackend([definition, { ...definition, name: 'fund_currency' }])
+    const wrapper = mount(InstrumentDrilldown, {
       props: { item: makeInstrument({ type: 'crypto', details: {} }) },
-      global: { plugins: [i18n] },
+      global: { plugins: [i18n], stubs: { HistoryChart: true } },
     })
-    await flushPromises()
+    await openTab(wrapper, 'Zusatzinfos')
     expect(wrapper.findComponent(DetailEditor).exists()).toBe(false)
     expect(wrapper.text()).toContain(i18n.global.t('details.empty'))
   })
