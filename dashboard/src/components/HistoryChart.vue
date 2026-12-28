@@ -62,7 +62,8 @@ const lines = computed<ChartLine[]>(() => {
   if (points.length < 2) return []
   const [first] = points
   return [
-    { id: 'price', label: t('chart.priceLabel'), points },
+    // Gerade von Schlusskurs zu Schlusskurs: Dazwischen hat niemand gemessen.
+    { id: 'price', label: t('chart.priceLabel'), points, straight: true, markLast: true },
     {
       id: 'start',
       label: t('chart.startLabel'),

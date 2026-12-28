@@ -104,6 +104,15 @@ describe('HistoryChart', () => {
     ])
   })
 
+  it('zieht die Kurslinie gerade und markiert nur ihren letzten Punkt', () => {
+    const { lines } = mountChart().getComponent(UxLineChart).props()
+
+    expect(lines.map((line) => [line.id, line.straight ?? false, line.markLast ?? false])).toEqual([
+      ['price', true, true],
+      ['start', false, false],
+    ])
+  })
+
   it('nennt an der Achse das Jahr, sobald die Reihe über mehr als ein Jahr reicht', () => {
     const chart = mountChart({ range: 'max', daily: [close('2019-01-02', 50), close('2026-08-27', 102.34)] })
       .getComponent(UxLineChart).props()

@@ -219,9 +219,10 @@ async function way(id, title, expect, body) {
       if (!HEADLESS) await checkOnMainDisplay(page)
       return page
     },
-    // `hovered`: Der Zeiger bleibt auf diesem Element, etwa für einen Tooltip.
-    async shot(page, name, hovered = null) {
-      if (hovered) await hovered.hover()
+    // `hovered`: Der Zeiger bleibt auf diesem Element, etwa für einen Tooltip;
+    // `position` ist die Stelle darin, ohne Angabe die Mitte.
+    async shot(page, name, hovered = null, position = undefined) {
+      if (hovered) await hovered.hover({ position })
       else await page.mouse.move(2, 2)
       await page.waitForTimeout(250)
       const file = `${id}-${name}.png`
@@ -514,17 +515,39 @@ async function checkHintsInView(ctx, page, when) {
   }
 }
 
-/** Zählt die Bildpunkte des Diagramms in der Akzentfarbe des gesetzten Themes. */
+/**
+ * Misst die Bildpunkte des Diagramms in der Akzentfarbe des gesetzten Themes.
+ *
+ * `count` ist ihre Zahl. `endHeights` sind die Höhen der Farbe in CSS-Pixeln,
+ * 1, 4 und 7 px links vom rechten Ende: Ein ganzer Punkt mit 4 px Radius ist
+ * in der Mitte am höchsten, ein am Rand abgeschnittener ganz rechts.
+ */
 function accentPixels(chart) {
   return chart.evaluate((canvas) => {
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().split(/\s+/).map(Number)
     const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+    const columns = new Map()
     let count = 0
     for (let at = 0; at < data.length; at += 4) {
-      if (data[at + 3] === 255 && accent.every((value, channel) => Math.abs(data[at + channel] - value) < 6)) count += 1
+      if (data[at + 3] === 255 && accent.every((value, channel) => Math.abs(data[at + channel] - value) < 6)) {
+        count += 1
+        const column = (at / 4) % canvas.width
+        columns.set(column, (columns.get(column) ?? 0) + 1)
+      }
     }
-    return count
+    const scale = canvas.width / canvas.clientWidth
+    const end = Math.max(...columns.keys())
+    const endHeights = [1, 4, 7].map((offset) => (columns.get(end - Math.round(offset * scale)) ?? 0) / scale)
+    return { count, endHeights }
   })
+}
+
+/** Der letzte Kurs ist als ganzer Punkt markiert, nicht nur als Linienende. */
+async function checkEndMark(chart, when) {
+  const { endHeights } = await accentPixels(chart)
+  const [right, middle, left] = endHeights
+  check(middle >= 7 && middle > right && middle > left,
+    `${when}: letzter Kurs ist nicht als ganzer Punkt markiert (Höhen ${endHeights.join(' / ')} px)`)
 }
 
 /** Derselbe Schlüssel wie `instrument_key` in `scripts/compare_database_versions.py`. */
@@ -948,7 +971,8 @@ try {
     check(table.content <= table.inner, `Diagramm drückt die Tabelle auseinander: ${JSON.stringify(table)}`)
     check(width > table.inner - 80, `Diagramm nutzt die Tabellenbreite nicht: ${width} von ${table.inner} px`)
     await page.waitForTimeout(1200)
-    check(await accentPixels(chart) > 200, 'kein Kurs in der Akzentfarbe gezeichnet')
+    check((await accentPixels(chart)).count > 200, 'kein Kurs in der Akzentfarbe gezeichnet')
+    await checkEndMark(chart, 'breites Fenster')
     const daily = (await api(state.server, '/quote/DE0001102531/daily?period=max')).body
     check(Array.isArray(daily) && daily.length === 3 && daily.at(-1).close === 99.42,
       `Tagesreihe der Anleihe stimmt nicht: ${JSON.stringify(daily).slice(0, 120)}`)
@@ -972,10 +996,13 @@ try {
     check(await yearChart.isVisible(), 'Name des Diagramms nennt Zeitraum und Veränderung nicht')
     await page.waitForTimeout(1200)
     await ctx.shot(page, 'year-tooltip', yearChart)
+    // Am letzten Punkt: Das Bild zeigt, dass der Tooltip den Kurs nur einmal nennt.
+    const area = await yearChart.boundingBox()
+    await ctx.shot(page, 'last-tooltip', yearChart, { x: area.width - 8, y: area.height / 3 })
     // Das Canvas kennt keine CSS-Variablen: Nach dem Wechsel muss neu gezeichnet sein.
     await page.evaluate(() => { document.documentElement.dataset.theme = 'ocean' })
     await page.waitForTimeout(1200)
-    check(await accentPixels(yearChart) > 200, 'nach dem Theme-Wechsel zeichnet das Diagramm nicht in den neuen Farben')
+    check((await accentPixels(yearChart)).count > 200, 'nach dem Theme-Wechsel zeichnet das Diagramm nicht in den neuen Farben')
     await ctx.shot(page, 'year-ocean')
     // Ein zweites Asset öffnet zusätzlich; ein Klick auf die Zeile schließt es wieder.
     await row(page, 'EUNL.DE').click()
@@ -1505,6 +1532,7 @@ try {
         await etf.evaluate((element) => element.scrollIntoView())
         await page.waitForTimeout(1200)
         await ctx.shot(page, 'chart')
+        await checkEndMark(etf.locator('canvas'), '390 px')
         await checkNoSidewaysScroll(page, 'Kursverlauf')
         for (const [name, entry] of [['Countries', 'Japan'], ['Sectors', 'Technology']]) {
           await pickSection(page, etf, name)
