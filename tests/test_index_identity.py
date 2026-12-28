@@ -9,6 +9,7 @@ import sqlite3
 from collections.abc import Iterator
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import quote
 
 import pandas as pd
 import pytest
@@ -32,6 +33,7 @@ from tests.boundaries import wire_real_chain
 
 ACWI = "^892400-USD-STRD"
 WORLD = "^990100-USD-STRD"
+SMI = "^SSMI"
 FIRST_DAY = date(1988, 1, 1)
 
 
@@ -39,13 +41,25 @@ class _Market:
     """Was Yahoo je Symbol sagt; ein Test ändert es zwischen zwei Abrufen."""
 
     def __init__(self) -> None:
-        self.names = {ACWI: "MSCI ACWI", WORLD: "MSCI WORLD", "FTSEMIB.MI": "FTSE MIB Index"}
-        self.currencies: dict[str, str | None] = {ACWI: None, WORLD: None, "FTSEMIB.MI": "EUR"}
+        self.names: dict[str, str | None] = {
+            ACWI: "MSCI ACWI", WORLD: "MSCI WORLD", "FTSEMIB.MI": "FTSE MIB Index"
+        }
+        self.short_names: dict[str, str] = {}
+        self.quote_types: dict[str, str] = {}
+        self.info_fails = False
+        self.currencies: dict[str, str | None] = {
+            ACWI: None, WORLD: None, "FTSEMIB.MI": "EUR", SMI: "CHF"
+        }
         self.closes = {FIRST_DAY: 100.0, date.today() - timedelta(days=1): 1080.0}
 
     def search(self, term: str) -> object:
         quotes = [
-            {"symbol": symbol, "quoteType": "INDEX", "exchange": "MSC", "longname": name}
+            {
+                "symbol": symbol,
+                "quoteType": self.quote_types.get(symbol, "INDEX"),
+                "exchange": "MSC",
+                "longname": name,
+            }
             for symbol, name in self.names.items()
             if symbol == term
         ]
@@ -63,7 +77,12 @@ class _Market:
             isin = "-"
 
             def get_info(self) -> dict:
-                return {"longName": market.names[symbol]}
+                if market.info_fails:
+                    raise ConnectionError("Netz weg")
+                return {
+                    "longName": None if symbol == SMI else market.names[symbol],
+                    "shortName": market.short_names.get(symbol),
+                }
 
             def history(self, start: str | None = None, **_: object) -> pd.DataFrame:
                 days = [day for day in market.closes if start is None or day.isoformat() >= start]
@@ -110,6 +129,76 @@ def test_ein_msci_index_wird_als_index_aufgenommen(client, symbol, name) -> None
     assert stored["identity"] == {"kind": "index", "index_symbol": symbol}
     assert (stored["type"], stored["name"]) == ("index", name)
     assert (stored["latest_price"], stored["latest_currency"]) == (1083.36, "USD")
+
+
+@pytest.mark.parametrize("search_name", [None, "", SMI])
+def test_ohne_namen_in_der_suche_gilt_der_name_der_einzelabfrage(
+    client, market, search_name
+) -> None:
+    """Zum SMI nennt die Suche keinen brauchbaren Namen, die Einzelabfrage schon."""
+    market.names[SMI] = search_name
+    market.short_names[SMI] = "SMI            PR"
+
+    response = client.post("/instruments/intake", json={"identifier": SMI})
+
+    assert response.status_code == 201, response.text
+    [stored] = client.get("/instruments").json()
+    assert (stored["type"], stored["name"]) == ("index", "SMI PR")
+    assert stored["latest_currency"] == "CHF"
+
+
+def test_ein_ausfall_der_einzelabfrage_ist_kein_eingabefehler(client, market) -> None:
+    market.names[SMI] = None
+    market.info_fails = True
+
+    response = client.post("/instruments/intake", json={"identifier": SMI})
+
+    assert response.status_code == 502, response.text
+    assert response.json()["code"] == "quote_unavailable"
+
+
+def test_ein_index_ohne_jeden_namen_wird_abgewiesen(client, market) -> None:
+    market.names[SMI] = None
+
+    response = client.post("/instruments/intake", json={"identifier": SMI})
+
+    assert response.status_code == 400, response.text
+    assert client.get("/instruments").json() == []
+
+
+SYMBOL_ROUTES = [
+    ("GET", "/quote?symbol={}"),
+    ("GET", "/quote/by-symbol/{}/daily"),
+    ("GET", "/quote/by-symbol/{}/history"),
+    ("POST", "/refresh/by-symbol/{}"),
+]
+
+
+@pytest.mark.parametrize(("method", "route"), SYMBOL_ROUTES)
+@pytest.mark.parametrize(
+    ("symbol", "quote_type", "expected"),
+    [
+        ("NOPE", None, {"code": "symbol_without_exchange_suffix", "params": {"symbol": "NOPE"}}),
+        (
+            "GC=F",
+            "FUTURE",
+            {
+                "code": "unsupported_instrument_type",
+                "params": {"symbol": "GC=F", "instrument_type": "future"},
+            },
+        ),
+    ],
+)
+def test_alle_symbolwege_lehnen_gleich_ab(  # noqa: PLR0913 - Fixtures und Fälle
+    client, market, method, route, symbol, quote_type, expected
+) -> None:
+    if quote_type:
+        market.names[symbol] = "Gold Future"
+        market.quote_types[symbol] = quote_type
+
+    response = client.request(method, route.format(quote(symbol)))
+
+    assert (response.status_code, response.json()) == (400, expected)
 
 
 def test_die_tagesreihe_reicht_bis_zum_beginn_der_quelle(client) -> None:

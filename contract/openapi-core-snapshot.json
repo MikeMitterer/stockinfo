@@ -1,5 +1,5 @@
 {
-  "core_version": "6.1.0",
+  "core_version": "6.1.1",
   "paths": {
     "/fields": {
       "get": {
@@ -154,6 +154,13 @@
               }
             }
           },
+          "400": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorDetail"
+              }
+            }
+          },
           "409": {
             "application/json": {
               "schema": {
@@ -208,6 +215,13 @@
                 },
                 "title": "Response Daily History By Symbol Quote By Symbol  Symbol  Daily Get",
                 "type": "array"
+              }
+            }
+          },
+          "400": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorDetail"
               }
             }
           },
@@ -277,6 +291,13 @@
               }
             }
           },
+          "400": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorDetail"
+              }
+            }
+          },
           "409": {
             "application/json": {
               "schema": {
@@ -329,6 +350,13 @@
               }
             }
           },
+          "400": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorDetail"
+              }
+            }
+          },
           "404": {
             "application/json": {
               "schema": {
@@ -375,6 +403,13 @@
                 },
                 "title": "Response Daily History Quote  Isin  Daily Get",
                 "type": "array"
+              }
+            }
+          },
+          "400": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorDetail"
               }
             }
           },
@@ -433,6 +468,13 @@
                 },
                 "title": "Response Quote History Quote  Isin  History Get",
                 "type": "array"
+              }
+            }
+          },
+          "400": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorDetail"
               }
             }
           },

@@ -1,6 +1,6 @@
 # Der REST-Core von StockInfo — was zugesagt ist
 
-**Vertragsversion 6.1.0** · Stand 2026-12-28
+**Vertragsversion 6.1.1** · Stand 2026-12-28
 
 `GET /fields` liefert den Feldvertrag und das aktuelle Detailschema.
 `GET /instrument-types` liefert die Typen der konfigurierten Plugins.
@@ -244,7 +244,7 @@ Satz aus der ersten Fassung des Vertrags; ein Konsument liest `code`.
 | Kursquellen | `instrument_not_found` (`404`) · `quote_unavailable` (`502`) · `quote_currency_mismatch` (`502`) · `unsupported_instrument_type` (`400`) | `identifier` · `symbol`, `expected`, `delivered` · `symbol`, `instrument_type` |
 | Tageskurse | `daily_series_not_found` (`404`) · `daily_source_unavailable` (`502`) | `identifier` |
 | Devisen | `fx_pair_not_found` (`404`) · `fx_source_unavailable` (`502`) · `invalid_currency_code` (`422`) | `base`, `quote` |
-| Aufnahme und Symbolform (`400`) | `identifier_empty` · `identifier_unknown_form` · `symbol_without_exchange_suffix` · `unknown_exchange_suffix` · `non_canonical_ticker` · `ambiguous_exchange_suffix` · `exchange_not_covered` | — · `identifier` (Symbolform-Kennungen am Kursweg: `symbol`) · `mic` |
+| Aufnahme und Symbolform (`400`) | `identifier_empty` · `identifier_unknown_form` · `symbol_without_exchange_suffix` · `unknown_exchange_suffix` · `non_canonical_ticker` · `ambiguous_exchange_suffix` · `exchange_not_covered` | — · `identifier` (Symbolform-Kennungen auf den übrigen Wegen: `symbol`) · `mic` |
 | Bestand (Dashboard-Wege) | `instrument_not_stored` (`404`) · `listing_not_found` (`404`) · `isin_taken` (`409`) · `refresh_in_progress` (`409`) · `isin_or_symbol_required` (`422`) | `identifier` · `listing_id` · `isin` · — · — |
 | Detailwerte (`422`) | `detail_number_required` · `detail_below_minimum` · `detail_above_maximum` · `detail_boolean_required` · `detail_text_required` · `detail_weights_required` · `detail_currency_code_required` · `detail_currency_required` · `detail_currency_not_allowed` · `detail_not_declared` · `detail_not_editable` | `field`; dazu `minimum`, `maximum` bzw. `max_length` |
 | Vertrag und Umzug | `contract_unavailable` (`503`) · `migration_not_pending` (`409`) | — |
@@ -257,6 +257,16 @@ gefragt. Welche Quelle bei `quote_unavailable` ausfiel, steht im
 Serverprotokoll (Ereignis `quote_unavailable_reason`), nicht in der Antwort: Der Text
 stammt aus Ausnahmen der Quellen und kann enthalten, was ein Anbieter in seine
 Meldung schreibt.
+
+Kurs-, Tageskurs-, Historien- und Refresh-Wege nehmen ein Papier, das noch
+nicht im Bestand ist, zuerst auf. Sie lehnen es deshalb gleich ab:
+
+- **`400 symbol_without_exchange_suffix`** (nur Wege mit Symbol): Das Symbol
+  nennt keinen Handelsplatz, und keine Quelle kann es auflösen.
+- **`400 unsupported_instrument_type`:** StockInfo führt die Gattung nicht,
+  etwa einen Terminkontrakt.
+- **`502 quote_currency_mismatch`:** Die Quelle liefert eine andere Währung als
+  das Paar verlangt.
 
 Die beiden `409` `identity_conflict` und `symbol_ambiguous` beschreibt der
 Abschnitt darüber.
@@ -357,7 +367,7 @@ Gekürzter Auszug; `core` und `endpoints` enthalten hier jeweils nur einen Eintr
 
 ```json
 {
-  "core_version": "6.1.0",
+  "core_version": "6.1.1",
   "core": { "quote": [ {"name": "price", "kind": "number", "required": true, "meaning": "Latest known price in the trading currency. Never guessed or converted."} ] },
   "endpoints": { "quote": [ {"path": "/quote/{isin}", "method": "GET", "query": []} ] },
   "generation_id": "550e8400-e29b-41d4-a716-446655440000",

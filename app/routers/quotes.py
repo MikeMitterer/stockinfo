@@ -3,11 +3,12 @@
 Der Router übersetzt nur zwischen HTTP und Service; Domain-Exceptions werden
 auf HTTP-Statuscodes abgebildet.
 
-Eine Ausnahme davon sind die beiden `409`-Fälle: Der Identitätskonflikt
-entsteht in `save_quote`, die Symbol-Mehrdeutigkeit im Repository, und beide
-werden zentral in `app/main.py` abgebildet — jeder speichernde und jeder
-symbolnehmende Weg kann sie auslösen. Hier stehen sie nur in den `responses`,
-damit die veröffentlichte Form sie zusagt.
+Eine Ausnahme davon sind Fehler, die jeder anlegende oder symbolnehmende Weg
+auslösen kann: die beiden `409`-Fälle (Identitätskonflikt aus `save_quote`,
+Symbol-Mehrdeutigkeit aus dem Repository), das nicht auflösbare Symbol, die
+nicht geführte Gattung und der Kurs in fremder Währung. Sie werden zentral in
+`app/main.py` abgebildet und stehen hier nur in den `responses`, damit die
+veröffentlichte Form sie zusagt.
 
 **Welcher Endpunkt welchen Fall zusagt, ist nicht pauschal.** Wer ein Symbol
 entgegennimmt, kann mehrdeutig werden und trägt `SYMBOL_CONFLICT_RESPONSE` mit
@@ -21,12 +22,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query
 
 from app.container import get_cached_quote_service, get_daily_history_service
-from app.exchanges import REASON_NO_SUFFIX
 from app.models import (
     IDENTITY_CONFLICT_RESPONSE,
     INSTRUMENT_NOT_FOUND_RESPONSE,
     QUOTE_UNAVAILABLE_RESPONSE,
     SYMBOL_CONFLICT_RESPONSE,
+    SYMBOL_REJECTED_RESPONSE,
+    UNSUPPORTED_TYPE_RESPONSE,
     DailyPoint,
     ErrorDetail,
     QuotePoint,
@@ -35,22 +37,11 @@ from app.models import (
     invalid_isin_response,
 )
 from app.routers.api_error import ApiError
-from app.routers.source_errors import (
-    currency_mismatch_error,
-    instrument_not_found_error,
-    quote_unavailable_error,
-    unsupported_type_error,
-)
+from app.routers.source_errors import instrument_not_found_error, quote_unavailable_error
 from app.routers.validation import IsinPath, SymbolPath, TimeRange, normalize_symbol
 from app.services.daily_history import DailyHistoryService, DailySeriesNotFoundError
 from app.services.quote_cache import CachedQuoteService
-from app.services.quote_service import (
-    InstrumentNotFoundError,
-    QuoteCurrencyMismatchError,
-    QuoteUnavailableError,
-    UnresolvableSymbolError,
-    UnsupportedInstrumentTypeError,
-)
+from app.services.quote_service import InstrumentNotFoundError, QuoteUnavailableError
 
 router = APIRouter(tags=["quotes"])
 
@@ -92,6 +83,7 @@ Period = Literal["1w", "1m", "3m", "1y", "max"]
     "/quote",
     response_model=QuoteResponse,
     responses={
+        **SYMBOL_REJECTED_RESPONSE,
         **SYMBOL_CONFLICT_RESPONSE,
         **QUOTE_UNAVAILABLE_RESPONSE,
         **invalid_input_response(validation=True),
@@ -113,14 +105,6 @@ def quote_by_symbol(
     symbol = normalize_symbol(symbol)
     try:
         return service.get_by_symbol(symbol)
-    except QuoteCurrencyMismatchError as exc:
-        raise currency_mismatch_error(exc) from exc
-    except UnsupportedInstrumentTypeError as exc:
-        raise unsupported_type_error(exc) from exc
-    except UnresolvableSymbolError as exc:
-        # 400 und nicht 502: Der Aufrufer kann es besser machen, und der Text
-        # sagt ihm wie. Ein 502 behauptete einen Ausfall, den es nicht gab.
-        raise ApiError(400, REASON_NO_SUFFIX, {"symbol": symbol}) from exc
     except QuoteUnavailableError as exc:
         # Dieselbe Kennung wie auf dem ISIN-Weg: "keine Quelle konnte einen
         # Preis feststellen" ist derselbe Sachverhalt, gleich über welche Tür
@@ -133,6 +117,7 @@ def quote_by_symbol(
     "/quote/{isin}",
     response_model=QuoteResponse,
     responses={
+        **UNSUPPORTED_TYPE_RESPONSE,
         **IDENTITY_CONFLICT_RESPONSE,
         **INSTRUMENT_NOT_FOUND_RESPONSE,
         **QUOTE_UNAVAILABLE_RESPONSE,
@@ -143,11 +128,6 @@ def quote_by_isin(isin: IsinPath, service: ServiceDep) -> QuoteResponse:
     """Liefert den Kurs zu einer ISIN (bevorzugt Xetra/EUR)."""
     try:
         return service.get_by_isin(isin)
-    except UnsupportedInstrumentTypeError as exc:
-        # Dieselbe Auskunft wie am Symboleingang. Bis Runde 6 fiel ein
-        # erkannter Terminkontrakt hier in das 404 darunter — für den Benutzer nicht
-        # zu unterscheiden von einer erfundenen ISIN.
-        raise unsupported_type_error(exc) from exc
     except InstrumentNotFoundError as exc:
         raise instrument_not_found_error(isin) from exc
     except QuoteUnavailableError as exc:
@@ -160,6 +140,7 @@ def quote_by_isin(isin: IsinPath, service: ServiceDep) -> QuoteResponse:
     "/quote/{isin}/daily",
     response_model=list[DailyPoint],
     responses={
+        **UNSUPPORTED_TYPE_RESPONSE,
         **IDENTITY_CONFLICT_RESPONSE,
         **INSTRUMENT_NOT_FOUND_RESPONSE,
         **DAILY_ERROR_RESPONSES,
@@ -189,6 +170,7 @@ def daily_history(
     "/quote/by-symbol/{symbol}/daily",
     response_model=list[DailyPoint],
     responses={
+        **SYMBOL_REJECTED_RESPONSE,
         **SYMBOL_CONFLICT_RESPONSE,
         **DAILY_ERROR_RESPONSES,
         **invalid_input_response(validation=True),
@@ -215,6 +197,7 @@ def daily_history_by_symbol(
     "/quote/by-symbol/{symbol}/history",
     response_model=list[QuotePoint],
     responses={
+        **SYMBOL_REJECTED_RESPONSE,
         **SYMBOL_CONFLICT_RESPONSE,
         **QUOTE_UNAVAILABLE_RESPONSE,
         **invalid_input_response(validation=True),
@@ -238,6 +221,7 @@ def quote_history_by_symbol(
     "/quote/{isin}/history",
     response_model=list[QuotePoint],
     responses={
+        **UNSUPPORTED_TYPE_RESPONSE,
         **IDENTITY_CONFLICT_RESPONSE,
         **INSTRUMENT_NOT_FOUND_RESPONSE,
         **QUOTE_UNAVAILABLE_RESPONSE,

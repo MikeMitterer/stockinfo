@@ -10,11 +10,13 @@ einer Kennung.
 
 import structlog
 
+from app.exchanges import REASON_NO_SUFFIX
 from app.routers.api_error import ApiError
 from app.services.intake_service import REASON_NOT_FOUND
 from app.services.quote_service import (
     QuoteCurrencyMismatchError,
     QuoteUnavailableError,
+    UnresolvableSymbolError,
     UnsupportedInstrumentTypeError,
 )
 
@@ -70,6 +72,15 @@ def instrument_not_found_error(identifier: str) -> ApiError:
         Die Ablehnung `404 instrument_not_found` zum Werfen.
     """
     return ApiError(404, REASON_NOT_FOUND, {"identifier": identifier})
+
+
+def unresolvable_symbol_error(exc: UnresolvableSymbolError) -> ApiError:
+    """Das Symbol nennt keinen Handelsplatz und ist auch sonst nicht auflösbar.
+
+    400 und nicht 502: Der Aufrufer kann es besser machen; ein 502 behauptete
+    einen Ausfall, den es nicht gab.
+    """
+    return ApiError(400, REASON_NO_SUFFIX, {"symbol": exc.symbol})
 
 
 def unsupported_type_error(exc: UnsupportedInstrumentTypeError) -> ApiError:

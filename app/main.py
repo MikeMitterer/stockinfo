@@ -57,12 +57,22 @@ from app.persistence.repository import (
 from app.plugin_loader import load_all
 from app.routers import backups, dashboard, fields, fx, instruments, migration, quotes
 from app.routers.api_error import ApiError
+from app.routers.source_errors import (
+    currency_mismatch_error,
+    unresolvable_symbol_error,
+    unsupported_type_error,
+)
 from app.scheduler import RefreshScheduler
 from app.services.backup import (
     BackupError,
     apply_pending,
     fingerprint_of,
     stamp_fingerprint,
+)
+from app.services.quote_service import (
+    QuoteCurrencyMismatchError,
+    UnresolvableSymbolError,
+    UnsupportedInstrumentTypeError,
 )
 from app.sources_registry import close_all, register_loaded
 
@@ -293,6 +303,36 @@ async def api_error(request: Request, exc: ApiError) -> JSONResponse:
         status_code=exc.status_code,
         content=ErrorDetail(code=exc.code, params=exc.params).model_dump(),
     )
+
+
+@app.exception_handler(UnresolvableSymbolError)
+async def unresolvable_symbol(
+    request: Request, exc: UnresolvableSymbolError
+) -> JSONResponse:
+    """Ein nicht auflösbares Symbol ist auf jedem Weg dieselbe `400`.
+
+    **Zentral, wie die Handler daneben:** Jeder Kurs-, Tageskurs-, Historien-
+    und Refresh-Weg legt ein unbekanntes Papier zuerst an und kann daran
+    scheitern. Als nur der Kursweg den Fehler abfing, antworteten die übrigen
+    mit `500` (T-176). Dasselbe gilt für die beiden Handler darunter.
+    """
+    return await api_error(request, unresolvable_symbol_error(exc))
+
+
+@app.exception_handler(UnsupportedInstrumentTypeError)
+async def unsupported_type(
+    request: Request, exc: UnsupportedInstrumentTypeError
+) -> JSONResponse:
+    """Eine Gattung, die StockInfo nicht führt, ist überall dieselbe `400`."""
+    return await api_error(request, unsupported_type_error(exc))
+
+
+@app.exception_handler(QuoteCurrencyMismatchError)
+async def currency_mismatch(
+    request: Request, exc: QuoteCurrencyMismatchError
+) -> JSONResponse:
+    """Ein Kurs in fremder Währung ist überall derselbe `502`."""
+    return await api_error(request, currency_mismatch_error(exc))
 
 
 @app.exception_handler(AmbiguousSymbolError)
