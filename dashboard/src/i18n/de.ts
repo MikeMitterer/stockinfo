@@ -409,8 +409,57 @@ export const de = {
     title: 'JSON — {symbol}',
     copyUrl: 'URL kopieren',
     copyJson: 'JSON kopieren',
-    copied: 'kopiert ✓',
     loading: 'Lade…',
+  },
+  copy: {
+    label: '{text} kopieren',
+    done: 'kopiert ✓',
+    failed: 'Kopieren hat nicht geklappt. Markiere das Kürzel und kopiere es von Hand.',
+  },
+  indexHelp: {
+    title: 'Hilfe: Indizes',
+    intro:
+      'Ein Index wie der MSCI World lässt sich als Vergleichswert aufnehmen. ' +
+      'Kopiere hier sein Kürzel und füge es unter {assets} ins Eingabefeld ein.',
+    build: 'Kürzel eines MSCI-Index zusammenstellen',
+    index: 'Index',
+    ownNumber: 'Eigene MSCI-Nummer',
+    ownNumberPlaceholder: 'Nummer, z.B. 990100',
+    numberMissing: 'Gib zuerst die Nummer des Index ein.',
+    currency: 'Währung',
+    variant: 'Variante',
+    variants: {
+      STRD: { name: 'Kurs', text: 'Reiner Kursindex, ohne Dividenden' },
+      NETR: { name: 'Netto', text: 'Dividenden nach Abzug von Quellensteuer wieder angelegt' },
+      GRTR: { name: 'Brutto', text: 'Dividenden ohne Steuerabzug wieder angelegt' },
+    },
+    result: 'Dein Kürzel',
+    status: {
+      series: 'Lange Kursreihe ab {date}.',
+      quote: 'Nur der aktuelle Kurs, keine Kurse aus der Vergangenheit. Für einen Vergleich über längere Zeit reicht das nicht.',
+      none: 'Diese Kombination liefert keinen Kurs und lässt sich nicht aufnehmen.',
+      unknown: 'Nicht geprüft. Ob es zu dieser Nummer Kurse gibt, zeigt sich erst beim Hinzufügen.',
+    },
+    seriesFor: 'Lange Kursreihe gibt es für:',
+    noSeries: 'Eine lange Kursreihe gibt es für diesen Index in keiner Kombination.',
+    parts: {
+      caret: 'Kennzeichen für einen Index, gehört immer dazu',
+      number: 'Nummer, unter der MSCI den Index {name} führt',
+      ownNumber: 'Deine MSCI-Nummer',
+      currency: 'Währung, in der der Index berechnet ist',
+    },
+    numbersTitle: 'Wo steht die Nummer eines MSCI-Index?',
+    numbersText:
+      'In der Adresse seiner Seite bei MSCI. Öffne zum Beispiel {link}: ' +
+      'In der Adresszeile steht {number}. Wähle dann oben „Eigene MSCI-Nummer“.',
+    othersTitle: 'Weitere Indizes',
+    othersText: 'Diese Indizes haben ein festes Kürzel und eine lange Kursreihe.',
+    regions: { america: 'USA', europe: 'Europa', asia: 'Asien' },
+    since: '{currency} · Kurse ab {year}',
+    withDividends: 'mit Dividenden',
+    checked:
+      'Geprüft am {date} mit den mitgelieferten Online-Quellen. ' +
+      'Die Anbieter können ihr Angebot jederzeit ändern.',
   },
   toast: {
     // Name des ✕ für Vorleseprogramme; Naive UI sagt sonst fest „close“.

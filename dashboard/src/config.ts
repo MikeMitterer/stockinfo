@@ -16,3 +16,10 @@ export const LICENSE_URLS = {
 export const LICENSING_URL = `${REPOSITORY_URL}/blob/master/LICENSING.md`
 export const FINANCIAL_CONTENT_URL = 'https://www.mangolila.at/impressum/haftungsausschluss-disclaimer-finanzinhalte/'
 export const MANGOLILA_URL = 'https://www.mangolila.at/'
+
+/** Beispiel dafür, wo MSCI die Nummer eines Index zeigt: in der Adresse seiner Seite. */
+export const MSCI_INDEX_EXAMPLE = {
+  name: 'MSCI Emerging Markets',
+  code: '891800',
+  url: 'https://www.msci.com/indexes/index/891800/msci-em-emerging-markets-index',
+} as const

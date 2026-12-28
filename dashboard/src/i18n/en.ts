@@ -370,8 +370,57 @@ export const en = {
     title: 'JSON — {symbol}',
     copyUrl: 'Copy URL',
     copyJson: 'Copy JSON',
-    copied: 'copied ✓',
     loading: 'Loading…',
+  },
+  copy: {
+    label: 'Copy {text}',
+    done: 'copied ✓',
+    failed: 'Copying did not work. Select the symbol and copy it by hand.',
+  },
+  indexHelp: {
+    title: 'Help: Indices',
+    intro:
+      'You can add an index such as the MSCI World as a benchmark. ' +
+      'Copy its symbol here and paste it into the input field under {assets}.',
+    build: 'Build the symbol of an MSCI index',
+    index: 'Index',
+    ownNumber: 'Own MSCI number',
+    ownNumberPlaceholder: 'Number, e.g. 990100',
+    numberMissing: 'Enter the number of the index first.',
+    currency: 'Currency',
+    variant: 'Variant',
+    variants: {
+      STRD: { name: 'Price', text: 'Price only, without dividends' },
+      NETR: { name: 'Net', text: 'Dividends reinvested after withholding tax' },
+      GRTR: { name: 'Gross', text: 'Dividends reinvested without tax deduction' },
+    },
+    result: 'Your symbol',
+    status: {
+      series: 'Long price history from {date}.',
+      quote: 'Current price only, no past prices. That is not enough for a comparison over a longer period.',
+      none: 'This combination has no price and cannot be added.',
+      unknown: 'Not checked. Whether this number has prices only shows when you add it.',
+    },
+    seriesFor: 'A long price history exists for:',
+    noSeries: 'This index has no long price history in any combination.',
+    parts: {
+      caret: 'Marks an index, always required',
+      number: 'The number MSCI uses for the {name} index',
+      ownNumber: 'Your MSCI number',
+      currency: 'Currency the index is calculated in',
+    },
+    numbersTitle: 'Where do I find the number of an MSCI index?',
+    numbersText:
+      'In the address of its page at MSCI. Open {link}, for example: ' +
+      'the address bar shows {number}. Then choose “Own MSCI number” above.',
+    othersTitle: 'More indices',
+    othersText: 'These indices have a fixed symbol and a long price history.',
+    regions: { america: 'USA', europe: 'Europe', asia: 'Asia' },
+    since: '{currency} · prices from {year}',
+    withDividends: 'dividends included',
+    checked:
+      'Checked on {date} with the bundled online sources. ' +
+      'Providers can change what they offer at any time.',
   },
   toast: {
     close: 'Close message',

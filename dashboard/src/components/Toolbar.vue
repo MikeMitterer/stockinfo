@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NInput } from 'naive-ui'
 
+import { ACWI_SYMBOL, WORLD_SYMBOL } from '../utils/indexCatalog'
 import InfoHint from './InfoHint.vue'
 
 defineOptions({ name: 'AssetToolbar' })
@@ -33,14 +34,15 @@ const identifier = ref<string>('')
  * Was das Feld annimmt, je Art mit einem Beispiel zum Abschreiben.
  *
  * Kürzel wie die der MSCI-Indizes errät niemand; der Platzhalter hat nur für
- * eines Platz. Welche Eingaben ankommen, hängt an den eingestellten Quellen.
+ * eines Platz. Alles Weitere dazu steht auf der Hilfeseite, zu der das
+ * Fragezeichen führt. Welche Eingaben ankommen, hängt an den eingestellten Quellen.
  */
 const inputExamples = [
   { label: 'toolbar.inputIsin', example: 'IE00B3RBWM25' },
   { label: 'toolbar.inputSymbol', example: 'VGWL.DE' },
   { label: 'toolbar.inputPair', example: 'BTC-EUR' },
-  { label: 'toolbar.inputIndexWorld', example: '^990100-USD-STRD' },
-  { label: 'toolbar.inputIndexAcwi', example: '^892400-USD-STRD' },
+  { label: 'toolbar.inputIndexWorld', example: WORLD_SYMBOL },
+  { label: 'toolbar.inputIndexAcwi', example: ACWI_SYMBOL },
 ]
 
 function submit(): void {
@@ -62,7 +64,7 @@ function submit(): void {
         clearable
         @keyup.enter="submit"
       />
-      <InfoHint :text="t('toolbar.inputHint')">
+      <InfoHint :text="t('toolbar.inputHint')" more-tab="help">
         <dl class="input-examples">
           <template v-for="entry in inputExamples" :key="entry.label">
             <dt>{{ t(entry.label) }}</dt>

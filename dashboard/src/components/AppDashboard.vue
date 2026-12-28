@@ -8,6 +8,7 @@ import AppHeader from './AppHeader.vue'
 import ExchangesPanel from './ExchangesPanel.vue'
 import FxPanel from './FxPanel.vue'
 import HistoryChart from './HistoryChart.vue'
+import IndexHelpPanel from './IndexHelpPanel.vue'
 import InstrumentsTable from './InstrumentsTable.vue'
 import JsonModal from './JsonModal.vue'
 import SettingsPanel from './SettingsPanel.vue'
@@ -321,6 +322,7 @@ function closeChart(): void {
       <AnalysisPanel v-else-if="activeTab === 'analysis'" :instruments="instruments" />
       <FxPanel v-else-if="activeTab === 'fx'" :currencies="fxCurrencies" />
       <SettingsPanel v-else-if="activeTab === 'settings'" v-model:tab="settingsTab" :env="env" />
+      <IndexHelpPanel v-else-if="activeTab === 'help'" />
     </main>
 
     <template #statusbar>
