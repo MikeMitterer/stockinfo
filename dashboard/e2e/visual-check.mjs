@@ -277,7 +277,27 @@ async function settle(page) {
 }
 
 function row(page, text) {
-  return page.locator('tbody tr', { hasText: text }).first()
+  return page.locator('.instrument-row', { hasText: text }).first()
+}
+
+/** Der Knopf im Kopf einer Gruppe der Übersicht. */
+function groupHeader(page, label) {
+  return page.locator('.group-header', { hasText: label })
+}
+
+/**
+ * Ergänzt die Antwort von `/instruments` um Papiere, die der Offline-Bestand
+ * nicht hergibt: ein zweites derselben Gattung und eines ohne Gattung.
+ */
+async function addInstrumentCopies(context, copies) {
+  await context.route((url) => url.pathname === '/instruments', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const response = await route.fetch()
+    const items = await response.json()
+    const added = copies.map(({ from, ...changes }) => (
+      { ...items.find((item) => item.symbol === from), ...changes }))
+    await route.fulfill({ response, json: [...items, ...added] })
+  })
 }
 
 /** Der gerade offene Hinweis. */
@@ -590,7 +610,7 @@ try {
     check((await api(state.server, '/health')).status === 200, '/health nicht 200')
     check((await api(state.server, '/ready')).status === 200, '/ready nicht 200')
     const page = await ctx.page('/')
-    check(await page.locator('tbody tr').count() === 0, 'Übersicht ist nicht leer')
+    check(await page.locator('.instrument-row').count() === 0, 'Übersicht ist nicht leer')
     await ctx.shot(page, 'empty')
   })
 
@@ -658,7 +678,7 @@ try {
     await german.locator('.n-notification').waitFor({ state: 'detached', timeout: 3000 })
       .catch(() => check(false, 'Meldung schließt nicht über die Tastatur'))
     await german.context().close()
-    check(await page.locator('tbody tr').count() === PAPERS.length, 'Fehlversuch hat die Übersicht verändert')
+    check(await page.locator('.instrument-row').count() === PAPERS.length, 'Fehlversuch hat die Übersicht verändert')
     // Die Offline-Quelle kennt je Papier nur eine Börse; die Rückfrage dazu
     // kommt deshalb aus einer vorgegebenen Antwort, das Speichern verzögert.
     const suggestion = {
@@ -698,23 +718,30 @@ try {
 
   await way('W3', 'Übersicht', {}, async (ctx) => {
     const page = await ctx.page('/')
-    check(await page.locator('tbody tr').count() === PAPERS.length, `nicht ${PAPERS.length} Zeilen`)
+    check(await page.locator('.instrument-row').count() === PAPERS.length, `nicht ${PAPERS.length} Zeilen`)
     check((await page.locator('footer').innerText()).includes(`${PAPERS.length} instruments`), 'Fußzeile nennt die Anzahl nicht')
-    const first = async () => (await page.locator('tbody tr').first().innerText()).trim().split(/\s+/)[0]
+    // Sortiert wird je Gruppe; dafür braucht eine Gattung zwei Papiere.
+    await addInstrumentCopies(ctx.context, [
+      { from: 'EUNL.DE', symbol: 'AAA.DE', name: 'Second ETF', latest_price: 500 },
+    ])
+    await page.reload()
+    await settle(page)
+    const etfs = async () => (await page.locator('#assets-group-etf .instrument-row').allInnerTexts())
+      .map((text) => text.trim().split(/\s+/)[0]).join(' ')
     // Links in den Kopf klicken: In der Mitte sitzt das Fragezeichen, das
     // absichtlich nicht sortiert.
     const header = page.locator('th.sortable', { hasText: 'Symbol' })
     await header.click({ position: { x: 6, y: 8 } })
     await settle(page)
     check(await header.getAttribute('aria-sort') === 'ascending', 'Symbolspalte nicht aufsteigend sortiert')
-    const ascending = await first()
+    const ascending = await etfs()
     await header.click({ position: { x: 6, y: 8 } })
     await settle(page)
     check(await header.getAttribute('aria-sort') === 'descending', 'Symbolspalte nicht absteigend sortiert')
-    const descending = await first()
-    check(ascending === '^990100-USD-STRD' && descending === 'EUNL.DE',
+    const descending = await etfs()
+    check(ascending === 'AAA.DE EUNL.DE' && descending === 'EUNL.DE AAA.DE',
       `Reihenfolge nach Symbol stimmt nicht (auf ${ascending}, ab ${descending})`)
-    // Eine zweite Spalte: Kurs absteigend — Bitcoin vorn, die Anleihe hinten.
+    // Eine zweite Spalte: Kurs absteigend — das teurere Papier vorn.
     const price = page.locator('th.sortable', { hasText: 'Price' })
     await price.click({ position: { x: 6, y: 8 } })
     await settle(page)
@@ -723,10 +750,93 @@ try {
       await settle(page)
     }
     check(await price.getAttribute('aria-sort') === 'descending', 'Kursspalte nicht absteigend sortiert')
-    const prices = await page.locator('tbody tr').allInnerTexts()
-    check(prices[0].includes('Bitcoin') && prices.at(-1).includes('Bundesrepublik'),
-      `Reihenfolge nach Kurs stimmt nicht (${prices.map((text) => text.split('\n')[0]).join(', ')})`)
+    check(await etfs() === 'AAA.DE EUNL.DE', `Reihenfolge nach Kurs stimmt nicht (${await etfs()})`)
     await ctx.shot(page, 'sorted')
+  })
+
+  await way('W21', 'Gruppen nach Typ', {}, async (ctx) => {
+    await addInstrumentCopies(ctx.context, [
+      { from: 'EUNL.DE', symbol: 'AAA.DE', name: 'Second ETF' },
+      { from: 'EUNL.DE', symbol: 'NOTYPE.DE', name: 'Paper without a type', type: '' },
+    ])
+    const page = await ctx.page('/')
+    const labels = async (target) => (await target.locator('.group-header').allInnerTexts())
+      .map((text) => text.replace(/\s+/g, ' ').trim().toLowerCase()).join(', ')
+    const order = 'stocks 1, etfs 2, funds 1, bonds 1, crypto 1, indices 1, no type 1'
+    check(await labels(page) === order, `Gruppen stimmen nicht: ${await labels(page)}`)
+    await ctx.shot(page, 'open')
+
+    // Kopf und Schild tragen dieselbe Farbe.
+    for (const type of ['stock', 'etf', 'bond', 'fund']) {
+      const [dot, badge] = await page.evaluate((name) => [
+        getComputedStyle(document.querySelector(`.group-header.${name} .group-header__dot`)).backgroundColor,
+        getComputedStyle(document.querySelector(`.badge.type.${name}`)).color,
+      ], type)
+      check(dot === badge, `${type}: Gruppenkopf ${dot}, Schild ${badge}`)
+    }
+
+    const visibleRows = page.locator('.instrument-row:visible')
+    const all = PAPERS.length + 2
+    await groupHeader(page, 'ETFs').click()
+    check(await visibleRows.count() === all - 2, 'Klick auf den Gruppenkopf klappt nicht ein')
+    check(await groupHeader(page, 'ETFs').getAttribute('aria-expanded') === 'false', 'eingeklappter Zustand fehlt für Hilfstechnik')
+    await groupHeader(page, 'Stocks').focus()
+    await page.keyboard.press('Enter')
+    check(await visibleRows.count() === all - 3, 'Gruppe klappt nicht über die Tastatur ein')
+    await ctx.shot(page, 'two-collapsed')
+
+    await page.reload()
+    await settle(page)
+    check(await visibleRows.count() === all - 3, 'eingeklappte Gruppen sind nach dem Neuladen wieder offen')
+
+    await page.getByRole('button', { name: 'Collapse all groups' }).click()
+    check(await visibleRows.count() === 0, '„Collapse all groups“ lässt Zeilen stehen')
+    await ctx.shot(page, 'all-collapsed')
+    await page.getByRole('button', { name: 'Expand all groups' }).click()
+    check(await visibleRows.count() === all, '„Expand all groups“ öffnet nicht alle Gruppen')
+
+    // Nach Typ sortiert ordnen sich die Gruppen selbst; ohne Typ bleibt hinten.
+    const typeColumn = page.locator('th.sortable', { hasText: 'Type' })
+    await typeColumn.click({ position: { x: 6, y: 8 } })
+    check(await labels(page) === 'bonds 1, crypto 1, etfs 2, funds 1, indices 1, stocks 1, no type 1',
+      `nach Typ sortiert: ${await labels(page)}`)
+    await typeColumn.click({ position: { x: 6, y: 8 } })
+    await typeColumn.click({ position: { x: 6, y: 8 } })
+
+    // Ein neues Papier in einer eingeklappten Gruppe muss zu sehen sein.
+    await page.getByRole('button', { name: 'Collapse all groups' }).click()
+    await ctx.context.unrouteAll()
+    await addInstrumentCopies(ctx.context, [{ from: 'EUNL.DE', symbol: 'NEW.DE', name: 'New ETF' }])
+    await page.route('**/instruments/intake', (route) => route.fulfill({
+      json: { status: 'stored', name: 'New ETF', exchange: null, currency: 'EUR', identity: null, preferred: null },
+    }))
+    await page.getByPlaceholder(/ISIN or symbol/).fill('NEW.DE')
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await settle(page)
+    check(await row(page, 'NEW.DE').isVisible(), 'neues Papier bleibt in der eingeklappten Gruppe verborgen')
+    check(await groupHeader(page, 'Bonds').getAttribute('aria-expanded') === 'false', 'Aufnahme öffnet auch fremde Gruppen')
+
+    // Schmal: dieselben Gruppen über den Karten, auch mit Finger-Knöpfen.
+    const phone = await ctx.page('/', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+    check((await labels(phone)).startsWith('stocks 1, etfs 1'), `schmal stimmen die Gruppen nicht: ${await labels(phone)}`)
+    await checkNoSidewaysScroll(phone, 'Gruppen schmal')
+    const head = await phone.locator('.table__head').boundingBox()
+    for (const name of ['Collapse all groups', 'Expand all groups']) {
+      const box = await phone.getByRole('button', { name }).boundingBox()
+      check(box.width >= 44 && box.height >= 44, `${name}: Fläche für Finger zu klein (${box.width} × ${box.height} px)`)
+    }
+    const header = await groupHeader(phone, 'Stocks').boundingBox()
+    check(header.height >= 44, `Gruppenkopf für Finger zu niedrig (${header.height} px)`)
+    await phone.locator('.tsort .n-base-selection').click()
+    await phone.locator('.n-base-select-option', { hasText: 'Symbol' }).click()
+    await settle(phone)
+    const direction = await phone.locator('.tsort__dir').boundingBox()
+    check(direction.x + direction.width <= head.x + head.width + 1, 'Sortierung ragt schmal aus der Kopfzeile')
+    await phone.evaluate(() => window.scrollTo(0, 0))
+    await ctx.shot(phone, 'narrow')
+    await phone.getByRole('button', { name: 'Collapse all groups' }).click()
+    check(await phone.locator('.icard:visible').count() === 0, 'schmal klappen nicht alle Gruppen ein')
+    await ctx.shot(phone, 'narrow-collapsed')
   })
 
   await way('W4', 'Detailbereich', {}, async (ctx) => {
@@ -1243,7 +1353,7 @@ try {
       check((await api(legacy, '/ready')).status === 200, 'nach dem Umzug nicht bereit')
       await page.goto(`${legacy.base}/`)
       await settle(page)
-      check(await page.locator('tbody tr').count() === 2, 'Übersicht nach dem Umzug zeigt nicht die zwei Papiere')
+      check(await page.locator('.instrument-row').count() === 2, 'Übersicht nach dem Umzug zeigt nicht die zwei Papiere')
       await ctx.shot(page, 'dashboard')
     } finally {
       state.server = main
@@ -1301,7 +1411,7 @@ try {
         await ctx.shot(page, 'index-card')
         await page.evaluate(() => window.scrollTo(0, 0))
         // Schmal zeigt die Übersicht Karten; „more“ öffnet die Details.
-        await page.getByRole('button', { name: /more/ }).first().click()
+        await card.getByRole('button', { name: /more/ }).click()
         await settle(page)
         check(await page.locator('.drilldown').count() > 0, 'Details öffnen sich in der schmalen Ansicht nicht')
         await ctx.shot(page, 'assets-details')
@@ -1415,7 +1525,7 @@ try {
   }, async (ctx) => {
     const page = await ctx.page('/')
     const toasts = page.locator('.n-notification')
-    const before = await page.locator('tbody tr').count()
+    const before = await page.locator('.instrument-row').count()
     await stopServer(state.server)
     await page.getByRole('button', { name: 'Refresh all' }).click()
     await toasts.first().waitFor({ timeout: 5000 })
@@ -1448,7 +1558,7 @@ try {
     check(await reloaded, 'Übersicht lädt nach der Erholung nicht neu')
     await settle(page)
     check(await toasts.count() === 0, `nach der Erholung steht noch: ${JSON.stringify(await toasts.allInnerTexts())}`)
-    check(await page.locator('tbody tr').count() === before, 'Übersicht ist nach der Erholung nicht vollständig')
+    check(await page.locator('.instrument-row').count() === before, 'Übersicht ist nach der Erholung nicht vollständig')
     check((await page.locator('.ux-statusbar').innerText()).includes('Online'), 'Statuszeile meldet die Erholung nicht')
     await ctx.shot(page, 'recovered')
 

@@ -26,11 +26,6 @@ $color-text: ux.token(--text-primary);
 $color-muted: ux.token(--text-muted);
 $color-accent: ux.token(--accent);
 
-// Der Typ eines Papiers ist eine **Kategorie**, keine zweite Akzentfarbe.
-// Kategoriefarben liegen im Fundament und sind über alle Themes gleich —
-// sonst müsste man die Zuordnung bei jedem Themewechsel neu lernen.
-$color-stock: ux.token(--asset-stocks);
-
 // Die Plakette trägt den Markenverlauf — den zeichnet `UxTopbar` aus den
 // Token. Eine SCSS-Variable dafür gibt es hier nicht mehr: Vorher lag sie als
 // `var(--c-grad)` vor, je Theme ein anderer Verlauf, und derselbe Wert trug
@@ -48,31 +43,36 @@ $font-mono: 'SF Mono', 'JetBrains Mono', 'Menlo', ui-monospace, monospace;
 $status-h: 32px;
 
 /*
- * Die Gattungspille — **eine** Regel für Tabelle und Karte.
+ * Die Farbe einer Gattung — **eine** Quelle für Pille und Gruppenkopf.
  *
- * Jede Gattung trägt die Auszeichnung, auch eine künftige: Die Grundfarbe
- * steht vor den Sonderfällen, damit ein neuer Wert neutral aussieht statt
- * unfertig. Die Kategoriefarben kommen aus dem Fundament und sind über alle
+ * Setzt `--type-tone` als Farbtripel, damit jede Stelle es über `token()` mit
+ * eigener Deckkraft verwendet. Jede Gattung bekommt eine Farbe, auch eine
+ * künftige: Der Grundwert steht vor den Sonderfällen, damit ein neuer Wert
+ * neutral aussieht statt unfertig. Die Kategoriefarben kommen aus dem Fundament und sind über alle
  * Themes gleich — Anleihe zu `bonds`, ETC zu `metals` (ein ETC hält
  * üblicherweise Rohstoff), Fonds zu `moneymarket` als dem verbleibenden
  * Fondsvehikel.
  *
  * Für Krypto führt das Fundament keine Kategorie. Eine zu erfinden hieße,
  * eine Farbe zu setzen, die im nächsten Theme etwas anderes bedeutet; die
- * Gattung behält deshalb die neutrale Pille.
+ * Gattung bleibt deshalb neutral.
  */
+@mixin instrument-type-tone {
+  --type-tone: var(--text-muted);
+
+  &.etf { --type-tone: var(--accent); }
+  &.stock { --type-tone: var(--asset-stocks); }
+  &.bond { --type-tone: var(--asset-bonds); }
+  &.etc { --type-tone: var(--asset-metals); }
+  &.fund { --type-tone: var(--asset-moneymarket); }
+}
+
+/* Die Gattungspille — **eine** Regel für Tabelle und Karte. */
 @mixin instrument-type-badge {
+  @include instrument-type-tone;
+
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: $color-muted;
-  background: ux.token(--text-muted, 0.14);
-
-  &.etf { color: $color-accent; background: ux.token(--accent, 0.15); }
-  &.stock { color: $color-stock; background: ux.token(--asset-stocks, 0.16); }
-  &.bond { color: ux.token(--asset-bonds); background: ux.token(--asset-bonds, 0.16); }
-  &.etc { color: ux.token(--asset-metals); background: ux.token(--asset-metals, 0.16); }
-  &.fund {
-    color: ux.token(--asset-moneymarket);
-    background: ux.token(--asset-moneymarket, 0.16);
-  }
+  color: ux.token(--type-tone);
+  background: ux.token(--type-tone, 0.15);
 }

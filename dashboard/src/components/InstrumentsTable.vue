@@ -5,14 +5,18 @@ import { NButton, NSelect } from 'naive-ui'
 
 import { UxCaret, useIsCompact } from '@mmit/ux-foundation'
 import { SORT_KEYS, useTableSort, type SortKey } from '../composables/useTableSort'
+import { useCollapsedGroups } from '../composables/useCollapsedGroups'
+import GroupActions from './GroupActions.vue'
 import InfoHint from './InfoHint.vue'
 import InstrumentActions from './InstrumentActions.vue'
 import InstrumentCard from './InstrumentCard.vue'
 import InstrumentDrilldown from './InstrumentDrilldown.vue'
+import InstrumentGroupHeader from './InstrumentGroupHeader.vue'
 import IsinEditor from './IsinEditor.vue'
 import MetricValue from './MetricValue.vue'
 import { acceptsIsin, isinOf, symbolOf } from '../types'
 import type { OverridePatch, InstrumentSummary, OverrideField } from '../types'
+import { groupInstruments } from '../utils/instrumentGroups'
 import { instrumentTypeLabel } from '../utils/instrumentTypes'
 import { formatTwoDecimals } from '../utils/numberFormat'
 
@@ -62,7 +66,17 @@ const COLUMN_LAYOUT: Record<SortKey, { label: string; align?: string }> = {
 }
 const columns = SORT_KEYS.map((key) => ({ key, ...COLUMN_LAYOUT[key] }))
 
-const sortedInstruments = computed(() => sort(props.instruments))
+const { isCollapsed, collapseAll, expandAll, toggle: toggleGroup } = useCollapsedGroups()
+
+const groups = computed(() => groupInstruments(
+  sort(props.instruments),
+  sortKey.value === 'type' ? direction.value : null,
+))
+
+/** ID des Bereichs einer Gruppe, auf den ihr Kopf verweist. */
+function groupId(type: string | null): string {
+  return `assets-group-${type ?? 'untyped'}`
+}
 
 /**
  * Auswahlliste der mobilen Sortierzeile.
@@ -213,7 +227,14 @@ function price(value: number | null): string {
 <template>
   <section class="table card" @keydown.esc.capture="onEscapeCapture" @keydown.esc="onEscape">
     <div class="table__head" :class="{ 'table__head--compact': compact }">
-      <h2>{{ t('table.title') }}</h2>
+      <div class="table__title">
+        <h2>{{ t('table.title') }}</h2>
+        <GroupActions
+          v-if="instruments.length > 0"
+          @collapse="collapseAll(groups.map((group) => group.type))"
+          @expand="expandAll"
+        />
+      </div>
       <div v-if="compact && instruments.length > 0" class="tsort">
         <!--
           Naives Auswahlliste statt eines nativen `select`: Sie bringt Tastatur
@@ -244,25 +265,36 @@ function price(value: number | null): string {
       {{ t('table.empty') }}
     </p>
     <template v-else-if="compact">
-      <div class="cards">
-        <InstrumentCard
-          v-for="item in sortedInstruments"
-          :key="item.symbol"
-          :item="item"
-          :selected="item.symbol === selectedSymbol"
-          :refreshing="item.symbol === refreshingSymbol"
-          :saving="item.symbol === savingSymbol"
-          :extraetf-url="extraetfLink(item)"
-          :yahoo-url="yahooLink(item)"
-          :field-options="fieldOptions"
-          @select="emit('select', $event)"
-          @refresh="emit('refresh', $event)"
-          @remove="emit('remove', $event)"
-          @json="emit('json', $event)"
-          @set-isin="emit('set-isin', $event)"
-          @override="emit('override', { item, patch: $event })"
-        />
-      </div>
+      <section v-for="group in groups" :key="groupId(group.type)" class="card-group">
+        <h3 class="card-group__head">
+          <InstrumentGroupHeader
+            :type="group.type"
+            :count="group.items.length"
+            :collapsed="isCollapsed(group.type)"
+            :controls="groupId(group.type)"
+            @toggle="toggleGroup(group.type)"
+          />
+        </h3>
+        <div v-show="!isCollapsed(group.type)" :id="groupId(group.type)" class="cards">
+          <InstrumentCard
+            v-for="item in group.items"
+            :key="item.symbol"
+            :item="item"
+            :selected="item.symbol === selectedSymbol"
+            :refreshing="item.symbol === refreshingSymbol"
+            :saving="item.symbol === savingSymbol"
+            :extraetf-url="extraetfLink(item)"
+            :yahoo-url="yahooLink(item)"
+            :field-options="fieldOptions"
+            @select="emit('select', $event)"
+            @refresh="emit('refresh', $event)"
+            @remove="emit('remove', $event)"
+            @json="emit('json', $event)"
+            @set-isin="emit('set-isin', $event)"
+            @override="emit('override', { item, patch: $event })"
+          />
+        </div>
+      </section>
     </template>
     <div v-else class="scroll">
       <table class="data-table">
@@ -306,9 +338,30 @@ function price(value: number | null): string {
             <th></th>
           </tr>
         </thead>
+        <!--
+          Kopf und Zeilen je Gruppe in eigenem `tbody` derselben Tabelle: Die
+          Spalten bleiben über alle Gruppen ausgerichtet. Das `template` rückt
+          seinen Inhalt bewusst nicht ein, sonst stünde die Zeile eine Stufe
+          tiefer als nötig.
+        -->
+        <template v-for="group in groups" :key="groupId(group.type)">
         <tbody>
-          <template v-for="item in sortedInstruments" :key="item.symbol">
+          <tr class="group-row">
+            <th :colspan="columns.length + 2" scope="colgroup">
+              <InstrumentGroupHeader
+                :type="group.type"
+                :count="group.items.length"
+                :collapsed="isCollapsed(group.type)"
+                :controls="groupId(group.type)"
+                @toggle="toggleGroup(group.type)"
+              />
+            </th>
+          </tr>
+        </tbody>
+        <tbody v-show="!isCollapsed(group.type)" :id="groupId(group.type)">
+          <template v-for="item in group.items" :key="item.symbol">
             <tr
+              class="instrument-row"
               :class="{ selected: item.symbol === selectedSymbol }"
               @click="emit('select', item)"
             >
@@ -416,6 +469,7 @@ function price(value: number | null): string {
             </tr>
           </template>
         </tbody>
+        </template>
       </table>
     </div>
   </section>
@@ -432,11 +486,17 @@ function price(value: number | null): string {
   margin: 0;
 }
 
-// Kopfzeile der Komponente (Überschrift + ggf. Sortierzeile). Ab Desktop bleibt
-// dies ein reiner Block-Wrapper ohne eigene Margin/Padding — die h2 sieht
-// exakt so aus wie zuvor (globale Regel aus base.scss, hier unangetastet).
-// Erst in der Kartenansicht (T-11c-Feedback) wird daraus eine Flex-Zeile,
-// damit die Sortierzeile rechts neben statt unter der Überschrift sitzt.
+// Überschrift und die zwei Symbole für alle Gruppen. Den Abstand nach unten
+// trägt die Kopfzeile, sonst säßen die Symbole nicht mittig neben der h2.
+.table__title {
+  @include row(var(--space-2));
+
+  h2 { margin: 0; }
+}
+.table__head { margin-bottom: 0.5rem; }
+
+// Erst in der Kartenansicht (T-11c-Feedback) steht rechts daneben die
+// Sortierzeile.
 .table__head--compact {
   display: flex;
   // Icon + Text der Sortierzeile liegen selbst in einem inline-flex und haben
@@ -451,6 +511,12 @@ function price(value: number | null): string {
 .scroll { overflow-x: auto; }
 
 .cards { display: flex; flex-direction: column; }
+
+.card-group__head { margin: 0 0 var(--space-2); }
+
+// Der Gruppenkopf ist eine Gliederung, keine Datenzeile: Fläche und Abstand
+// bringt er selbst mit.
+.group-row > th { padding: 0; }
 
 // Schriftbild wie StockPortfolios Hinweis unter Dashboard- und Rebalancing-Tabelle.
 .table-notice {
@@ -473,16 +539,15 @@ function price(value: number | null): string {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  // Sitzt jetzt als Flex-Item in .table__head--compact neben der h2 —
-  // keine eigene Außen-Margin mehr nötig, der Abstand zu den Karten darunter
-  // kommt weiterhin von der (unveränderten) globalen h2-Margin.
-  flex: none;
-  max-width: 100%;
+  // Gibt neben Überschrift und Symbolen nach, statt aus der Zeile zu ragen.
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .tsort__select {
-  // Ohne feste Breite schrumpft die Auswahl im Flex-Container auf ihren
+  // Ohne Ausgangsbreite schrumpft die Auswahl im Flex-Container auf ihren
   // Mindestinhalt — von "Marktwert" bliebe ein "M".
+  flex: 0 1 11rem;
   width: 11rem;
 }
 
@@ -518,7 +583,7 @@ thead th.sortable {
  */
 tbody td { padding: 0.5rem 0.55rem; border-bottom: 1px solid token(--border-default, 0.5); }
 thead th { padding-inline: 0.55rem; }
-tbody tr {
+.instrument-row {
   cursor: pointer;
   transition: background 0.1s ease;
   &:hover { background: $color-surface-2; }
@@ -636,9 +701,6 @@ tbody tr {
 // — sie öffnet nichts, es gibt nichts zu klicken außer den Bedienelementen
 // darin.
 .details-row {
-  cursor: default;
-  &:hover { background: none; }
-
   td {
     padding: 0;
     border-bottom: 1px solid token(--border-default, 0.5);

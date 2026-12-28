@@ -15,6 +15,7 @@ import SettingsPanel from './SettingsPanel.vue'
 import StatusBar from './StatusBar.vue'
 import Toolbar from './Toolbar.vue'
 import { useBackendState, useOwnFailure } from '../composables/useBackendState'
+import { useCollapsedGroups } from '../composables/useCollapsedGroups'
 import { useDaily } from '../composables/useDaily'
 import { useLastShown } from '../composables/useDialog'
 import { useEnvironment } from '../composables/useEnvironment'
@@ -47,6 +48,7 @@ const { quoteChain, load: loadSources } = useSources()
 const { data: exchanges, loading: exchangesLoading, error: exchangesError, load: loadExchanges } = useExchanges()
 const fxCurrencies = computed(() => currenciesFromExchanges(exchanges.value))
 const { instruments, load: loadInstruments, error: instrumentsError } = useInstruments()
+const { expand: expandGroup } = useCollapsedGroups()
 /**
  * Vorschlagslisten des Detailbereichs (Task 8) — einmal hier gebildet, nicht in
  * jeder Tabellen- oder Kartenzeile neu: Bei zwanzig Zeilen wäre das sonst
@@ -213,13 +215,22 @@ async function onRefreshAll(): Promise<void> {
   await loadInstruments()
 }
 
+/** Lädt den Bestand nach einer Aufnahme und klappt die Gruppe des neuen Papiers auf. */
+async function showAdded(): Promise<void> {
+  const known = new Set(instruments.value.map((item) => item.symbol))
+  await loadInstruments()
+  for (const item of instruments.value) {
+    if (!known.has(item.symbol)) expandGroup(item.type || null)
+  }
+}
+
 async function onAdd(identifier: string): Promise<void> {
-  if (await add(identifier)) await loadInstruments()
+  if (await add(identifier)) await showAdded()
 }
 
 /** Lädt den Bestand erst nach bestätigter Speicherung neu. */
 async function onConfirmAdd(): Promise<void> {
-  if (await confirmAdd()) await loadInstruments()
+  if (await confirmAdd()) await showAdded()
 }
 
 /**

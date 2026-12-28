@@ -60,8 +60,9 @@ price history of the selected row is docked at the bottom._
   date, in the detail area and in the API.
 - **[Your own values](#your-own-values)** – fill in what no source provides;
   a source value takes precedence.
-- **Assets page** – sortable columns, links to each instrument's profile on
-  extraETF and Yahoo Finance, and the JSON answer of each request to copy.
+- **Assets page** – grouped by type, with groups you can collapse; sortable
+  columns, links to each instrument's profile on extraETF and Yahoo Finance,
+  and the JSON answer of each request to copy.
 - **Exchange rates** – the **FX** page and `GET /fx` convert between
   currencies.
 - **Live analysis** – the **Analysis** page measures each configured source
