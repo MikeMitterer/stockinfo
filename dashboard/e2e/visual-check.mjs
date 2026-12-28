@@ -1330,6 +1330,12 @@ try {
       const name = view.replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')
       await ctx.shot(page, name)
       if (hintViews.has(view)) await checkHintsInView(ctx, page, name)
+      if (view === '/#/help') {
+        await page.locator('.index-help summary').click()
+        await checkNoSidewaysScroll(page, 'aufgeklappter Baukasten')
+        await page.locator('.index-help summary').scrollIntoViewIfNeeded()
+        await ctx.shot(page, 'help-builder')
+      }
       await page.context().close()
     }
     await checkHintsOnTap(ctx, { ...narrow, hasTouch: true })
@@ -1344,8 +1350,14 @@ try {
     check(page.url().endsWith('#/help'), `Das Fragezeichen am Eingabefeld führt nicht zur Hilfe: ${page.url()}`)
     const builder = page.locator('.index-builder')
     const symbol = builder.locator('.index-builder__symbol')
-    check(await symbol.innerText() === '^990100-USD-STRD', 'Hilfe beginnt nicht mit dem MSCI World')
+    check(!await builder.isVisible(), 'Baukasten ist beim Öffnen nicht eingeklappt')
+    await page.locator('.index-help__groups').getByRole('button', { name: 'Copy ^990100-USD-STRD', exact: true }).click()
+    check(await clipboard() === '^990100-USD-STRD', 'MSCI World lässt sich nicht aus der Liste kopieren')
     await ctx.shot(page, 'start')
+    await page.locator('.index-help summary').focus()
+    await page.keyboard.press('Enter')
+    check(await symbol.innerText() === '^990100-USD-STRD', 'Baukasten beginnt nicht mit dem MSCI World')
+    await ctx.shot(page, 'builder')
 
     // Zusammenklicken: Index aus der Liste, Währung und Variante.
     await builder.locator('.n-select').click()

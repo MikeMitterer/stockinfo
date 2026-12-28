@@ -421,7 +421,11 @@ export const de = {
     intro:
       'Ein Index wie der MSCI World lässt sich als Vergleichswert aufnehmen. ' +
       'Kopiere hier sein Kürzel und füge es unter {assets} ins Eingabefeld ein.',
-    build: 'Kürzel eines MSCI-Index zusammenstellen',
+    listTitle: 'Indizes mit langer Kursreihe',
+    listText: 'Mit diesen Indizes kannst du über längere Zeit vergleichen.',
+    groups: { msci: 'MSCI', america: 'USA', europe: 'Europa', asia: 'Asien' },
+    build: 'Anderes MSCI-Kürzel zusammenstellen',
+    buildText: 'Für die meisten Kombinationen gibt es nur den aktuellen Kurs. Die mit langer Kursreihe stehen schon oben.',
     index: 'Index',
     ownNumber: 'Eigene MSCI-Nummer',
     ownNumberPlaceholder: 'Nummer, z.B. 990100',
@@ -452,9 +456,6 @@ export const de = {
     numbersText:
       'In der Adresse seiner Seite bei MSCI. Öffne zum Beispiel {link}: ' +
       'In der Adresszeile steht {number}. Wähle dann oben „Eigene MSCI-Nummer“.',
-    othersTitle: 'Weitere Indizes',
-    othersText: 'Diese Indizes haben ein festes Kürzel und eine lange Kursreihe.',
-    regions: { america: 'USA', europe: 'Europa', asia: 'Asien' },
     since: '{currency} · Kurse ab {year}',
     withDividends: 'mit Dividenden',
     checked:

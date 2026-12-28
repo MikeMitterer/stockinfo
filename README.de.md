@@ -49,7 +49,7 @@ Kursverlauf der gewählten Zeile ist unten angedockt._
   bevorzugte Börse ist einstellbar (Vorgabe Xetra).
 - **Indizes als Vergleichswert** – etwa MSCI World und MSCI ACWI, mit
   Tagesschlusskursen bis zum Beginn der Quelle. Das „?“ am Eingabefeld führt
-  zur Hilfe, in der du dir das Kürzel eines Index zusammenklickst.
+  zur Hilfe, in der du das Kürzel eines Index kopierst.
 - **Automatische Aktualisierung** – ein Hintergrundjob aktualisiert alle
   bekannten Instrumente in einem festen Abstand; wiederholte Anfragen kommen
   aus der lokalen Datenbank.
