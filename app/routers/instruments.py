@@ -35,16 +35,8 @@ from app.services.intake_service import (
     IntakeService,
 )
 from app.routers.api_error import ApiError
-from app.routers.source_errors import (
-    currency_mismatch_error,
-    quote_unavailable_error,
-    unsupported_type_error,
-)
-from app.services.quote_service import (
-    QuoteCurrencyMismatchError,
-    QuoteUnavailableError,
-    UnsupportedInstrumentTypeError,
-)
+from app.routers.source_errors import quote_unavailable_error
+from app.services.quote_service import QuoteUnavailableError
 
 router = APIRouter(tags=["instruments"])
 
@@ -77,10 +69,6 @@ def intake(payload: IntakeRequest, service: IntakeDep, response: Response):
         return JSONResponse(status_code=202, content=exc.confirmation.model_dump())
     except IntakeRejected as exc:
         raise ApiError(400, exc.code, exc.params) from exc
-    except UnsupportedInstrumentTypeError as exc:
-        raise unsupported_type_error(exc) from exc
-    except QuoteCurrencyMismatchError as exc:
-        raise currency_mismatch_error(exc) from exc
     except QuoteUnavailableError as exc:
         # `identifier` ist die Eingabe, wie auf allen anderen Wegen. Bis T-139
         # stand hier der Ausnahmetext, oft ein ganzer Satz aus dem Dienst.

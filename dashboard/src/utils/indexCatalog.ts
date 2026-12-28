@@ -144,6 +144,7 @@ export const OTHER_INDEXES: Readonly<Record<'america' | 'europe' | 'asia', reado
     { name: 'SDAX', symbol: '^SDAXI', currency: 'EUR', since: '2013-03-05', withDividends: true },
     { name: 'TecDAX', symbol: '^TECDAX', currency: 'EUR', since: '1998-01-02', withDividends: true },
     { name: 'ATX', symbol: '^ATX', currency: 'EUR', since: '1992-11-11' },
+    { name: 'SMI', symbol: '^SSMI', currency: 'CHF', since: '1990-11-09' },
     { name: 'Euro Stoxx 50', symbol: '^STOXX50E', currency: 'EUR', since: '2007-03-30' },
     { name: 'Stoxx Europe 600', symbol: '^STOXX', currency: 'EUR', since: '2004-04-26' },
     { name: 'FTSE 100', symbol: '^FTSE', currency: 'GBP', since: '1984-01-03' },

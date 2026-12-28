@@ -1148,6 +1148,29 @@ geraten; deshalb steht dort `502`. Die Begründung steht ausführlich bei
 `daily_history_by_symbol`.
 """
 
+UNSUPPORTED_TYPE_RESPONSE: dict[int | str, dict[str, object]] = {
+    400: {
+        "model": ErrorDetail,
+        "description": (
+            "StockInfo führt diese Gattung nicht "
+            "(`code: unsupported_instrument_type`, `params` nennt `symbol` und "
+            "`instrument_type`)"
+        ),
+    }
+}
+
+SYMBOL_REJECTED_RESPONSE: dict[int | str, dict[str, object]] = {
+    400: {
+        "model": ErrorDetail,
+        "description": (
+            "Das Symbol wird nicht angenommen, unterschieden über `code`: "
+            "`symbol_without_exchange_suffix` — es nennt keinen Handelsplatz "
+            "und keine Quelle kann es auflösen; `unsupported_instrument_type` "
+            "— StockInfo führt diese Gattung nicht"
+        ),
+    }
+}
+
 SYMBOL_CONFLICT_RESPONSE: dict[int | str, dict[str, object]] = {
     409: {
         "model": Union[ErrorDetail, AmbiguousSymbolDetail],

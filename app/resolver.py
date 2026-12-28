@@ -131,6 +131,31 @@ def _quote_name(quote: dict) -> str | None:
     return quote.get("longname") or quote.get("shortname")
 
 
+def _index_name(symbol: str, quote: dict) -> str | None:
+    """Der Name eines Index — aus der Suche, sonst aus der Einzelabfrage.
+
+    Zu `^SSMI` nennt die Suche keinen Namen oder nur das Kürzel selbst, die
+    Einzelabfrage dagegen „SMI PR" (gemessen am 2026-12-28). Gefragt wird sie
+    nur in diesem Fall; Yahoo polstert Kurznamen mit Leerzeichen auf.
+
+    Args:
+        symbol: Das Kürzel des Index.
+        quote: Der exakte Treffer der Suche.
+
+    Returns:
+        Der beste Name, oder ``None``, wenn Yahoo keinen kennt.
+
+    Raises:
+        Exception: Die Einzelabfrage ist fehlgeschlagen (Netz, Rate-Limit).
+    """
+    found = _quote_name(quote)
+    if found and found != symbol:
+        return found
+    info = yf.Ticker(symbol).get_info() or {}
+    detailed = info.get("longName") or info.get("shortName") or ""
+    return " ".join(detailed.split()) or found
+
+
 def _quote_type(quote: dict) -> str:
     """Liest den ``quoteType`` eines Yahoo-Treffers normalisiert aus.
 
@@ -341,9 +366,14 @@ class YFinanceResolver:
         if instrument_type == "index":
             # Vor der Zerlegung: `FTSEMIB.MI` sieht aus wie ein Listing in
             # Mailand, ist aber ein Index.
+            try:
+                name = _index_name(symbol, exact)
+            except Exception as exc:
+                logger.warning("resolve_index_name_failed", symbol=symbol, error=str(exc))
+                return Unavailable(error=f"yahoo: {exc}")
             return ResolvedInstrument(
                 symbol=symbol,
-                name=_quote_name(exact),
+                name=name,
                 type=instrument_type,
                 kind="index",
                 index_symbol=symbol,
