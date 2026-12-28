@@ -62,9 +62,9 @@ Kursverlauf der gewählten Zeile ist unten angedockt._
   im Detailbereich und in der API.
 - **[Eigene Werte](#eigene-werte)** – trag ein, was keine Quelle liefert; ein
   Wert aus der Quelle hat Vorrang.
-- **Seite Assets** – sortierbare Spalten, Links zum Profil jedes Instruments
-  bei extraETF und Yahoo Finance und die JSON-Antwort jeder Abfrage zum
-  Kopieren.
+- **Seite Assets** – nach Typ gruppiert, die Gruppen lassen sich einklappen;
+  sortierbare Spalten, Links zum Profil jedes Instruments bei extraETF und
+  Yahoo Finance und die JSON-Antwort jeder Abfrage zum Kopieren.
 - **Wechselkurse** – die Seite **Devisen** und `GET /fx` rechnen zwischen
   Währungen um.
 - **Live-Analyse** – die Seite **Analyse** misst jede konfigurierte Quelle

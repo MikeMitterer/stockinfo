@@ -62,6 +62,15 @@ export const en = {
     bond: 'Bond',
     index: 'Index',
   },
+  instrumentGroups: {
+    stock: 'Stocks',
+    etf: 'ETFs',
+    etc: 'ETCs',
+    fund: 'Funds',
+    crypto: 'Crypto',
+    bond: 'Bonds',
+    index: 'Indices',
+  },
 
   nav: {
     assets: 'Assets',
@@ -124,6 +133,9 @@ export const en = {
     sortNone: 'No sorting',
     sortAsc: 'Ascending',
     sortDesc: 'Descending',
+    groupUntyped: 'No type',
+    collapseAllGroups: 'Collapse all groups',
+    expandAllGroups: 'Expand all groups',
   },
   chart: {
     title: 'Price history',

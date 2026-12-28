@@ -254,7 +254,7 @@ describe('InstrumentsTable — Detailbereich', () => {
     stubMatchMedia(false)
     const wrapper = mountTable()
 
-    expect(wrapper.get('tbody tr').find('td:first-child .ux-caret').exists()).toBe(true)
+    expect(wrapper.get('.instrument-row').find('td:first-child .ux-caret').exists()).toBe(true)
   })
 
   it('markiert den geöffneten Zustand am Knopf', async () => {
@@ -370,7 +370,7 @@ describe('InstrumentsTable — Detailbereich', () => {
     stubMatchMedia(false)
     const wrapper = mountTable()
 
-    await wrapper.get('tbody tr').trigger('click')
+    await wrapper.get('.instrument-row').trigger('click')
 
     expect(wrapper.emitted('select')).toHaveLength(1)
     expect(wrapper.findComponent({ name: 'InstrumentDrilldown' }).exists()).toBe(false)

@@ -76,6 +76,16 @@ export const de = {
     bond: 'Anleihe',
     index: 'Index',
   },
+  // Dieselben Gattungen als Name einer Gruppe in der Übersicht.
+  instrumentGroups: {
+    stock: 'Aktien',
+    etf: 'ETFs',
+    etc: 'ETCs',
+    fund: 'Fonds',
+    crypto: 'Krypto',
+    bond: 'Anleihen',
+    index: 'Indizes',
+  },
 
   nav: {
     assets: 'Assets',
@@ -143,6 +153,9 @@ export const de = {
     sortNone: 'Ohne Sortierung',
     sortAsc: 'Aufsteigend',
     sortDesc: 'Absteigend',
+    groupUntyped: 'Ohne Typ',
+    collapseAllGroups: 'Alle Gruppen einklappen',
+    expandAllGroups: 'Alle Gruppen ausklappen',
   },
   chart: {
     title: 'Kurshistorie',

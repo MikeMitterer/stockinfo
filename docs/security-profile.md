@@ -44,11 +44,13 @@ dort keine Zusage.
 - **Offen:** ob ein Schlüssel im Klartext in `sources.yaml` abgewiesen werden
   soll.
 - **Plugin-Pakete:** `data/plugin-env/<hash>/` (`app/plugin_env.py`).
-- **Browser:** drei Einträge im `localStorage`, alle über `safeStorage` aus
+- **Browser:** vier Einträge im `localStorage`, alle über `safeStorage` aus
   ux-foundation: `stockinfo-theme` mit der Themenwahl
   (`dashboard/src/composables/useTheme.ts:3`), `stockinfo-sort` mit Spalte
   und Richtung der Tabellensortierung
-  (`dashboard/src/composables/useTableSort.ts:22`) und `stockinfo-lang` mit
+  (`dashboard/src/composables/useTableSort.ts:22`),
+  `stockinfo-collapsed-groups` mit den eingeklappten Gruppen der Assets
+  (`dashboard/src/composables/useCollapsedGroups.ts:4`) und `stockinfo-lang` mit
   der Sprache (`dashboard/src/i18n/index.ts:21`, geschrieben über
   `persistLocale`). Keine Cookies, weder im Dashboard noch vom Backend; kein
   `sessionStorage`, kein IndexedDB, kein Cache-Speicher, kein Service Worker.
