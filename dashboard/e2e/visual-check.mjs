@@ -1047,6 +1047,7 @@ try {
 
   await way('W12', 'Einstellungen', {}, async (ctx) => {
     let page = await ctx.page('/#/settings?tab=appearance')
+    check(await page.getByRole('heading', { name: 'Settings', exact: true }).count() === 0, 'Einstellungen haben eine Seitenüberschrift')
     const theme = page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Paper' })
     await theme.click()
     await settle(page)

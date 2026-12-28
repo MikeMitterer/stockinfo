@@ -354,7 +354,6 @@ export const de = {
     failed: 'Das Einspielen ist gescheitert. {reason} Es wird nicht erneut versucht.',
   },
   settings: {
-    title: 'Einstellungen',
     sectionLabel: 'Einstellungsbereich',
     tab: {
       appearance: 'Darstellung',

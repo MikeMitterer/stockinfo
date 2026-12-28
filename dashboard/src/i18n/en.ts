@@ -319,7 +319,6 @@ export const en = {
     failed: 'Restoring failed. {reason} It will not be retried.',
   },
   settings: {
-    title: 'Settings',
     sectionLabel: 'Settings section',
     tab: {
       appearance: 'Appearance',
