@@ -4,7 +4,8 @@ import math
 import re
 from collections.abc import Iterable
 
-from stockinfo_plugin import Unit
+from stockinfo_plugin import FieldSpec, Unit
+from stockinfo_plugin.invariants import weights_problem
 from stockinfo_plugin.types import MONEY_UNITS as CONTRACT_MONEY_UNITS
 from stockinfo_plugin.types import convert
 
@@ -28,6 +29,14 @@ CANONICAL = {
     'fund_currency': ('text', None, None, None),
 }
 
+# Gewichtungen stehen nur im `details`-Container: Anders als die Kennzahlen
+# oben haben sie weder Altspalte noch Feld auf oberster Ebene.
+CATALOG = {
+    **CANONICAL,
+    'countries': ('weights', 'percent', None, None),
+    'sectors': ('weights', 'percent', None, None),
+}
+
 
 def is_boolean_field(field: str) -> bool:
     """Ist das Kennzahlenfeld laut Katalog ein Wahrheitswert (heute `accumulating`)?"""
@@ -45,6 +54,14 @@ def needs_currency(field: str) -> bool:
 MONEY_UNITS = frozenset(unit.value for unit in CONTRACT_MONEY_UNITS)
 
 
+def _check_spec(spec: FieldSpec) -> None:
+    """Was an einer Deklaration unabhängig vom Katalog stimmen muss."""
+    if not re.fullmatch(r'[a-z][a-z0-9_]*', spec.name):
+        raise ValueError(f'Ungültiger lokaler Feldname: {spec.name}')
+    if spec.kind == 'weights' and spec.unit is not Unit.PERCENT:
+        raise ValueError(f'Gewichtung nicht in Prozent: {spec.name}')
+
+
 def definitions_for(source: object) -> list[DetailDefinition]:
     """Normalisiert und validiert die Deklarationen eines Plugins beim Laden."""
     result = []
@@ -53,17 +70,16 @@ def definitions_for(source: object) -> list[DetailDefinition]:
         if spec.name == 'name':
             # Der Core-Name bleibt T-62; keine zweite editierbare Identität.
             continue
-        if not re.fullmatch(r'[a-z][a-z0-9_]*', spec.name):
-            raise ValueError(f'Ungültiger lokaler Feldname: {spec.name}')
+        _check_spec(spec)
         if spec.name in names:
             raise ValueError(f'Doppeltes Feld: {spec.name}')
         names.add(spec.name)
         kind = 'boolean' if spec.kind == 'bool' else spec.kind
         unit = spec.unit.value if spec.unit else None
         minimum, maximum = spec.plausible or (None, None)
-        name = spec.name if spec.name in CANONICAL else f'{source.name}.{spec.name}'
-        if spec.name in CANONICAL:
-            expected_kind, expected_unit, minimum, maximum = CANONICAL[spec.name]
+        name = spec.name if spec.name in CATALOG else f'{source.name}.{spec.name}'
+        if spec.name in CATALOG:
+            expected_kind, expected_unit, minimum, maximum = CATALOG[spec.name]
             if kind != expected_kind:
                 raise ValueError(f'Unverträglicher Typ für {spec.name}')
             if unit != expected_unit and (
@@ -102,7 +118,7 @@ def merge_definitions(groups: Iterable[list[DetailDefinition]]) -> list[DetailDe
             keys = ('kind', 'unit', 'overridable', 'currency_required')
             if any(getattr(previous, key) != getattr(definition, key) for key in keys):
                 raise ValueError(f'Widersprüchliche Deklaration: {definition.name}')
-            if definition.name not in CANONICAL and (
+            if definition.name not in CATALOG and (
                 previous.label_en != definition.label_en or previous.label_de != definition.label_de
             ):
                 raise ValueError(f'Widersprüchliche Bedeutung: {definition.name}')
@@ -121,6 +137,7 @@ REASON_DETAIL_BELOW_MINIMUM = 'detail_below_minimum'  # dazu `params.minimum`
 REASON_DETAIL_ABOVE_MAXIMUM = 'detail_above_maximum'  # dazu `params.maximum`
 REASON_DETAIL_BOOLEAN_REQUIRED = 'detail_boolean_required'
 REASON_DETAIL_TEXT_REQUIRED = 'detail_text_required'  # dazu `params.max_length`
+REASON_DETAIL_WEIGHTS_REQUIRED = 'detail_weights_required'
 REASON_DETAIL_CURRENCY_CODE_REQUIRED = 'detail_currency_code_required'
 REASON_DETAIL_CURRENCY_REQUIRED = 'detail_currency_required'
 REASON_DETAIL_CURRENCY_NOT_ALLOWED = 'detail_currency_not_allowed'
@@ -175,8 +192,20 @@ def _bound_text(bound: float) -> str:
     return str(int(bound)) if float(bound).is_integer() else str(bound)
 
 
+def _largest_first(definition: DetailDefinition, entry: DetailInput) -> DetailInput:
+    """Eine brauchbare Gewichtung, der größte Anteil zuerst."""
+    if weights_problem(entry.value):
+        raise DetailValueError(REASON_DETAIL_WEIGHTS_REQUIRED, definition.name)
+    ordered = sorted(entry.value, key=lambda share: share.percentage, reverse=True)
+    return entry.model_copy(update={'value': ordered})
+
+
 def validate_input(definition: DetailDefinition, entry: DetailInput) -> DetailInput:
-    """Prüft manuelle Werte und normalisierte Quellenwerte ohne Typkoercion."""
+    """Prüft manuelle Werte und normalisierte Quellenwerte ohne Typkoercion.
+
+    Returns:
+        Die Eingabe in der Form, in der sie gespeichert wird.
+    """
     value = entry.value
     if value is None:
         return DetailInput(value=None)
@@ -185,6 +214,8 @@ def validate_input(definition: DetailDefinition, entry: DetailInput) -> DetailIn
     elif definition.kind == 'boolean':
         if type(value) is not bool:
             raise DetailValueError(REASON_DETAIL_BOOLEAN_REQUIRED, definition.name)
+    elif definition.kind == 'weights':
+        entry = _largest_first(definition, entry)
     elif not isinstance(value, str) or not value.strip() or len(value) > TEXT_MAX_LENGTH:
         raise DetailValueError(
             REASON_DETAIL_TEXT_REQUIRED, definition.name, max_length=str(TEXT_MAX_LENGTH)
@@ -198,12 +229,18 @@ def validate_input(definition: DetailDefinition, entry: DetailInput) -> DetailIn
     return entry
 
 
-def merge_value(provider: dict | None, manual: dict | None, unit: str | None) -> DetailValue:
-    """Quellenwert gewinnt; False und 0 sind Werte, keine Lücken."""
+def merge_value(
+    provider: dict | None, manual: dict | None, unit: str | None, *, manual_first: bool = False
+) -> DetailValue:
+    """Quellenwert gewinnt; False und 0 sind Werte, keine Lücken.
+
+    Bei einer Gewichtung gewinnt der manuelle Wert (`manual_first`): Die Quelle
+    nennt nur die größten Anteile, eine eigene Liste ersetzt sie bewusst.
+    """
     provider = provider or {}
     manual = manual or {}
-    has_provider = provider.get('value') is not None
     has_manual = manual.get('value') is not None
+    has_provider = provider.get('value') is not None and not (manual_first and has_manual)
     effective = provider if has_provider else manual
     return DetailValue(
         value=effective.get('value'), currency=effective.get('currency'), unit=unit,

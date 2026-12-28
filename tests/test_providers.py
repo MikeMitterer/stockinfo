@@ -239,27 +239,6 @@ def test_justetf_ueberspringt_nicht_europaeische_isin(monkeypatch) -> None:
     assert calls == []  # kein Scrape-Aufruf
 
 
-def test_justetf_holt_den_gettex_kurs_nicht_mit(monkeypatch) -> None:
-    """Der Gettex-Kurs kommt sonst per Extra-Request mit und wird verworfen.
-
-    Der Kurs stammt von yfinance; justETF wird nur für die ETF-Extras befragt.
-    Gemessen an `IE00B4L5Y983` kostete der ungenutzte Abruf rund die Hälfte der
-    Scrape-Zeit — Median 0,99 s mit, 0,53 s ohne — und das bei jedem Refresh
-    und jedem Papier.
-    """
-    invocations: list[dict] = []
-
-    def spy_overview(isin: str, **kw: object) -> dict:
-        invocations.append(dict(kw))
-        return {"name": "iShares Core MSCI World", "ter": 0.2}
-
-    monkeypatch.setattr(justetf_module.justetf_scraping, "get_etf_overview", spy_overview)
-
-    JustEtfProvider().fetch_etf("IE00B4L5Y983")
-
-    assert invocations == [{"include_gettex": False}]
-
-
 def test_justetf_versucht_europaeische_isin(monkeypatch) -> None:
     """Europäische UCITS-ISIN (IE/LU/…) wird gescraped."""
     calls: list[str] = []

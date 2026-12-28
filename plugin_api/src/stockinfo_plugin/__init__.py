@@ -58,6 +58,7 @@ from stockinfo_plugin.types import (
     Unavailable,
     Unit,
     Unsupported,
+    Weight,
     convert,
     isin_of,
 )
@@ -99,6 +100,7 @@ __all__ = [
     "Unavailable",
     "Unit",
     "Unsupported",
+    "Weight",
     "convert",
     "isin_of",
 ]

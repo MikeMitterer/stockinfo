@@ -30,11 +30,16 @@ from dataclasses import fields
 from datetime import date
 
 import structlog
-from stockinfo_plugin.invariants import identity_problem, resolution_problem
+from stockinfo_plugin.invariants import (
+    identity_problem,
+    resolution_problem,
+    weights_problem,
+)
 from stockinfo_plugin.sources import Source
 from stockinfo_plugin.types import (
     DailyRequest,
     DailySeries,
+    FieldSpec,
     FxRate,
     FxRequest,
     Identity,
@@ -44,6 +49,7 @@ from stockinfo_plugin.types import (
     PairIdentity,
     Quote,
     QuoteRequest,
+    Reading,
     Resolved,
     ResolveRequest,
     Unavailable,
@@ -52,8 +58,8 @@ from stockinfo_plugin.types import (
     convert,
 )
 
-from app.detail_models import DetailInput
-from app.details import definitions_for, validate_input
+from app.detail_models import DetailDefinition, DetailInput
+from app.details import CANONICAL, definitions_for, validate_input
 from app.error_text import error_text
 from app.exchanges import EXCHANGES, exchange_name, pair_symbol, provider_alias
 from app.providers.base import (
@@ -582,34 +588,53 @@ class MetadataAdapter(_Adapter):
             definition = definitions.get(reading.field)
             if definition is None:
                 continue
-            declared = self._source.declared(reading.field)
-            value = reading.value
-            given = reading.unit or declared.unit
-            plausible_value = value
-            if value is not None and given and declared.unit and given != declared.unit:
-                if type(value) not in (int, float):
-                    continue
-                plausible_value = convert(value, given, declared.unit)
-                if plausible_value is None:
-                    continue
-            if not declared.is_plausible(plausible_value):
-                continue
-            if definition.unit and given and value is not None:
-                if type(value) not in (int, float):
-                    continue
-                value = convert(value, given, Unit(definition.unit))
-                if value is None:
-                    continue
-            try:
-                entry = validate_input(definition, DetailInput(value=value, currency=reading.currency))
-            except ValueError:
+            entry = _normalized(reading, self._source.declared(reading.field), definition)
+            if entry is None:
                 continue
             normalized[definition.name] = entry.model_dump()
-            if definition.name in {field.name for field in fields(EtfDetails)}:
+            if reading.as_of is not None:
+                normalized[definition.name]["as_of"] = reading.as_of.isoformat()
+            if definition.name in _METRIC_FIELDS:
                 values[definition.name] = entry.value
         values["source"] = self.name
         values["detail_readings"] = {self.name: normalized}
         return EtfDetails(**values)
+
+
+_METRIC_FIELDS = frozenset(CANONICAL) & {field.name for field in fields(EtfDetails)}
+"""Kennzahlen, die `EtfDetails` für die bestehenden Aufrufer zusätzlich trägt."""
+
+
+def _normalized(
+    reading: Reading, declared: FieldSpec, definition: DetailDefinition
+) -> DetailInput | None:
+    """Ein Messwert in der Einheit des Katalogs, oder ``None``, wenn er nicht taugt."""
+    value = reading.value
+    if definition.kind == "weights" and not weights_problem(value):
+        value = [{"name": share.name, "percentage": share.percentage} for share in value]
+    elif value is not None:
+        value = _in_catalog_unit(value, reading.unit or declared.unit, declared, definition)
+        if value is None:
+            return None
+    try:
+        return validate_input(definition, DetailInput(value=value, currency=reading.currency))
+    except ValueError:
+        return None
+
+
+def _in_catalog_unit(
+    value: object, given: Unit | None, declared: FieldSpec, definition: DetailDefinition
+) -> object | None:
+    """Prüft die Plausibilität in der Einheit der Quelle und rechnet dann um."""
+    is_number = type(value) in (int, float)
+    if given and not is_number and (definition.unit or (declared.unit and given != declared.unit)):
+        return None
+    plausible_value = convert(value, given, declared.unit) if is_number else value
+    if plausible_value is None or not declared.is_plausible(plausible_value):
+        return None
+    if definition.unit and is_number:
+        return convert(value, given, Unit(definition.unit))
+    return value
 
 
 def _mic_for_exchange(exchange: str | None) -> str | None:

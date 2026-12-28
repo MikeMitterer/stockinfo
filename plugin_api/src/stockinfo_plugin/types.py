@@ -484,6 +484,23 @@ MONEY_UNITS: frozenset[Unit] = frozenset({Unit.ABSOLUTE, Unit.MILLIONS})
 
 
 @dataclass(frozen=True)
+class Weight:
+    """Ein Anteil in einer Gewichtung, etwa ein Land in einem Fonds.
+
+    Eine Gewichtung (``FieldSpec.kind == "weights"``) ist ein Tupel davon. Sie
+    muss nicht vollständig sein: Was zu 100 Prozent fehlt, führt die Quelle
+    nicht einzeln auf. Ein Sammelposten wie „Other" gehört deshalb nicht hinein.
+
+    Attributes:
+        name: Was gewichtet wird, in der Schreibweise der Quelle.
+        percentage: Der Anteil in Prozent, größer als 0 und höchstens 100.
+    """
+
+    name: str
+    percentage: float
+
+
+@dataclass(frozen=True)
 class Reading:
     """Was eine Quelle zu genau einem Feld sagt — samt Einheit und Herkunft.
 
@@ -493,7 +510,7 @@ class Reading:
     """
 
     field: str
-    value: float | str | bool | None
+    value: float | str | bool | tuple[Weight, ...] | None
     unit: Unit | None = None
     source: str = ""
     currency: str | None = None
@@ -503,10 +520,16 @@ class Reading:
     Ein Fondsvolumen von 2.289.978.572.800 sagt nichts, solange nicht dabeisteht,
     ob es USD oder CAD sind. Bei allen anderen Einheiten bleibt das Feld leer.
     """
+    as_of: date | None = None
+    """Stichtag des Werts, wenn die Quelle einen nennt. Ohne ihn gilt der
+    Zeitpunkt des Abrufs."""
 
 
-FieldKind = Literal["number", "text", "boolean"]
-"""Bedienart eines Feldes — bestimmt, womit die Oberfläche es bearbeitet."""
+FieldKind = Literal["number", "text", "boolean", "weights"]
+"""Bedienart eines Feldes — bestimmt, womit die Oberfläche es bearbeitet.
+
+``weights`` ist eine Gewichtung: ein Tupel aus `Weight`, immer in Prozent.
+"""
 
 # Umrechnungsfaktoren auf eine gemeinsame Basis je Dimension. Einheiten
 # verschiedener Dimensionen lassen sich nicht ineinander überführen — ein

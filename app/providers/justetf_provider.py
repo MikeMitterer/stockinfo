@@ -7,10 +7,13 @@ ETF-Extras.
 
 import re
 from dataclasses import fields
+from datetime import date, datetime
 from typing import Any
 
 import justetf_scraping
 import structlog
+from stockinfo_plugin.invariants import weights_problem
+from stockinfo_plugin.types import Weight
 
 from app.providers.base import EtfDetails
 
@@ -100,7 +103,11 @@ def is_european_listing(
 
 
 # Felder von `EtfDetails`, die die Antwort beschreiben, aber keine Kennzahl sind.
-_NOT_METRICS = frozenset({"detail_readings", "name", "source"})
+_NOT_METRICS = frozenset({"detail_readings", "holdings_date", "name", "source"})
+
+# So nennt justETF den Rest einer Gewichtung. Er ist kein Land und kein Sektor
+# und ergibt sich aus der Differenz zu 100 Prozent.
+_REMAINDER = "Other"
 
 
 def _has_metrics(details: EtfDetails) -> bool:
@@ -190,7 +197,13 @@ class JustEtfProvider:
             # wird hier verworfen — der Kurs kommt von yfinance. Gemessen an
             # IE00B4L5Y983 kostete er rund die Hälfte der Scrape-Zeit
             # (Median 0,99 s mit, 0,53 s ohne), und das bei jedem Refresh.
-            overview = justetf_scraping.get_etf_overview(isin, include_gettex=False)
+            #
+            # Ebenso ohne die vollständigen Länder- und Sektorlisten: Sie
+            # kosten zwei weitere Abrufe je ETF. Die Profilseite nennt schon
+            # die größten Anteile (T-98, Frage q-25).
+            overview = justetf_scraping.get_etf_overview(
+                isin, include_gettex=False, expand_allocations=False
+            )
         except Exception as exc:
             logger.warning("justetf_fetch_failed", isin=isin, error=str(exc))
             return None
@@ -211,6 +224,9 @@ class JustEtfProvider:
             name=overview.get("name"),
             volatility=self._as_float(overview.get("volatility_1y")),
             accumulating=self._as_accumulating(overview.get("distribution_policy")),
+            countries=self._as_weights(overview.get("countries")),
+            sectors=self._as_weights(overview.get("sectors")),
+            holdings_date=self._as_date(overview.get("holdings_date")),
             source="yfinance+justetf",
         )
         if not _has_metrics(details):
@@ -245,6 +261,27 @@ class JustEtfProvider:
         if not isinstance(policy, str):
             return None
         return _DISTRIBUTION_POLICIES.get(policy.strip().lower())
+
+    @staticmethod
+    def _as_weights(items: Any) -> tuple[Weight, ...] | None:
+        """Die genannten Anteile ohne den Rest; ``None``, wenn keine brauchbaren da sind."""
+        try:
+            weights = tuple(
+                Weight(name=item["name"], percentage=item["percentage"])
+                for item in items or ()
+                if item["name"] != _REMAINDER
+            )
+        except (KeyError, TypeError):
+            return None
+        return None if weights_problem(weights) else weights
+
+    @staticmethod
+    def _as_date(value: Any) -> date | None:
+        """Der Stichtag der Bestände; justETF schreibt ihn als ``30/10/2026``."""
+        try:
+            return datetime.strptime(value, "%d/%m/%Y").date()
+        except (TypeError, ValueError):
+            return None
 
     @staticmethod
     def _as_float(value: Any) -> float | None:

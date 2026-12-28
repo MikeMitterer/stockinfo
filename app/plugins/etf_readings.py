@@ -36,6 +36,7 @@ def etf_readings(
             unit=spec.unit,
             source=source,
             currency=money_currency if spec.unit in MONEY_UNITS else None,
+            as_of=details.holdings_date if spec.kind == "weights" else None,
         )
         for spec in fields
         if getattr(details, spec.name, None) is not None

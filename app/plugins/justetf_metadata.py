@@ -92,6 +92,22 @@ FIELDS: tuple[FieldSpec, ...] = (
         label_en="Accumulating",
         label_de="Thesaurierend",
     ),
+    FieldSpec(
+        "countries",
+        kind="weights",
+        unit=Unit.PERCENT,
+        label_en="Countries",
+        label_de="Länder",
+        instrument_types=frozenset({"etf"}),
+    ),
+    FieldSpec(
+        "sectors",
+        kind="weights",
+        unit=Unit.PERCENT,
+        label_en="Sectors",
+        label_de="Sektoren",
+        instrument_types=frozenset({"etf"}),
+    ),
 )
 
 
