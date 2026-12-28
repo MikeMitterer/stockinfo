@@ -127,7 +127,8 @@ def read(session: Session, row: dict, *, effective: bool = False) -> dict:
         candidates.sort(key=lambda entry: sources.index(entry['source']) if entry['source'] in sources else len(sources))
         provider = next((entry for entry in candidates if entry['value'] is not None), None)
         unit = definition.unit if definition else CANONICAL.get(field, (None, None))[1]
-        value = merge_value(provider, manual.get(field), unit)
+        is_weights = definition is not None and definition.kind == 'weights'
+        value = merge_value(provider, manual.get(field), unit, manual_first=is_weights)
         if field in applicable:
             details[field] = value.model_dump()
         if field in CANONICAL:

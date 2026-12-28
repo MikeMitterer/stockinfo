@@ -759,6 +759,29 @@ try {
       await row(page, key).locator('td.caret-col button').click()
       await settle(page)
     }
+    // Länder und Sektoren: übersetzte Namen, der Rest auf 100 Prozent und der
+    // eigene Stand der Bestände, je Sprache.
+    const weightings = {
+      'en-GB': [
+        'Countries\nAs of Jul 31, 2026\nUnited States\n70.50 %\nJapan\n5.70 %\nUnited Kingdom\n3.60 %\nCanada\n3.20 %\nOther\n17.00 %',
+        'Sectors\nAs of Jul 31, 2026\nTechnology\n34.90 %\nFinance\n16.40 %\nConsumer non-cyclicals\n10.80 %\nHealthcare\n9.60 %\nOther\n28.30 %',
+      ],
+      'de-DE': [
+        'Länder\nStand: 31.07.2026\nUSA\n70,50 %\nJapan\n5,70 %\nVereinigtes Königreich\n3,60 %\nKanada\n3,20 %\nÜbrige\n17,00 %',
+        'Sektoren\nStand: 31.07.2026\nTechnologie\n34,90 %\nFinanzen\n16,40 %\nNichtzyklischer Konsum\n10,80 %\nGesundheit\n9,60 %\nÜbrige\n28,30 %',
+      ],
+    }
+    for (const [locale, expected] of Object.entries(weightings)) {
+      const localized = await ctx.page('/', { locale })
+      await row(localized, 'EUNL.DE').locator('td.caret-col button').click()
+      await settle(localized)
+      const shown = await localized.locator('.weights').allInnerTexts()
+      check(JSON.stringify(shown.map((text) => text.replace(/\n+/g, '\n'))) === JSON.stringify(expected),
+        `${locale}: Gewichtungen „${shown.join(' || ').replace(/\n+/g, ' | ')}“`)
+      await localized.locator('.weights').first().scrollIntoViewIfNeeded()
+      await ctx.shot(localized, `weights-${locale.slice(0, 2)}`)
+      await localized.context().close()
+    }
   })
 
   await way('W5', 'Kursverlauf', {}, async (ctx) => {
@@ -1281,6 +1304,14 @@ try {
         await settle(page)
         check(await page.locator('.drilldown').count() > 0, 'Details öffnen sich in der schmalen Ansicht nicht')
         await ctx.shot(page, 'assets-details')
+        const etf = page.locator('.icard', { hasText: 'EUNL.DE' })
+        await etf.getByRole('button', { name: /more/ }).click()
+        await settle(page)
+        const weights = etf.locator('.weights')
+        check(await weights.count() === 2, 'Länder und Sektoren fehlen in der schmalen Ansicht')
+        await weights.last().scrollIntoViewIfNeeded()
+        await ctx.shot(page, 'assets-weights')
+        await checkNoSidewaysScroll(page, 'Länder und Sektoren')
         await page.locator('.icard__head').first().click()
         await settle(page)
         const last = await page.locator('.chart-dock').getByRole('button', { name: 'Max' }).boundingBox()

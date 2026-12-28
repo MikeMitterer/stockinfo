@@ -55,8 +55,10 @@ price history of the selected row is docked at the bottom._
 - **Fund and stock metrics** – volume and 1-year volatility; for ETFs also
   TER, provider, replication, fund size, domicile, fund currency and
   distribution policy.
+- **Countries and sectors** – the largest shares of an ETF with their reporting
+  date, in the detail area and in the API.
 - **[Your own values](#your-own-values)** – fill in what no source provides;
-  a source value always takes precedence.
+  a source value takes precedence.
 - **Assets page** – sortable columns, links to each instrument's profile on
   extraETF and Yahoo Finance, and the JSON answer of each request to copy.
 - **Exchange rates** – the **FX** page and `GET /fx` convert between
@@ -79,6 +81,10 @@ source value; it applies again as soon as the source stops providing one.
 This is the intended route for TER and fund size of ETFs outside Europe,
 which no free source states reliably.
 
+Countries and sectors work the other way round: your own list replaces the
+source's until you remove it. It is set through the
+[API](docs/rest-core-contract.md#länder--und-sektorgewichtung).
+
 ![Detail area](unraid/screenshots/detail-area.png)
 
 [↑ Contents](#contents)
@@ -90,7 +96,7 @@ The default setup uses these free sources:
 | Source | Used for |
 |---|---|
 | **Yahoo Finance** | prices, currency, volume, name and daily closes for stocks, ETFs and indices; fund provider for ETFs outside Europe |
-| **justETF** | metrics of European (UCITS) ETFs: TER, provider, replication, fund size in millions of EUR, 1-year volatility, distribution policy |
+| **justETF** | metrics of European (UCITS) ETFs: TER, provider, replication, fund size in millions of EUR, 1-year volatility, distribution policy, largest countries and sectors |
 | **OpenFIGI** | finds the listing of an ISIN at your preferred exchange |
 | **Yahoo search** | fallback when OpenFIGI cannot resolve an instrument |
 

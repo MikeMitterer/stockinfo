@@ -50,6 +50,7 @@ from stockinfo_plugin.invariants import (
     is_finite_price,
     isin_check_digit_is_valid,
     resolution_problem,
+    weights_problem,
 )
 from stockinfo_plugin.sources import roles_of
 from stockinfo_plugin.types import (
@@ -602,6 +603,10 @@ class MetadataContract(SourceContract):
         for reading in self._readings_for_responsible():
             spec = source.declared(reading.field)
             if spec is None or reading.value is None:
+                continue
+            if spec.kind == "weights":
+                problem = weights_problem(reading.value)
+                assert not problem, f"Feld '{reading.field}': {problem}"
                 continue
             allowed = expected_types.get(spec.kind)
             if allowed is None:

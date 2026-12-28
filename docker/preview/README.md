@@ -97,7 +97,7 @@ This is an alternative to the `docker run` example; Compose creates its own proj
 
 - Cached prices, automatic refreshes and historical price charts.
 
-- ETF metadata such as TER, provider and fund size (in millions of EUR) when the source supplies it.
+- ETF metadata such as TER, provider, fund size (in millions of EUR) and the largest countries and sectors when the source supplies it.
 
 - Manual values for metadata that the sources do not provide, in an expandable detail area per row:
 

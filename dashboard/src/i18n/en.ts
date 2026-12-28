@@ -20,6 +20,29 @@ export const en = {
     empty: 'No detail fields are declared for this instrument.',
     amountMillions: '{amount} million {currency}',
   },
+  weights: {
+    remainder: 'Other',
+    asOf: 'As of {date}',
+    ownAsOf: 'Your value from {date}',
+    emptyReason:
+      'No weighting is stored for this ETF. It is usually available only for ETFs ' +
+      'launched in Europe. Refresh the instrument to request it again.',
+  },
+  sectors: {
+    business_services: 'Business services',
+    consumer_cyclicals: 'Consumer cyclicals',
+    consumer_non_cyclicals: 'Consumer non-cyclicals',
+    consumer_services: 'Consumer services',
+    energy: 'Energy',
+    finance: 'Finance',
+    healthcare: 'Healthcare',
+    industrials: 'Industrials',
+    non_corporate: 'Non-corporate',
+    non_energy_materials: 'Non-energy materials',
+    technology: 'Technology',
+    telecommunication: 'Telecommunication',
+    utilities: 'Utilities',
+  },
   /*
    * Wortmarke in zwei Teilen: Farbig ist der Teil, der die App
    * unterscheidet — "Stock" teilen sich alle. Getrennt im Katalog und
@@ -429,6 +452,8 @@ export const en = {
       detail_above_maximum: '{field}: the value is above the maximum {maximum}.',
       detail_boolean_required: '{field}: yes or no is required here.',
       detail_text_required: '{field}: a non-empty text is required here (at most {max_length} characters).',
+      detail_weights_required:
+        '{field}: a list of unique names with shares above 0 percent is required here, at most 100 percent in total.',
       detail_currency_code_required: '{field}: a three-letter currency code is required here.',
       detail_currency_required: '{field}: the amount needs a currency.',
       detail_currency_not_allowed: '{field}: this field carries no currency.',

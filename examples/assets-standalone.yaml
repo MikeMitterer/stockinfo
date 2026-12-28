@@ -33,6 +33,18 @@ instruments:
       ter_bps: 20
       provider: iShares
       fund_domicile: Ireland
+      # Die größten Anteile in Prozent; was zu 100 fehlt, zeigt die App als „Übrige“.
+      countries:
+        - {name: United States, percentage: 70.5}
+        - {name: Japan, percentage: 5.7}
+        - {name: United Kingdom, percentage: 3.6}
+        - {name: Canada, percentage: 3.2}
+      sectors:
+        - {name: Technology, percentage: 34.9}
+        - {name: Finance, percentage: 16.4}
+        - {name: Consumer Non-Cyclicals, percentage: 10.8}
+        - {name: Healthcare, percentage: 9.6}
+      holdings_date: "2026-07-31"
 
   - id: apple-xetra
     identity:

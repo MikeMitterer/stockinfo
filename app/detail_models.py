@@ -15,6 +15,18 @@ from pydantic import (
 Scalar = StrictBool | StrictInt | StrictFloat | StrictStr
 
 
+class WeightShare(BaseModel):
+    """Ein Anteil in Prozent, etwa ein Land oder ein Sektor eines Fonds."""
+
+    model_config = ConfigDict(extra='forbid')
+    name: StrictStr
+    percentage: StrictInt | StrictFloat
+
+
+DetailContent = Scalar | list[WeightShare]
+"""Was ein Detailfeld tragen kann: einen Einzelwert oder eine Gewichtung."""
+
+
 class DetailScope(BaseModel):
     """Die deklarierte Anwendbarkeit einer Quelle, unabhängig von ihrer Gesundheit."""
 
@@ -27,7 +39,7 @@ class DetailDefinition(BaseModel):
     """Kanonische Feldbeschreibung für generische Konsumenten."""
 
     name: str
-    kind: Literal['number', 'text', 'boolean']
+    kind: Literal['number', 'text', 'boolean', 'weights']
     unit: str | None = None
     label_en: str
     label_de: str = ''
@@ -49,14 +61,14 @@ class DetailDefinition(BaseModel):
 class DetailValue(BaseModel):
     """Wirksamer Wert samt Herkunft und separat erhaltener manueller Eingabe."""
 
-    value: Scalar | None = None
+    value: DetailContent | None = None
     unit: str | None = None
     currency: str | None = None
     origin: Literal['provider', 'manual'] | None = None
     source: str | None = None
     as_of: str | None = None
     shadowed: bool = False
-    manual_value: Scalar | None = None
+    manual_value: DetailContent | None = None
     manual_currency: str | None = None
 
 
@@ -64,5 +76,5 @@ class DetailInput(BaseModel):
     """Eine manuelle Eingabe; null entfernt nur diesen manuellen Wert."""
 
     model_config = ConfigDict(extra='forbid')
-    value: Scalar | None
+    value: DetailContent | None
     currency: str | None = None

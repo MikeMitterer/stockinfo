@@ -6,6 +6,7 @@ API-Antwort zusammen. Protokolle ermöglichen austauschbare Implementierungen
 """
 
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Generic, Protocol, TypeVar
 
 from stockinfo_plugin.types import (
@@ -18,6 +19,7 @@ from stockinfo_plugin.types import (
     PairIdentity,
     Unavailable,
     Unsupported,
+    Weight,
 )
 
 PayloadT = TypeVar("PayloadT")
@@ -183,6 +185,10 @@ class EtfDetails:
     name: str | None = None
     volatility: float | None = None  # 1-Jahres-Volatilität in % (justETF)
     accumulating: bool | None = None  # Thesaurierend (True) vs. Ausschüttend (False)
+    # Die größten Anteile in Prozent. Was zu 100 fehlt, nennt die Quelle nicht einzeln.
+    countries: tuple[Weight, ...] | None = None
+    sectors: tuple[Weight, ...] | None = None
+    holdings_date: date | None = None  # Stichtag der beiden Gewichtungen
     # Woher dieser Stand kommt — die Quelle beschriftet sich selbst, statt dass
     # der aufrufende Service sie rät. Seit es mehr als eine ETF-Quelle gibt,
     # wäre ein fest verdrahtetes "yfinance+justetf" für die Hälfte der Papiere

@@ -23,6 +23,31 @@ export const de = {
     empty: 'Für dieses Instrument sind keine Detailfelder deklariert.',
     amountMillions: '{amount} Mio. {currency}',
   },
+  /** Länder- und Sektorgewichtung im Detailbereich. */
+  weights: {
+    remainder: 'Übrige',
+    asOf: 'Stand: {date}',
+    ownAsOf: 'Eigener Wert vom {date}',
+    emptyReason:
+      'Zu diesem ETF ist keine Gewichtung gespeichert. Meist gibt es sie nur für ETFs, ' +
+      'die in Europa aufgelegt sind. Aktualisiere das Papier, um sie neu abzufragen.',
+  },
+  /** Sektoren, wie die Quellen sie nennen; Unbekanntes erscheint unverändert. */
+  sectors: {
+    business_services: 'Unternehmensdienste',
+    consumer_cyclicals: 'Zyklischer Konsum',
+    consumer_non_cyclicals: 'Nichtzyklischer Konsum',
+    consumer_services: 'Verbraucherdienste',
+    energy: 'Energie',
+    finance: 'Finanzen',
+    healthcare: 'Gesundheit',
+    industrials: 'Industrie',
+    non_corporate: 'Keine Unternehmen',
+    non_energy_materials: 'Rohstoffe (ohne Energie)',
+    technology: 'Technologie',
+    telecommunication: 'Telekommunikation',
+    utilities: 'Versorger',
+  },
   /*
    * Wortmarke in zwei Teilen: Farbig ist der Teil, der die App
    * unterscheidet — "Stock" teilen sich alle. Getrennt im Katalog und
@@ -511,6 +536,8 @@ export const de = {
       detail_above_maximum: '{field}: Der Wert liegt über dem Maximum {maximum}.',
       detail_boolean_required: '{field}: Hier ist Ja oder Nein nötig.',
       detail_text_required: '{field}: Hier ist ein nicht leerer Text nötig (höchstens {max_length} Zeichen).',
+      detail_weights_required:
+        '{field}: Hier ist eine Liste aus eindeutigen Namen und Anteilen über 0 Prozent nötig, zusammen höchstens 100 Prozent.',
       detail_currency_code_required: '{field}: Hier ist ein dreistelliger Währungscode nötig.',
       detail_currency_required: '{field}: Der Betrag braucht eine Währung.',
       detail_currency_not_allowed: '{field}: Dieses Feld trägt keine Währung.',

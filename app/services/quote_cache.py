@@ -768,14 +768,15 @@ class CachedQuoteService:
             raise InstrumentNotFoundError(listing_id)
         definitions, _ = self._repository.detail_catalog()
         by_name = {definition.name: definition for definition in definitions}
+        accepted = {}
         for field, entry in values.items():
             definition = by_name.get(field)
             if definition is None or not definition.applies(instrument["type"], instrument["kind"]):
                 raise DetailValueError(REASON_DETAIL_NOT_DECLARED, field)
             if not definition.overridable:
                 raise DetailValueError(REASON_DETAIL_NOT_EDITABLE, field)
-            validate_input(definition, entry)
-        self._repository.set_detail_overrides(instrument["id"], values, datetime.now(timezone.utc).isoformat())
+            accepted[field] = validate_input(definition, entry)
+        self._repository.set_detail_overrides(instrument["id"], accepted, datetime.now(timezone.utc).isoformat())
         return self.get_instrument_summary(instrument["id"])["details"]
 
     def _require_instrument(self, symbol: str) -> dict:

@@ -330,6 +330,33 @@ def is_finite_price(value: object) -> bool:
     return is_finite_number(value) and value > 0  # type: ignore[operator]
 
 
+def weights_problem(weights: object) -> str:
+    """Was mit einer Gewichtung nicht stimmt — leer, wenn sie taugt.
+
+    Weniger als 100 Prozent sind erlaubt: Quellen nennen oft nur die größten
+    Anteile. Ein halber Prozentpunkt darüber gilt noch als Rundung.
+
+    Args:
+        weights: Liste oder Tupel aus Einträgen mit ``name`` und ``percentage``.
+
+    Returns:
+        Die Beanstandung als Satz, oder ``""``.
+    """
+    if not isinstance(weights, (list, tuple)) or not weights:
+        return "eine Gewichtung ist eine nicht leere Liste von Anteilen"
+    names = [getattr(entry, "name", None) for entry in weights]
+    percentages = [getattr(entry, "percentage", None) for entry in weights]
+    if not all(isinstance(name, str) and name.strip() for name in names):
+        return f"ein Anteil hat keinen Namen: {names!r}"
+    if len(set(names)) != len(names):
+        return f"ein Name steht doppelt: {names!r}"
+    if not all(is_finite_number(share) and 0 < share <= 100 for share in percentages):
+        return f"ein Anteil liegt nicht über 0 und höchstens bei 100: {percentages!r}"
+    if sum(percentages) > 100.5:
+        return f"die Anteile ergeben zusammen mehr als 100 Prozent: {sum(percentages)}"
+    return ""
+
+
 def has_timezone(moment: datetime | None) -> bool:
     """Trägt der Zeitpunkt einen **wirksamen** Zeitzonenbezug?
 

@@ -57,8 +57,10 @@ Kursverlauf der gewählten Zeile ist unten angedockt._
 - **Fonds- und Aktienkennzahlen** – Volumen und Ein-Jahres-Volatilität; bei
   ETFs außerdem TER, Anbieter, Replikation, Fondsgröße, Domizil,
   Fondswährung und Ertragsverwendung.
+- **Länder und Sektoren** – die größten Anteile eines ETF mit ihrem Stichtag,
+  im Detailbereich und in der API.
 - **[Eigene Werte](#eigene-werte)** – trag ein, was keine Quelle liefert; ein
-  Wert aus der Quelle hat immer Vorrang.
+  Wert aus der Quelle hat Vorrang.
 - **Seite Assets** – sortierbare Spalten, Links zum Profil jedes Instruments
   bei extraETF und Yahoo Finance und die JSON-Antwort jeder Abfrage zum
   Kopieren.
@@ -82,6 +84,10 @@ nie einen Wert aus der Quelle; er gilt wieder, sobald die Quelle keinen mehr
 liefert. Das ist der vorgesehene Weg für TER und Fondsgröße von ETFs
 außerhalb Europas, die keine freie Quelle verlässlich angibt.
 
+Bei Ländern und Sektoren ist es umgekehrt: Deine eigene Liste ersetzt die der
+Quelle, bis du sie entfernst. Du setzt sie über die
+[API](docs/rest-core-contract.md#länder--und-sektorgewichtung).
+
 ![Detailbereich](unraid/screenshots/detail-area.png)
 
 [↑ Übersicht](#übersicht)
@@ -93,7 +99,7 @@ Die Standardeinrichtung nutzt diese kostenlosen Quellen:
 | Quelle | Wofür |
 |---|---|
 | **Yahoo Finance** | Preise, Währung, Volumen, Name und Tagesschlusskurse für Aktien, ETFs und Indizes; Fondsanbieter für ETFs außerhalb Europas |
-| **justETF** | Kennzahlen europäischer (UCITS-)ETFs: TER, Anbieter, Replikation, Fondsgröße in Millionen EUR, Ein-Jahres-Volatilität, Ertragsverwendung |
+| **justETF** | Kennzahlen europäischer (UCITS-)ETFs: TER, Anbieter, Replikation, Fondsgröße in Millionen EUR, Ein-Jahres-Volatilität, Ertragsverwendung, größte Länder und Sektoren |
 | **OpenFIGI** | findet das Listing einer ISIN an deiner bevorzugten Börse |
 | **Yahoo-Suche** | Rückfallweg, wenn OpenFIGI ein Instrument nicht auflöst |
 

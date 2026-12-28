@@ -617,8 +617,9 @@ while the code still looks perfectly reasonable.
 
 A metadata source declares its fields through `FIELDS`. The host persists all
 valid declared readings, including fields that the dashboard has never seen.
-The eight existing metrics retain their canonical names; new keys are exposed
-as `<source.name>.<field.name>` (for example `risk-demo.score`). Incompatible
+The eight existing metrics and the weightings `countries` and `sectors` retain
+their canonical names; new keys are exposed as `<source.name>.<field.name>`
+(for example `risk-demo.score`). Incompatible
 canonical types or units cause the source to be rejected when its chain is built.
 
 ```python
@@ -637,6 +638,33 @@ one field; an empty subset makes it applicable to no instrument. This lets a
 source serve both funds and crypto without advertising fund fields for coins.
 `SUPPORTED_KINDS` also limits applicability. The dashboard uses the returned
 schema and instrument details to choose its fields and editors.
+
+### Weightings
+
+A field with `kind="weights"` carries a tuple of `Weight` entries, for example
+the countries of an ETF. Its unit is always `Unit.PERCENT`:
+
+```python
+FieldSpec("countries", kind="weights", unit=Unit.PERCENT,
+          label_en="Countries", label_de="Länder",
+          instrument_types=frozenset({"etf"}))
+
+Reading("countries", (Weight("United States", 70.5), Weight("Japan", 5.7)),
+        Unit.PERCENT, self.name, as_of=date(2026, 10, 30))
+```
+
+- Names must be unique, every share above 0 and the sum at most 100 percent
+  (0.5 points of rounding are tolerated). The host drops a reading that breaks
+  this and keeps the other readings.
+- List only shares you can name. The dashboard shows the rest up to 100 percent
+  as "Other".
+- Use English country names; the dashboard translates them. A name it does not
+  know appears unchanged.
+- `Reading.as_of` is optional and works for every field. Set it when the value
+  belongs to an earlier date than the request; otherwise the host uses the time
+  of the request.
+
+### Reading and overriding values
 
 `GET /fields` returns the configured, validated detail schema, including
 `name`, `kind`, `unit`, labels, `overridable`, `sources`, `scopes`, numeric bounds
@@ -676,5 +704,7 @@ value. The server rejects unknown, inapplicable and read-only fields with
 HTTP 422 and validates the entire patch before writing. Absolute amounts
 require a three-letter uppercase currency code. Provider values take
 precedence; a retained manual value is reported as shadowed when applicable.
+Weightings are the exception: a manual list replaces the source's list until it
+is removed.
 
 [↑ Contents](#contents)

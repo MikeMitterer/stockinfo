@@ -616,7 +616,8 @@ class QuoteRepository:
         """Schreibt einen bereits validierten Patch atomar."""
         with self._session(write=True) as session:
             for field, entry in values.items():
-                detail_store.put_manual(session, instrument_id, field, entry.value, entry.currency, updated_at)
+                content = entry.model_dump()
+                detail_store.put_manual(session, instrument_id, field, content["value"], content["currency"], updated_at)
 
     def detail_generation(self) -> str:
         """Bleibt über Neustarts erhalten und reist mit Sicherungen mit."""
@@ -757,7 +758,7 @@ class QuoteRepository:
                 ))
                 for field, entry in readings.items():
                     detail_store.put_provider(session, saved.instrument_id, field,
-                        {**entry, 'source': source, 'as_of': response.fetched_at})
+                        {'as_of': response.fetched_at, **entry, 'source': source})
             # Alte Provider und berechnete Kennzahlen benutzen denselben Speicher.
             declared = {field for readings in response.detail_readings.values() for field in readings}
             for field in self._writable_fields(response):

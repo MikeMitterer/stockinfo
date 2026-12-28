@@ -56,6 +56,15 @@ Format::
         name: MSCI World
         instrument_type: index
         price: {value: 1010, currency: USD, as_of: "2026-08-27T17:30:00+02:00"}
+      - id: world-etf
+        identity: {kind: listed, isin: IE00B4L5Y983, ticker: EUNL, mic: XETR}
+        name: iShares Core MSCI World UCITS ETF
+        instrument_type: etf
+        metadata:
+          ter_bps: 20
+          countries: [{name: United States, percentage: 70.5}, {name: Japan, percentage: 5.7}]
+          sectors: [{name: Technology, percentage: 34.9}]
+          holdings_date: "2026-08-27"
     fx_rates:
       - {base: CAD, quote: EUR, rate: 0.6412, as_of: "2026-08-27T17:30:00+02:00"}
 
@@ -102,6 +111,7 @@ from stockinfo_plugin import (
     ResolveRequest,
     Unavailable,
     Unit,
+    Weight,
     isin_of,
 )
 from stockinfo_plugin.invariants import (
@@ -109,6 +119,7 @@ from stockinfo_plugin.invariants import (
     has_timezone,
     identity_problem,
     is_finite_number,
+    weights_problem,
 )
 
 logger = logging.getLogger(__name__)
@@ -545,6 +556,9 @@ class _Catalogue:
             )
             if spec is None:
                 continue
+            if spec.kind == "weights":
+                _as_weights(metadata[key], f"{where}.metadata.{key}")
+                continue
             if spec.kind != "number":
                 _require_text(metadata[key], f"{where}.metadata.{key}")
                 continue
@@ -553,6 +567,8 @@ class _Catalogue:
                 f"{where}.metadata.{key}",
                 bounds=spec.plausible or None,
             )
+        if "holdings_date" in metadata:
+            _as_date(metadata["holdings_date"], f"{where}.metadata.holdings_date")
 
     @staticmethod
     def _check_closes(closes: list[dict], where: str) -> None:
@@ -633,6 +649,23 @@ def _closes(entry: dict) -> list[dict]:
     """Die gepflegten Schlusskurse eines Eintrags, aufsteigend nach Datum."""
     history = entry.get("history") or {}
     return sorted(history.get("closes") or [], key=lambda close: str(close["date"]))
+
+
+def _as_weights(value: object, where: str) -> tuple[Weight, ...]:
+    """Eine Gewichtung aus der Datei — Einträge mit `name` und `percentage`.
+
+    Raises:
+        FileProblem: Die Liste ist leer, ein Anteil unbrauchbar oder die Summe
+            größer als 100 Prozent.
+    """
+    weights = tuple(
+        Weight(name=entry.get("name"), percentage=entry.get("percentage"))
+        for entry in _require_list(value, where)
+    )
+    problem = weights_problem(weights)
+    if problem:
+        raise FileProblem(f"{where}: {problem}")
+    return weights
 
 
 def _as_date(value: object, where: str = "") -> date:
@@ -723,6 +756,20 @@ class YamlFileSource(
             label_en="Fund domicile",
             label_de="Fondsdomizil",
         ),
+        FieldSpec(
+            "countries",
+            kind="weights", instrument_types=frozenset({"etf"}),
+            unit=Unit.PERCENT,
+            label_en="Countries",
+            label_de="Länder",
+        ),
+        FieldSpec(
+            "sectors",
+            kind="weights", instrument_types=frozenset({"etf"}),
+            unit=Unit.PERCENT,
+            label_en="Sectors",
+            label_de="Sektoren",
+        ),
     )
 
     # Schlüssel in der Datei → Feldname im Vertrag. Die Namen unterscheiden sich
@@ -734,6 +781,8 @@ class YamlFileSource(
         ("ter_bps", "ter"),
         ("provider", "provider"),
         ("fund_domicile", "fund_domicile"),
+        ("countries", "countries"),
+        ("sectors", "sectors"),
     )
 
     cacheable = False
@@ -1017,12 +1066,19 @@ class YamlFileSource(
                 continue
             value = metadata[key]
             spec = self.declared(field)
+            as_of = None
+            if spec and spec.kind == "number":
+                value = float(value)
+            elif spec and spec.kind == "weights":
+                value = _as_weights(value, key)
+                as_of = _as_date(metadata["holdings_date"]) if "holdings_date" in metadata else None
             readings.append(
                 Reading(
                     field=field,
-                    value=float(value) if spec and spec.kind == "number" else value,
+                    value=value,
                     unit=spec.unit if spec else None,
                     source=self.name,
+                    as_of=as_of,
                 )
             )
         return readings
