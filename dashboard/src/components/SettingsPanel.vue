@@ -62,8 +62,6 @@ const languages = computed(() => LOCALES.map((value) => ({ value, label: t(`lang
 
 <template>
   <section class="settings">
-    <h2 class="settings__title">{{ t('settings.title') }}</h2>
-
     <!-- „About“ steht abgesetzt: Es stellt nichts ein. -->
     <UxSettingsTabs
       :tab="tab"
@@ -122,13 +120,6 @@ const languages = computed(() => LOCALES.map((value) => ({ value, label: t(`lang
  */
 
 .settings {
-  &__title {
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    font-weight: 600;
-    margin: 0 0 1rem;
-  }
-
   &__hint {
     @include muted(0.85rem);
     max-width: 72ch;
