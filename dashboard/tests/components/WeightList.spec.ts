@@ -57,7 +57,7 @@ describe('Gewichtung im Detailbereich', () => {
     i18n.global.locale.value = 'de'
     const wrapper = mountWeights('countries', null, { origin: null, source: null, as_of: null })
     expect(wrapper.find('li').exists()).toBe(false)
-    expect(wrapper.html()).toContain('keine eingerichtete Quelle')
+    expect(wrapper.html()).toContain('keine Gewichtung gespeichert')
   })
 
   it('kennzeichnet einen eigenen Wert', () => {

@@ -29,8 +29,8 @@ export const de = {
     asOf: 'Stand: {date}',
     ownAsOf: 'Eigener Wert vom {date}',
     emptyReason:
-      'Für diesen ETF liefert keine eingerichtete Quelle eine Gewichtung. ' +
-      'Meist gibt es sie nur für ETFs, die in Europa aufgelegt sind.',
+      'Zu diesem ETF ist keine Gewichtung gespeichert. Meist gibt es sie nur für ETFs, ' +
+      'die in Europa aufgelegt sind. Aktualisiere das Papier, um sie neu abzufragen.',
   },
   /** Sektoren, wie die Quellen sie nennen; Unbekanntes erscheint unverändert. */
   sectors: {

@@ -25,8 +25,8 @@ export const en = {
     asOf: 'As of {date}',
     ownAsOf: 'Your value from {date}',
     emptyReason:
-      'None of the configured sources provides a weighting for this ETF. ' +
-      'It is usually available only for ETFs launched in Europe.',
+      'No weighting is stored for this ETF. It is usually available only for ETFs ' +
+      'launched in Europe. Refresh the instrument to request it again.',
   },
   sectors: {
     business_services: 'Business services',
