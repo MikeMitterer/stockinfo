@@ -25,6 +25,7 @@ from stockinfo_plugin import (
     ListedIdentity,
     QuoteRequest,
     ResolveRequest,
+    Weight,
 )
 from stockinfo_plugin.testing import (
     DailyContract,
@@ -204,6 +205,51 @@ instruments:
 
     assert (resolved.identity, resolved.instrument_type) == (identity, "index")
     assert (quote.price, quote.currency) == (1010, "USD")
+
+
+def _weighted_etf(tmp_path: Path, metadata: str) -> YamlFileSource:
+    path = tmp_path / "gewichtung.yaml"
+    path.write_text(
+        f"""version: 1
+instruments:
+  - id: world-etf
+    identity: {{kind: listed, isin: {_ETF}, ticker: EUNL, mic: XETR}}
+    name: iShares Core MSCI World UCITS ETF
+    instrument_type: etf
+    metadata: {{{metadata}}}
+""",
+        encoding="utf-8",
+    )
+    return YamlFileSource({"path": str(path)})
+
+
+@pytest.mark.parametrize(
+    ("suffix", "as_of"),
+    [('holdings_date: "2026-07-31"', date(2026, 7, 31)), ("ter_bps: 20", None)],
+    ids=["mit-stichtag", "ohne-stichtag"],
+)
+def test_die_datei_liefert_eine_gewichtung(tmp_path: Path, suffix: str, as_of: date | None) -> None:
+    source = _weighted_etf(tmp_path, "countries: [{name: Japan, percentage: 5.7}], " + suffix)
+
+    readings = {reading.field: reading for reading in source.fetch(ResolveRequest(isin=_ETF))}
+
+    assert readings["countries"].value == (Weight("Japan", 5.7),)
+    assert readings["countries"].as_of == as_of
+
+
+@pytest.mark.parametrize(
+    ("metadata", "place"),
+    [
+        ("countries: Japan", "metadata.countries"),
+        ("countries: [Japan]", "metadata.countries"),
+        ("sectors: [{name: Energy}]", "metadata.sectors"),
+        ("sectors: [{name: Energy, percentage: 60}, {name: Finance, percentage: 60}]", "metadata.sectors"),
+        ("holdings_date: gestern", "metadata.holdings_date"),
+    ],
+    ids=["text", "ohne-felder", "ohne-anteil", "ueber-100", "stichtag"],
+)
+def test_eine_unbrauchbare_gewichtung_nennt_ihre_stelle(tmp_path: Path, metadata: str, place: str) -> None:
+    assert place in _weighted_etf(tmp_path, metadata).configuration_problem()
 
 
 # Der Rumpf, an dem jede Grenze einzeln verbogen wird. Ein Mutant, der zwei

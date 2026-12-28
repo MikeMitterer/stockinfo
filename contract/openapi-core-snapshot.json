@@ -1,5 +1,5 @@
 {
-  "core_version": "6.0.0",
+  "core_version": "6.1.0",
   "paths": {
     "/fields": {
       "get": {
@@ -550,7 +550,8 @@
           "enum": [
             "number",
             "text",
-            "boolean"
+            "boolean",
+            "weights"
           ],
           "title": "Kind",
           "type": "string"
@@ -710,6 +711,12 @@
               "type": "string"
             },
             {
+              "items": {
+                "$ref": "#/components/schemas/WeightShare"
+              },
+              "type": "array"
+            },
+            {
               "type": "null"
             }
           ],
@@ -770,6 +777,12 @@
             },
             {
               "type": "string"
+            },
+            {
+              "items": {
+                "$ref": "#/components/schemas/WeightShare"
+              },
+              "type": "array"
             },
             {
               "type": "null"
@@ -1976,6 +1989,33 @@
         "type"
       ],
       "title": "ValidationError",
+      "type": "object"
+    },
+    "WeightShare": {
+      "additionalProperties": false,
+      "description": "Ein Anteil in Prozent, etwa ein Land oder ein Sektor eines Fonds.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "percentage": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Percentage"
+        }
+      },
+      "required": [
+        "name",
+        "percentage"
+      ],
+      "title": "WeightShare",
       "type": "object"
     }
   }

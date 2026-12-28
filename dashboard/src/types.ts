@@ -143,7 +143,7 @@ export function refOf(instrument: { identity: Identity; symbol: string }): Instr
 export interface InstrumentSummary {
   listing_id: string
   /** Immer gesetzt, notfalls leer (`InstrumentSummary.details` im Backend). */
-  details: Record<string, DetailValue>
+  details: Record<string, DetailValue | DetailValue<WeightShare[]>>
   identity: Identity
   symbol: string
   exchange: string | null
@@ -441,7 +441,7 @@ export interface BackupList {
 
 export interface DetailDefinition {
   name: string
-  kind: 'number' | 'text' | 'boolean'
+  kind: 'number' | 'text' | 'boolean' | 'weights'
   unit: string | null
   label_en: string
   label_de: string
@@ -454,15 +454,20 @@ export interface DetailInput {
   value: number | boolean | string | null
   currency?: string | null
 }
-export interface DetailValue {
-  value: DetailInput['value']
+/** Ein Anteil in Prozent, etwa ein Land oder ein Sektor eines ETF. */
+export interface WeightShare {
+  name: string
+  percentage: number
+}
+export interface DetailValue<Content = NonNullable<DetailInput['value']>> {
+  value: Content | null
   unit: string | null
   currency: string | null
   origin: 'provider' | 'manual' | null
   source: string | null
   as_of: string | null
   shadowed: boolean
-  manual_value: DetailInput['value']
+  manual_value: Content | null
   manual_currency: string | null
 }
 /**

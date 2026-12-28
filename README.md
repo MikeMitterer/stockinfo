@@ -55,6 +55,8 @@ price history of the selected row is docked at the bottom._
 - **Fund and stock metrics** – volume and 1-year volatility; for ETFs also
   TER, provider, replication, fund size, domicile, fund currency and
   distribution policy.
+- **Countries and sectors** – the largest shares of an ETF with their reporting
+  date, in the detail area and in the API.
 - **[Your own values](#your-own-values)** – fill in what no source provides;
   a source value always takes precedence.
 - **Assets page** – sortable columns, links to each instrument's profile on
@@ -90,7 +92,7 @@ The default setup uses these free sources:
 | Source | Used for |
 |---|---|
 | **Yahoo Finance** | prices, currency, volume, name and daily closes for stocks, ETFs and indices; fund provider for ETFs outside Europe |
-| **justETF** | metrics of European (UCITS) ETFs: TER, provider, replication, fund size in millions of EUR, 1-year volatility, distribution policy |
+| **justETF** | metrics of European (UCITS) ETFs: TER, provider, replication, fund size in millions of EUR, 1-year volatility, distribution policy, largest countries and sectors |
 | **OpenFIGI** | finds the listing of an ISIN at your preferred exchange |
 | **Yahoo search** | fallback when OpenFIGI cannot resolve an instrument |
 

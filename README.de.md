@@ -57,6 +57,8 @@ Kursverlauf der gewählten Zeile ist unten angedockt._
 - **Fonds- und Aktienkennzahlen** – Volumen und Ein-Jahres-Volatilität; bei
   ETFs außerdem TER, Anbieter, Replikation, Fondsgröße, Domizil,
   Fondswährung und Ertragsverwendung.
+- **Länder und Sektoren** – die größten Anteile eines ETF mit ihrem Stichtag,
+  im Detailbereich und in der API.
 - **[Eigene Werte](#eigene-werte)** – trag ein, was keine Quelle liefert; ein
   Wert aus der Quelle hat immer Vorrang.
 - **Seite Assets** – sortierbare Spalten, Links zum Profil jedes Instruments
@@ -93,7 +95,7 @@ Die Standardeinrichtung nutzt diese kostenlosen Quellen:
 | Quelle | Wofür |
 |---|---|
 | **Yahoo Finance** | Preise, Währung, Volumen, Name und Tagesschlusskurse für Aktien, ETFs und Indizes; Fondsanbieter für ETFs außerhalb Europas |
-| **justETF** | Kennzahlen europäischer (UCITS-)ETFs: TER, Anbieter, Replikation, Fondsgröße in Millionen EUR, Ein-Jahres-Volatilität, Ertragsverwendung |
+| **justETF** | Kennzahlen europäischer (UCITS-)ETFs: TER, Anbieter, Replikation, Fondsgröße in Millionen EUR, Ein-Jahres-Volatilität, Ertragsverwendung, größte Länder und Sektoren |
 | **OpenFIGI** | findet das Listing einer ISIN an deiner bevorzugten Börse |
 | **Yahoo-Suche** | Rückfallweg, wenn OpenFIGI ein Instrument nicht auflöst |
 

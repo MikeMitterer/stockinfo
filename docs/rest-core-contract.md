@@ -1,6 +1,6 @@
 # Der REST-Core von StockInfo — was zugesagt ist
 
-**Vertragsversion 6.0.0** · Stand 2026-12-28
+**Vertragsversion 6.1.0** · Stand 2026-12-28
 
 `GET /fields` liefert den Feldvertrag und das aktuelle Detailschema.
 `GET /instrument-types` liefert die Typen der konfigurierten Plugins.
@@ -246,7 +246,7 @@ Satz aus der ersten Fassung des Vertrags; ein Konsument liest `code`.
 | Devisen | `fx_pair_not_found` (`404`) · `fx_source_unavailable` (`502`) · `invalid_currency_code` (`422`) | `base`, `quote` |
 | Aufnahme und Symbolform (`400`) | `identifier_empty` · `identifier_unknown_form` · `symbol_without_exchange_suffix` · `unknown_exchange_suffix` · `non_canonical_ticker` · `ambiguous_exchange_suffix` · `exchange_not_covered` | — · `identifier` (Symbolform-Kennungen am Kursweg: `symbol`) · `mic` |
 | Bestand (Dashboard-Wege) | `instrument_not_stored` (`404`) · `listing_not_found` (`404`) · `isin_taken` (`409`) · `refresh_in_progress` (`409`) · `isin_or_symbol_required` (`422`) | `identifier` · `listing_id` · `isin` · — · — |
-| Detailwerte (`422`) | `detail_number_required` · `detail_below_minimum` · `detail_above_maximum` · `detail_boolean_required` · `detail_text_required` · `detail_currency_code_required` · `detail_currency_required` · `detail_currency_not_allowed` · `detail_not_declared` · `detail_not_editable` | `field`; dazu `minimum`, `maximum` bzw. `max_length` |
+| Detailwerte (`422`) | `detail_number_required` · `detail_below_minimum` · `detail_above_maximum` · `detail_boolean_required` · `detail_text_required` · `detail_weights_required` · `detail_currency_code_required` · `detail_currency_required` · `detail_currency_not_allowed` · `detail_not_declared` · `detail_not_editable` | `field`; dazu `minimum`, `maximum` bzw. `max_length` |
 | Vertrag und Umzug | `contract_unavailable` (`503`) · `migration_not_pending` (`409`) | — |
 | Sicherungen | `backup_not_found` (`404`) · `backup_incompatible` (`409`) · `backup_schema_too_new` (`422`) | `name`; dazu `reason` mit der Passungsursache |
 
@@ -292,7 +292,7 @@ anderer Origins freigegeben (`Access-Control-Expose-Headers`).
 | ein neuer Endpunkt | ein optionales Feld zum Pflichtfeld machen |
 | ein neuer Wert in `source` | die Bedeutung eines Feldes ändern |
 | ein neuer Wert in `type` | eine neue Form in `identity.kind` |
-| | einen Statuscode für einen bestehenden Fall austauschen |
+| ein neues Detailfeld mit neuem `kind` | einen Statuscode für einen bestehenden Fall austauschen |
 
 **Regel für den Konsumenten:** Unbekannte Felder werden ignoriert, nicht als
 Fehler behandelt. Nur so bleibt eine additive Erweiterung wirklich additiv.
@@ -306,6 +306,39 @@ Herkunft; `/fields` liefert die zugehörigen Felddefinitionen. Manuelle Werte
 werden mit `PATCH /instruments/by-id/{listing_id}/details` gepflegt.
 Die [Detailfeld-Anleitung](plugin-authors.md#open-detail-fields) beschreibt
 Quellenvorrang, Validierung und das Entfernen manueller Werte.
+
+Welche Form `value` hat, sagt `kind` der Felddefinition: eine Zahl, ein Text,
+ein Wahrheitswert oder bei `weights` eine Liste von Anteilen. Ein Konsument
+überspringt Felder, deren `kind` er nicht kennt.
+
+### Länder- und Sektorgewichtung
+
+ETFs tragen in `details` die Felder `countries` und `sectors`:
+
+```json
+"countries": {
+  "value": [
+    {"name": "United States", "percentage": 70.5},
+    {"name": "Japan", "percentage": 5.7}
+  ],
+  "unit": "percent",
+  "origin": "provider",
+  "source": "justetf",
+  "as_of": "2026-10-30"
+}
+```
+
+- **Nur die größten Anteile**, absteigend sortiert. Was zu 100 Prozent fehlt,
+  nennt die Quelle nicht einzeln; es steht nicht in der Liste.
+- **`name` ist der Name der Quelle**, bei justETF englisch. Einen Länder- oder
+  Sektorcode gibt es nicht.
+- **`as_of` ist der Stichtag der Bestände**, nicht der Zeitpunkt des Abrufs.
+  Nennt die Quelle keinen Stichtag, steht dort der Abruf.
+- **Ohne Angabe ist `value` `null`**, etwa bei ETFs aus den USA.
+- **Ein eigener Wert gilt vor der Quelle**, anders als bei den übrigen
+  Detailfeldern. Er kommt über denselben `PATCH`, ersetzt die ganze Liste und
+  steht dann mit `origin: "manual"` in `value`. `{"value": null}` entfernt ihn;
+  danach gilt wieder die Quelle.
 
 [↑ Übersicht](#übersicht)
 
@@ -324,7 +357,7 @@ Gekürzter Auszug; `core` und `endpoints` enthalten hier jeweils nur einen Eintr
 
 ```json
 {
-  "core_version": "6.0.0",
+  "core_version": "6.1.0",
   "core": { "quote": [ {"name": "price", "kind": "number", "required": true, "meaning": "Latest known price in the trading currency. Never guessed or converted."} ] },
   "endpoints": { "quote": [ {"path": "/quote/{isin}", "method": "GET", "query": []} ] },
   "generation_id": "550e8400-e29b-41d4-a716-446655440000",
@@ -436,9 +469,9 @@ so nicht.
 
 Die Dateiquelle `yaml-file` bedient alle fünf Rollen aus einer Datei: Auflösung,
 Kurs (`price`), Tagesreihe (`history`), Metadaten (`ter_bps`, `provider`,
-`fund_domicile`) und Devisenkurse (`fx_rates`). Sie kennt die Identitätsformen
-`listed`, `pair`, `isin_only` und `index` und die Gattungen `stock`, `etf`,
-`etc`, `fund`, `crypto`, `bond` und `index`. Das Format beschreiben die
+`fund_domicile`, `countries`, `sectors`) und Devisenkurse (`fx_rates`). Sie
+kennt die Identitätsformen `listed`, `pair`, `isin_only` und `index` und die
+Gattungen `stock`, `etf`, `etc`, `fund`, `crypto`, `bond` und `index`. Das Format beschreiben die
 Vorlage und der Kopf von [`plugin_api/examples/yaml_file.py`](../plugin_api/examples/yaml_file.py).
 
 - **Papiere anlegen** wie im Betrieb: `POST /instruments/intake` mit ISIN oder
@@ -449,7 +482,7 @@ Vorlage und der Kopf von [`plugin_api/examples/yaml_file.py`](../plugin_api/exam
 
 **Grenzen der Dateiquelle.** Ein Symbol und eine ISIN gehören genau einem
 Eintrag, dasselbe Symbol an zwei Börsen geht also nicht. Weitere Metadaten
-als die drei genannten kennt sie nicht. Für beides schreibt der Konsument eine
+als die genannten kennt sie nicht. Für beides schreibt der Konsument eine
 eigene Testquelle als Datei unter `plugins/` im Testordner und nennt ihren
 Namen in `sources.yaml`. Sie kann auch eigene Detailfelder deklarieren
 ([Open detail fields](plugin-authors.md#open-detail-fields)). Die Plugin-API

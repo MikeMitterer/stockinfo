@@ -112,8 +112,8 @@ project-scoped data volume.
 - Stock and ETF quotes by ISIN or symbol and exchange.
 - Indices such as the MSCI World and MSCI ACWI as a benchmark.
 - Cached prices, automatic refreshes and historical price charts.
-- ETF metadata such as TER, provider and fund size (in millions of EUR) when the
-  source supplies it.
+- ETF metadata such as TER, provider, fund size (in millions of EUR) and the
+  largest countries and sectors when the source supplies it.
 - Manual values for metadata that the sources do not provide, in an expandable
   detail area per row:
 
