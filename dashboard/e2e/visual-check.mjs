@@ -1321,6 +1321,11 @@ try {
       const refreshAll = page.getByRole('button', { name: 'Refresh all' })
       check(await refreshAll.isVisible() && !await refreshAll.getByText('Refresh all').isVisible(),
         `${view}: schmal bleibt vom Aktualisieren-Knopf nicht genau das benannte Symbol`)
+      const button = await refreshAll.boundingBox()
+      const icon = await refreshAll.locator('svg').boundingBox()
+      const left = icon.x - button.x
+      const right = button.x + button.width - icon.x - icon.width
+      check(Math.abs(left - right) < 0.5, `${view}: Symbol im Aktualisieren-Knopf sitzt nicht mittig (links ${left} px, rechts ${right} px)`)
       await checkNoSidewaysScroll(page, view)
       const name = view.replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')
       await ctx.shot(page, name)
@@ -1433,6 +1438,20 @@ try {
     check(await page.locator('tbody tr').count() === before, 'Übersicht ist nach der Erholung nicht vollständig')
     check((await page.locator('.ux-statusbar').innerText()).includes('Online'), 'Statuszeile meldet die Erholung nicht')
     await ctx.shot(page, 'recovered')
+
+    // Verborgener Tab: länger als ein Takt keine Prüfung, beim Zeigen sofort.
+    let healthRequests = 0
+    page.on('request', (request) => { if (request.url().endsWith('/health')) healthRequests += 1 })
+    const setVisibility = (value) => page.evaluate((visibility) => {
+      Object.defineProperty(document, 'visibilityState', { value: visibility, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, value)
+    await setVisibility('hidden')
+    await page.waitForTimeout(17000)
+    check(healthRequests === 0, `verborgener Tab fragt weiter: ${healthRequests} Prüfungen`)
+    await setVisibility('visible')
+    await page.waitForTimeout(1000)
+    check(healthRequests === 1, `beim Zeigen des Tabs liefen ${healthRequests} Prüfungen statt einer`)
   })
 
   // Nur mit DB_COPY und EXPECTED aus `scripts/compare_database_versions.py`
