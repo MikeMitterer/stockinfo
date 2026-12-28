@@ -10,6 +10,7 @@ from datetime import date
 from typing import Generic, Protocol, TypeVar
 
 from stockinfo_plugin.types import (
+    FxSeries,
     Identity,
     IndexIdentity,
     IsinOnlyIdentity,
@@ -366,6 +367,14 @@ class FxRateProvider(Protocol):
     """
 
     def fetch_fx_rate(self, base: str, quote: str) -> SourceAnswer[FxQuote]: ...
+
+
+class FxHistoryProvider(Protocol):
+    """Liefert alle früheren Wechselkurse eines Paars."""
+
+    name: str
+
+    def fetch_fx_history(self, base: str, quote: str) -> SourceAnswer[FxSeries]: ...
 
 
 class EtfEnricher(Protocol):

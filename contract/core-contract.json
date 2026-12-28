@@ -1,5 +1,5 @@
 {
-  "core_version": "6.1.1",
+  "core_version": "6.2.0",
   "details_version": 0,
   "generation": {
     "header": "StockInfo-Generation",
@@ -100,6 +100,19 @@
         ]
       }
     ],
+    "fx_history": [
+      {
+        "path": "/fx/history",
+        "method": "GET",
+        "query": [
+          "base",
+          "quote",
+          "interval",
+          "from",
+          "to"
+        ]
+      }
+    ],
     "instrument_types": [
       {
         "path": "/instrument-types",
@@ -118,8 +131,9 @@
   "contract_endpoints_note": "Endpunkte, die den Vertrag selbst ausliefern statt Kursdaten. Sie tragen kein Core-Modell, gehören aber in den Schnappschuss: Ein Konsument hängt auch an ihrer Form.",
   "query_notes": {
     "period": "Zeitfenster der Tagesreihe: '1w', '1m', '3m', '1y' oder 'max'. Vorgabe '1m'. Es gibt keine Stückzahlbegrenzung — wer weniger Punkte will, wählt ein kürzeres Fenster.",
-    "from": "Untere Grenze der Historie (einschließlich), ISO 8601.",
-    "to": "Obere Grenze der Historie (einschließlich), ISO 8601.",
+    "interval": "Schrittweite der Wechselkursreihe: 'month' (letzter Kurs je Monat, Vorgabe) oder 'day' (alle Kurse).",
+    "from": "Untere Grenze der Historie (einschließlich), ISO 8601. Bei /fx/history nur ein Datum ohne Uhrzeit.",
+    "to": "Obere Grenze der Historie (einschließlich), ISO 8601. Bei /fx/history nur ein Datum ohne Uhrzeit.",
     "limit": "Höchstzahl zurückgegebener Kurspunkte, 1 bis 1000, Vorgabe 100. Gilt nur für die Historie, nicht für die Tagesreihe.",
     "symbol": "Vollständiges Symbol inklusive Börsensuffix, z.B. 'EUNL.DE'.",
     "base": "Ausgangswährung des Wechselkurses.",
@@ -500,6 +514,80 @@
         "kind": "string",
         "required": false,
         "meaning": "Source of the exchange rate."
+      }
+    ],
+    "fx_history": [
+      {
+        "name": "base",
+        "kind": "string",
+        "required": true,
+        "meaning": "Base currency. 1 base = rate quote."
+      },
+      {
+        "name": "quote",
+        "kind": "string",
+        "required": true,
+        "meaning": "Quote currency."
+      },
+      {
+        "name": "interval",
+        "kind": "string",
+        "required": true,
+        "meaning": "'month': the last rate of each month. 'day': every rate."
+      },
+      {
+        "name": "source",
+        "kind": "string",
+        "required": false,
+        "meaning": "Source that delivered the series, as named in sources.yaml."
+      },
+      {
+        "name": "first_date",
+        "kind": "string",
+        "required": true,
+        "meaning": "First day of the whole series, regardless of the requested window."
+      },
+      {
+        "name": "last_date",
+        "kind": "string",
+        "required": true,
+        "meaning": "Last day of the whole series, regardless of the requested window."
+      },
+      {
+        "name": "segments",
+        "kind": "array",
+        "required": true,
+        "meaning": "Stretches of the whole series with the same provenance: first_date, last_date, origin (institution that set the rates, or null) and substitute_currency. A substitute_currency such as DEM marks a substitute series: that currency stands in for one of the pair, here for the euro before 1999. Null means genuine rates of the pair."
+      },
+      {
+        "name": "points",
+        "kind": "array",
+        "required": true,
+        "meaning": "Rates in the requested window in ascending order, each with date and rate. The date is the day the rate applied, not the end of the month. Days and months without a rate are left out, never filled."
+      },
+      {
+        "name": "missing_months",
+        "kind": "array",
+        "required": true,
+        "meaning": "Months (YYYY-MM) in the requested window and within first_date and last_date that have no rate at all."
+      },
+      {
+        "name": "cached",
+        "kind": "boolean",
+        "required": true,
+        "meaning": "See quote.cached."
+      },
+      {
+        "name": "stale",
+        "kind": "boolean",
+        "required": true,
+        "meaning": "See quote.stale."
+      },
+      {
+        "name": "fetched_at",
+        "kind": "string",
+        "required": true,
+        "meaning": "Time of retrieval."
       }
     ],
     "instrument_types": [

@@ -123,3 +123,15 @@ fx_rates:
     quote: EUR
     as_of: "2026-08-27T17:30:00+02:00"
     rate: 0.6412
+  # Mit früheren Kursen für `GET /fx/history`; die Werte sind erfunden.
+  # `substitute_currency`: Vor 1999 gab es keinen Euro, hier steht die D-Mark
+  # für ihn. Der Februar 1999 fehlt mit Absicht.
+  - base: USD
+    quote: EUR
+    as_of: "2026-08-27T17:30:00+02:00"
+    rate: 0.8765
+    history:
+      - {date: "1998-11-30", rate: 0.8500, substitute_currency: DEM}
+      - {date: "1998-12-30", rate: 0.8550, substitute_currency: DEM}
+      - {date: "1999-01-29", rate: 0.8780}
+      - {date: "1999-03-31", rate: 0.9310}

@@ -2,7 +2,8 @@
 
 Stock and ETF quotes, price history and a web dashboard in one container.
 By default, StockInfo fetches market data from Yahoo Finance and justETF,
-resolves ISINs with OpenFIGI, and caches results in SQLite. Sources are
+gets past exchange rates from the Deutsche Bundesbank, resolves ISINs with
+OpenFIGI, and caches results in SQLite. Sources are
 configurable and can be replaced by plugins. The dashboard supports English
 and German; the REST API returns JSON for use by other applications.
 

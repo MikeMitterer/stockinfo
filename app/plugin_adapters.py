@@ -31,6 +31,7 @@ from datetime import date
 
 import structlog
 from stockinfo_plugin.invariants import (
+    fx_series_problem,
     identity_problem,
     resolution_problem,
     weights_problem,
@@ -40,8 +41,10 @@ from stockinfo_plugin.types import (
     DailyRequest,
     DailySeries,
     FieldSpec,
+    FxHistoryRequest,
     FxRate,
     FxRequest,
+    FxSeries,
     Identity,
     IndexIdentity,
     IsinOnlyIdentity,
@@ -482,6 +485,25 @@ class FxAdapter(_Adapter):
         answer = self._source.fetch_rate(FxRequest(base=base, quote=quote))
         if isinstance(answer, FxRate):
             return SourceAnswer(FxQuote(rate=answer.rate, quote_time=answer.as_of.isoformat()))
+        return SourceAnswer(disturbed=isinstance(answer, Unavailable))
+
+    def fetch_fx_history(self, base: str, quote: str) -> SourceAnswer[FxSeries]:
+        """Alle früheren Kurse eines Paars.
+
+        Eine Reihe, die den Vertrag verletzt, zählt als Störung: Sie läge sonst
+        im Cache und überschriebe dort eine brauchbare.
+        """
+        answer = self._source.fetch_rate_history(FxHistoryRequest(base=base, quote=quote))
+        if isinstance(answer, FxSeries):
+            problem = fx_series_problem(answer)
+            if (answer.base, answer.quote) != (base, quote):
+                problem = f"Antwort zu {answer.base}/{answer.quote}"
+            if not problem:
+                return SourceAnswer(answer)
+            logger.warning(
+                "fx_history_invalid", source=self.name, base=base, quote=quote, problem=problem
+            )
+            return SourceAnswer(disturbed=True)
         return SourceAnswer(disturbed=isinstance(answer, Unavailable))
 
 

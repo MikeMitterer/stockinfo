@@ -26,7 +26,8 @@ resolvers: [openfigi, yahoo-search, yaml-file]
 etf_meta:  [justetf, yfinance, yaml-file]
 quotes:    [yfinance, yaml-file]
 daily:     [yfinance, yaml-file]
-fx:        [yfinance, yaml-file]
+# `bundesbank` liefert die frueheren Wechselkurse, `yfinance` den aktuellen.
+fx:        [yfinance, bundesbank, yaml-file]
 
 providers:
   openfigi:

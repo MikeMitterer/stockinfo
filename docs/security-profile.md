@@ -134,8 +134,8 @@ dort keine Zusage.
   Sicherungsnamen. Pydantic-Modelle prüfen die Form. Ein Sicherungsname ist
   ein Name, kein Pfad: `_NAME_PATTERN` in `app/services/backup.py` weist
   Schrägstriche, `..` und absolute Pfade ab.
-- **Datenquellen:** Antworten von Yahoo (yfinance), OpenFIGI und weiteren
-  Quellen gelten als unzuverlässig, nicht als feindlich. Sie bilden keine
+- **Datenquellen:** Antworten von Yahoo (yfinance), OpenFIGI, der
+  Bundesbank und weiteren Quellen gelten als unzuverlässig, nicht als feindlich. Sie bilden keine
   Pfade oder Befehle.
 - **Plugins:** Wer ein Plugin einträgt, vertraut ihm; es läuft mit den
   Rechten der App. `app/plugin_guard.py` fängt Fehler ab und öffnet nach

@@ -1,13 +1,18 @@
-"""Devisenkurs-Endpoint — 1 base = rate quote (base=von, quote=nach)."""
+"""Devisenkurs-Endpoints — 1 base = rate quote (base=von, quote=nach)."""
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
-from app.container import get_fx_service
-from app.models import ErrorDetail, FxRate
+from app.container import get_fx_history_service, get_fx_service
+from app.models import ErrorDetail, FxHistory, FxRate
 from app.routers.api_error import ApiError
+from app.routers.validation import REASON_TIME_RANGE_REVERSED
+from app.services.fx_history import FxHistoryService, Interval
 from app.services.fx_service import (
     CachedFxService,
     FxPairNotFoundError,
@@ -26,18 +31,17 @@ REASON_FX_UNAVAILABLE = "fx_source_unavailable"
 
 
 FxDep = Annotated[CachedFxService, Depends(get_fx_service)]
+FxHistoryDep = Annotated[FxHistoryService, Depends(get_fx_history_service)]
 _CURRENCY = re.compile(r"^[A-Za-z]{3}$")
 
+_ERROR_RESPONSES: dict[int | str, dict] = {
+    404: {"model": ErrorDetail, "description": "Paar wird nicht geführt"},
+    422: {"model": ErrorDetail, "description": "Kein Währungscode"},
+    502: {"model": ErrorDetail, "description": "Quelle gestört"},
+}
 
-@router.get(
-    "/fx",
-    response_model=FxRate,
-    responses={
-        404: {"model": ErrorDetail, "description": "Paar wird nicht geführt"},
-        422: {"model": ErrorDetail, "description": "Kein Währungscode"},
-        502: {"model": ErrorDetail, "description": "Quelle gestört"},
-    },
-)
+
+@router.get("/fx", response_model=FxRate, responses=_ERROR_RESPONSES)
 def fx(service: FxDep, base: str, quote: str):
     """Liefert den Wechselkurs 1 base = ? quote.
 
@@ -49,11 +53,44 @@ def fx(service: FxDep, base: str, quote: str):
     schickt den Betreiber zur Fehlersuche bei einer Quelle, die nichts falsch
     gemacht hat.
     """
+    with _pair_errors(base, quote):
+        return service.get_rate(base, quote)
+
+
+@router.get("/fx/history", response_model=FxHistory, responses=_ERROR_RESPONSES)
+def fx_history(
+    service: FxHistoryDep,
+    base: str,
+    quote: str,
+    interval: Interval = "month",
+    start: Annotated[date | None, Query(alias="from")] = None,
+    end: Annotated[date | None, Query(alias="to")] = None,
+):
+    """Liefert frühere Wechselkurse 1 base = ? quote.
+
+    Beispiel: ``/fx/history?base=USD&quote=EUR&from=1990-01-01``.
+
+    ``interval=month`` nimmt den letzten Kurs jedes Monats, ``day`` alle. Tage
+    und Monate ohne Kurs werden nicht aufgefüllt; fehlende Monate stehen in
+    ``missing_months``. Abschnitte mit ``substitute_currency`` sind eine
+    Ersatzreihe, etwa die D-Mark für den Euro vor 1999.
+    """
+    if start and end and start > end:
+        raise ApiError(
+            422, REASON_TIME_RANGE_REVERSED, {"from": start.isoformat(), "to": end.isoformat()}
+        )
+    with _pair_errors(base, quote):
+        return service.get_history(base, quote, interval=interval, start=start, end=end)
+
+
+@contextmanager
+def _pair_errors(base: str, quote: str) -> Iterator[None]:
+    """Prüft die Währungscodes und übersetzt die Fehler der Dienste."""
     if not _CURRENCY.match(base) or not _CURRENCY.match(quote):
         raise ApiError(422, REASON_INVALID_CURRENCY, {"base": base, "quote": quote})
     pair = {"base": base.upper(), "quote": quote.upper()}
     try:
-        return service.get_rate(base, quote)
+        yield
     except FxPairNotFoundError as exc:
         raise ApiError(404, REASON_PAIR_NOT_FOUND, pair) from exc
     except FxUnavailableError as exc:

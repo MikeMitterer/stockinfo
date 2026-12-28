@@ -46,7 +46,7 @@ DEFAULT_CHAINS: dict[str, tuple[str, ...]] = {
     "etf_meta": ("justetf", "yfinance"),
     "quotes": ("yfinance",),
     "daily": ("yfinance",),
-    "fx": ("yfinance",),
+    "fx": ("yfinance", "bundesbank"),
 }
 
 

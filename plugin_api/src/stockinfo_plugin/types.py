@@ -478,6 +478,62 @@ FxResult = FxRate | NotResponsible | NotFound | Unavailable
 """Was eine Devisenquelle antworten kann."""
 
 
+@dataclass(frozen=True)
+class FxHistoryRequest:
+    """Die Frage nach allen früheren Kursen eines Paars.
+
+    Ohne Zeitfenster: Der Host speichert die ganze Reihe und schneidet selbst.
+
+    Attributes:
+        base: Ausgangswährung (ISO 4217).
+        quote: Zielwährung (ISO 4217).
+    """
+
+    base: str
+    quote: str
+
+
+@dataclass(frozen=True)
+class FxPoint:
+    """Der Kurs eines Tages: eine Einheit ``base`` kostet ``rate`` in ``quote``.
+
+    Attributes:
+        day: Der Tag, an dem der Kurs galt.
+        rate: Der Kurs, positiv und endlich.
+        origin: Wer den Kurs festgestellt hat, falls die Quelle mehrere
+            zusammenführt.
+        substitute_currency: Die Währung, die an diesem Tag für eine der beiden
+            angefragten einspringt, etwa ``DEM`` für den Euro vor 1999.
+            ``None`` heißt: ein echter Kurs dieses Paars.
+    """
+
+    day: date
+    rate: float
+    origin: str | None = None
+    substitute_currency: str | None = None
+
+
+@dataclass(frozen=True)
+class FxSeries:
+    """Alle Kurse, die eine Quelle zu einem Paar hat.
+
+    Tage ohne Kurs fehlen. Wer sie mit dem Vortag auffüllt, erfindet Kurse.
+
+    Attributes:
+        base: Ausgangswährung.
+        quote: Zielwährung.
+        points: Die Tage, **streng aufsteigend** und nicht leer.
+    """
+
+    base: str
+    quote: str
+    points: tuple[FxPoint, ...]
+
+
+FxHistoryResult = FxSeries | NotResponsible | NotFound | Unavailable
+"""Was eine Devisenquelle auf die Frage nach früheren Kursen antworten kann."""
+
+
 # ─── Einheiten (für Metadaten-Quellen) ────────────────────────────────────────
 
 

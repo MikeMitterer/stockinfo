@@ -19,10 +19,13 @@ import pytest
 from examples.yaml_file import YamlFileSource
 from stockinfo_plugin import (
     DailyRequest,
+    FxHistoryRequest,
     FxRequest,
+    FxSeries,
     IndexIdentity,
     IsinOnlyIdentity,
     ListedIdentity,
+    NotFound,
     QuoteRequest,
     ResolveRequest,
     Weight,
@@ -121,6 +124,24 @@ class TestYamlFileFx(FxContract):
 
 
 # ─── Was über die Verträge hinausgeht, prüft der Autor selbst ─────────────────
+
+
+def test_fruehere_wechselkurse_kommen_aufsteigend_und_mit_ersatzwaehrung() -> None:
+    """Die Datei steht absichtlich verkehrt herum: sortiert die Quelle."""
+    answer = _source().fetch_rate_history(FxHistoryRequest(base="CAD", quote="EUR"))
+
+    assert isinstance(answer, FxSeries)
+    assert [(point.day, point.rate, point.substitute_currency) for point in answer.points] == [
+        (date(1998, 12, 30), 0.5521, "DEM"),
+        (date(1999, 1, 29), 0.5823, None),
+    ]
+
+
+def test_ein_paar_ohne_history_ist_nicht_gefunden() -> None:
+    """Die `history` ist freiwillig; ihr Fehlen ist keine Störung."""
+    answer = _source().fetch_rate_history(FxHistoryRequest(base="JPY", quote="CHF"))
+
+    assert isinstance(answer, NotFound)
 
 
 def test_die_history_wird_auf_das_fenster_beschnitten() -> None:
@@ -455,6 +476,13 @@ instruments:
             ' rate: VALUE, as_of: "2026-08-27T17:30:00+02:00"}\n',
             id="fx-rate",
         ),
+        pytest.param(
+            "fx-history",
+            "version: 1\ninstruments: []\nfx_rates:\n  - {base: CAD, quote: EUR,"
+            ' rate: 0.6, as_of: "2026-08-27T17:30:00+02:00",'
+            ' history: [{date: "1999-01-29", rate: VALUE}]}\n',
+            id="fx-history",
+        ),
     ],
 )
 @pytest.mark.parametrize(
@@ -463,7 +491,7 @@ instruments:
 def test_jeder_zahlenverbraucher_prueft_den_rohen_wert(
     tmp_path: Path, where: str, document: str, value: str
 ) -> None:
-    """**Vier Verbraucher, drei Sorten Nichtzahl** — und alle beim Laden.
+    """**Jeder Verbraucher, drei Sorten Nichtzahl** — und alle beim Laden.
 
     ``true`` ist in Python eine Ganzzahl und käme sonst als ``1.0`` durch.
     ``"20"`` ist Text; ihn umzuwandeln hieße zu raten, was der Benutzer

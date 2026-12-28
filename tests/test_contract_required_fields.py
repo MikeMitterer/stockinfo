@@ -385,6 +385,8 @@ def test_die_auskunft_kennt_alle_ergebnistypen() -> None:
         "daily_bar",
         "daily_series",
         "fx_rate",
+        "fx_point",
+        "fx_series",
         "reading",
     }
 

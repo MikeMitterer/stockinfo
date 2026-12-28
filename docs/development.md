@@ -228,6 +228,7 @@ parallel.
 | `GET /quote/{isin}/history` | intraday history (collected ticks) |
 | `GET /quote/{isin}/daily?period=1w\|1m\|3m\|1y\|max` | real end-of-day closes (EOD, cached) |
 | `GET /fx?base=EUR&quote=USD` | exchange rate: 1 `base` = rate `quote`; `quote_time` is the time the source states, or the fetch time if it states none |
+| `GET /fx/history?base=USD&quote=EUR&interval=month\|day&from=…&to=…` | past exchange rates with reach, provenance and missing months; see [the contract](rest-core-contract.md#frühere-wechselkurse) (German) |
 | `GET /instruments` | all cached instruments with their latest quote |
 | `POST /instruments/intake` | resolve an identifier and add the instrument; optionally confirm a different exchange before saving |
 | `GET /fields` | core and plugin field descriptions, detail schema and schema versions |

@@ -45,6 +45,7 @@ from stockinfo_plugin.exchanges import validate_exchanges
 from stockinfo_plugin.invariants import (
     currency_problem,
     days_are_ordered,
+    fx_series_problem,
     has_timezone,
     identity_problem,
     is_finite_price,
@@ -58,8 +59,10 @@ from stockinfo_plugin.types import (
     MONEY_UNITS,
     DailyRequest,
     DailySeries,
+    FxHistoryRequest,
     FxRate,
     FxRequest,
+    FxSeries,
     ListedIdentity,
     NotFound,
     NotResponsible,
@@ -1000,6 +1003,19 @@ class FxContract(SourceContract):
             f"{identity.base}→{identity.base} ergab {answer.rate!r} statt 1.0 — "
             "die Quelle rechnet über einen Umweg"
         )
+
+    def test_fruehere_kurse_taugen_oder_werden_abgelehnt(self) -> None:
+        """Die Historie ist freiwillig; wer sie liefert, liefert eine brauchbare."""
+        request = FxHistoryRequest(base=self.responsible.base, quote=self.responsible.quote)
+
+        answer = self.make_source().fetch_rate_history(request)
+
+        if isinstance(answer, NON_HITS):
+            return
+        assert isinstance(answer, FxSeries), _lacks_hit(answer, FxSeries)
+        assert (answer.base, answer.quote) == (request.base, request.quote)
+        problem = fx_series_problem(answer)
+        assert not problem, problem
 
     @pytest.mark.parametrize(
         "broken",

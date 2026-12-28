@@ -61,7 +61,15 @@ instruments:
         - {date: "2026-11-26", value: 98.75}
         - {date: "2026-11-27", value: 99.25}
 fx_rates:
-  - {base: USD, quote: EUR, rate: 0.8765, as_of: "2026-11-27T17:30:00+01:00"}
+  - base: USD
+    quote: EUR
+    rate: 0.8765
+    as_of: "2026-11-27T17:30:00+01:00"
+    history:
+      - {date: "1998-11-30", rate: 0.85, substitute_currency: DEM}
+      - {date: "1998-12-30", rate: 0.855, substitute_currency: DEM}
+      - {date: "1999-01-29", rate: 0.878}
+      - {date: "1999-03-31", rate: 0.931}
 """
 
 # Läuft im Kindprozess vor jedem Import (`sitecustomize`). Audit-Ereignisse
@@ -306,6 +314,20 @@ def test_testinstanz_liefert_kurs_verlauf_devisen_und_details_aus_der_datei_ohne
     status, fx = call(base, "/fx?base=USD&quote=EUR")
     assert status == 200, fx
     assert fx["rate"] == 0.8765
+
+    # Die Beispielreihe zeigt beides, womit ein Konsument umgehen muss: eine
+    # Ersatzreihe vor 1999 und einen Monat ohne Kurs.
+    status, history = call(base, "/fx/history?base=USD&quote=EUR")
+    assert status == 200, history
+    assert history["source"] == "yaml-file"
+    assert [point["date"] for point in history["points"]] == [
+        "1998-11-30",
+        "1998-12-30",
+        "1999-01-29",
+        "1999-03-31",
+    ]
+    assert history["missing_months"] == ["1999-02"]
+    assert [segment["substitute_currency"] for segment in history["segments"]] == ["DEM", None]
 
     assert (data_dir / "stockinfo.db").is_file()
     assert attempts.read_text(encoding="utf-8") == ""

@@ -67,6 +67,16 @@ Format::
           holdings_date: "2026-08-27"
     fx_rates:
       - {base: CAD, quote: EUR, rate: 0.6412, as_of: "2026-08-27T17:30:00+02:00"}
+      - base: USD
+        quote: EUR
+        rate: 0.8765
+        as_of: "2026-08-27T17:30:00+02:00"
+        history:
+          - {date: "1998-12-30", rate: 0.855, substitute_currency: DEM}
+          - {date: "1999-01-29", rate: 0.878}
+
+`history` an einem Wechselkurs ist freiwillig. `substitute_currency` nennt die
+Währung, die an diesem Tag für eine der beiden einspringt.
 
 Zwei Vorlagen liegen in `examples/`: `assets-standalone.yaml` für eine
 Instanz, die nur aus dieser Datei lebt, und `assets-fallback.yaml` für die
@@ -88,9 +98,13 @@ from stockinfo_plugin import (
     DailyResult,
     DailySeries,
     FieldSpec,
+    FxHistoryRequest,
+    FxHistoryResult,
+    FxPoint,
     FxRate,
     FxRequest,
     FxResult,
+    FxSeries,
     FxSource,
     IndexIdentity,
     IsinOnlyIdentity,
@@ -494,9 +508,10 @@ class _Catalogue:
         history = _require_mapping(entry, "history", where)
         if history:
             _require_currency(history.get("currency"), f"{where}.history")
-            self._check_closes(
+            self._check_dated_values(
                 _require_list(history.get("closes"), f"{where}.history.closes"),
                 where,
+                "value",
             )
 
         record = {**entry, "identity": identity}
@@ -571,8 +586,13 @@ class _Catalogue:
             _as_date(metadata["holdings_date"], f"{where}.metadata.holdings_date")
 
     @staticmethod
-    def _check_closes(closes: list[dict], where: str) -> None:
-        """Die gepflegten Schlusskurse — Datum, Betrag, keine Dubletten.
+    def _check_dated_values(points: list[dict], where: str, key: str) -> None:
+        """Eine gepflegte Reihe — Datum, positive Zahl, keine Dubletten.
+
+        Args:
+            points: Die Punkte aus der Datei.
+            where: Fundort für die Meldung.
+            key: Unter welchem Schlüssel die Zahl steht.
 
         Raises:
             FileProblem: Ein Datum ist unlesbar, ein Betrag unbrauchbar, oder
@@ -581,8 +601,8 @@ class _Catalogue:
                 die Sortierung.
         """
         seen: set[date] = set()
-        for close in closes:
-            day = _as_date(close.get("date"), f"{where}.history")
+        for point in points:
+            day = _as_date(point.get("date"), f"{where}.history")
             if day in seen:
                 raise FileProblem(
                     f"{where}: der {day.isoformat()} steht zweimal in der "
@@ -590,8 +610,8 @@ class _Catalogue:
                 )
             seen.add(day)
             _require_number(
-                close.get("value"),
-                f"{where}.history[{day.isoformat()}].value",
+                point.get(key),
+                f"{where}.history[{day.isoformat()}].{key}",
                 positive=True,
             )
 
@@ -606,6 +626,12 @@ class _Catalogue:
                 raise FileProblem(f"{where}: {field} {problem}")
         _require_number(rate.get("rate"), f"{where}.rate", positive=True)
         _as_moment(rate.get("as_of"), where)
+        history = _require_list(rate.get("history"), f"{where}.history")
+        self._check_dated_values(history, where, "rate")
+        for point in history:
+            substitute = point.get("substitute_currency")
+            if substitute is not None:
+                _require_text(substitute, f"{where}.history.substitute_currency")
         if (base, quote) in self.fx:
             raise FileProblem(f"{where}: das Paar steht doppelt in der Datei")
         self.fx[(base, quote)] = rate
@@ -1102,6 +1128,26 @@ class YamlFileSource(
             # immer. `now` ist hier die ehrlichste Angabe: Der Wert ist gerade
             # entstanden, nicht gepflegt worden.
             as_of=_as_moment(moment) if moment else datetime.now(timezone.utc),
+        )
+
+    def fetch_rate_history(self, request: FxHistoryRequest) -> FxHistoryResult:
+        """Die gepflegte `history` eines Wechselkurses, aufsteigend."""
+        if self._catalogue is None:
+            return Unavailable(self._problem)
+        base, quote = request.base.upper(), request.quote.upper()
+        rate = self._catalogue.fx.get((base, quote))
+        if rate is None or not rate.get("history"):
+            return NotFound()
+        points = [
+            FxPoint(
+                day=_as_date(point["date"]),
+                rate=float(point["rate"]),
+                substitute_currency=point.get("substitute_currency"),
+            )
+            for point in rate["history"]
+        ]
+        return FxSeries(
+            base=base, quote=quote, points=tuple(sorted(points, key=lambda point: point.day))
         )
 
 

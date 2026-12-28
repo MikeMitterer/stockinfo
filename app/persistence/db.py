@@ -140,6 +140,17 @@ CREATE TABLE IF NOT EXISTS fx_rates (
     PRIMARY KEY (base, quote)
 );
 
+-- Frühere Wechselkurse, je Paar die ganze Reihe als JSON in einer Zeile: Sie
+-- wird nur als Ganzes geladen, gelesen und ersetzt.
+CREATE TABLE IF NOT EXISTS fx_series (
+    base       TEXT NOT NULL,
+    quote      TEXT NOT NULL,
+    series     TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    source     TEXT,
+    PRIMARY KEY (base, quote)
+);
+
 -- Was die Datenbank über sich selbst weiß — damit eine Sicherung ohne
 -- Manifest zuordenbar bleibt. Was hier steht, beschreibt die Datei, nicht
 -- ihren Inhalt.
