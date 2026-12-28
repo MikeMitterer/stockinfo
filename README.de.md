@@ -60,7 +60,7 @@ Kursverlauf der gewählten Zeile ist unten angedockt._
 - **Länder und Sektoren** – die größten Anteile eines ETF mit ihrem Stichtag,
   im Detailbereich und in der API.
 - **[Eigene Werte](#eigene-werte)** – trag ein, was keine Quelle liefert; ein
-  Wert aus der Quelle hat immer Vorrang.
+  Wert aus der Quelle hat Vorrang.
 - **Seite Assets** – sortierbare Spalten, Links zum Profil jedes Instruments
   bei extraETF und Yahoo Finance und die JSON-Antwort jeder Abfrage zum
   Kopieren.
@@ -83,6 +83,10 @@ einer Zeile von Hand ein. Ein eigener Wert füllt eine Lücke und überschreibt
 nie einen Wert aus der Quelle; er gilt wieder, sobald die Quelle keinen mehr
 liefert. Das ist der vorgesehene Weg für TER und Fondsgröße von ETFs
 außerhalb Europas, die keine freie Quelle verlässlich angibt.
+
+Bei Ländern und Sektoren ist es umgekehrt: Deine eigene Liste ersetzt die der
+Quelle, bis du sie entfernst. Du setzt sie über die
+[API](docs/rest-core-contract.md#länder--und-sektorgewichtung).
 
 ![Detailbereich](unraid/screenshots/detail-area.png)
 
