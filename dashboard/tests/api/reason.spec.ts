@@ -34,6 +34,15 @@ describe('reasonOf', () => {
     expect(reason).not.toBe('instrument_not_found')
   })
 
+  it.each(['migration_pending', 'startup_running', 'startup_failed'])(
+    'übersetzt den Betriebszustand %s, der in `detail` steht',
+    (state) => {
+      const reason = reasonOf(new ApiError(503, JSON.stringify({ detail: state })))
+
+      expect(reason).toBe(i18n.global.t(`errors.reason.${state}`))
+    },
+  )
+
   it.each([
     ['de', 'unsupported_instrument_type', { symbol: 'GC=F', instrument_type: 'future' }, 'Terminkontrakt'],
     ['en', 'unsupported_instrument_type', { symbol: 'GC=F', instrument_type: 'future' }, 'Future'],

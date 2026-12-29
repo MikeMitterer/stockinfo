@@ -189,7 +189,7 @@ describe('useMigration.confirm', () => {
    */
   it('meldet den gescheiterten Betriebsstart, ohne den Umzug zu bestreiten', async () => {
     stubApi({
-      '/migration/confirm': { status: 503, body: 'startup_failed' },
+      '/migration/confirm': { status: 503, body: { detail: 'startup_failed' } },
       '/migration/report': { body: { completed: true, rejected: PREVIEW.rejected } },
     })
 
@@ -202,7 +202,8 @@ describe('useMigration.confirm', () => {
 
   it('nennt nach einem gescheiterten Wiederanlauf den Grund', async () => {
     stubApi({
-      '/migration/confirm': { status: 503, body: { code: 'startup_failed', params: {} } },
+      // Der echte Rumpf: `test_plugin_data_migration.py` prüft ihn am Server.
+      '/migration/confirm': { status: 503, body: { detail: 'startup_failed' } },
       '/migration/report': { body: { completed: true, rejected: [] } },
     })
 

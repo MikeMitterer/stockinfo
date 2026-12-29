@@ -1490,7 +1490,7 @@ try {
 
   await way('W14', 'Migration', {
     // Solange der Umzug aussteht, ist die App absichtlich nicht bereit.
-    http: [{ status: 503, url: '/ready' }],
+    http: [{ status: 503, url: '/ready' }, { status: 503, url: '/migration/confirm' }],
   }, async (ctx) => {
     const legacyDir = offlineDataDir()
     const made = spawnSync(join(ROOT, '.venv', 'bin', 'python'),
@@ -1511,6 +1511,17 @@ try {
       await page.getByRole('button', { name: 'Create backup now' }).click()
       await settle(page)
       check((await api(legacy, '/backups')).body.backups.length === 1, 'Sicherung aus dem Hinweis fehlt')
+      // Ein gescheiterter Betriebsstart, mit dem Rumpf aus `docs/rest-core-contract.md`.
+      await page.route('**/migration/confirm', (route) => route.fulfill({ status: 503, json: { detail: 'startup_failed' } }))
+      await page.getByRole('button', { name: 'Run the migration now' }).click()
+      await page.getByRole('button', { name: 'Start the service again' }).click()
+      await settle(page)
+      check((await page.locator('body').innerText()).includes('The server log names the reason'),
+        'gescheiterter Wiederanlauf nennt keinen Grund')
+      await ctx.shot(page, 'startup-failed')
+      await page.unroute('**/migration/confirm')
+      await page.reload()
+      await settle(page)
       await page.getByRole('button', { name: 'Run the migration now' }).click()
       await page.waitForTimeout(1500)
       await settle(page)

@@ -83,6 +83,13 @@ export function reasonOf(error: unknown, fieldLabels?: Record<string, string>): 
     return errorDetailText({ code: body.code, params })
   }
 
+  // Das `503` während Umzug und Start trägt seine Kennung in `detail`
+  // (`docs/rest-core-contract.md`). Andere Antworten haben dort freien Text,
+  // deshalb zählt nur, was der Katalog kennt.
+  if (typeof body.detail === 'string' && i18n.global.te(`errors.reason.${body.detail}`)) {
+    return errorDetailText({ code: body.detail, params: {} })
+  }
+
   return null
 }
 
