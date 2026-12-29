@@ -37,6 +37,18 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Swagger UI
+
+The API documentation at `/docs` uses the unmodified files of
+[Swagger UI](https://github.com/swagger-api/swagger-ui) from the npm package
+`swagger-ui-dist`, licensed under the Apache License, Version 2.0.
+Copyright 2020-2021 SmartBear Software Inc.
+
+The Docker image holds the license text and the notices of the package, including
+those of the libraries bundled in it, in
+`/app/dashboard/node_modules/swagger-ui-dist/`: `LICENSE`, `NOTICE` and
+`swagger-ui-bundle.js.LICENSE.txt`.
+
 ## Inter and Space Grotesk fonts
 
 The dashboard bundles the fonts [Inter](https://github.com/rsms/inter) and
