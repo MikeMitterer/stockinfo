@@ -85,8 +85,8 @@ def test_ein_tippfehler_nennt_den_namen_und_die_verfuegbaren(tmp_path: Path) -> 
 
     reason = describe_chain("resolvers", config, Settings())[0].reason
 
-    assert "openfgi" in reason, "der eigene Tippfehler muss dastehen"
-    assert "openfigi" in reason, "und die richtige Schreibweise daneben"
+    assert reason.params["name"] == "openfgi", "der eigene Tippfehler muss dastehen"
+    assert "openfigi" in reason.params["known"], "und die richtige Schreibweise daneben"
 
 
 def test_die_datei_traegt_verweise_statt_schluessel(tmp_path: Path) -> None:

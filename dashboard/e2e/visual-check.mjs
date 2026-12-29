@@ -1223,7 +1223,61 @@ try {
     const text = await page.locator('main').innerText()
     check(text.includes('answered'), 'keine Quelle mit Status „answered“')
     check(text.includes('yaml-file'), 'gemessene Quelle yaml-file fehlt')
+    check(await page.locator('.unusable').count() === 0, 'arbeitende Quellen stehen als gestört da')
     await ctx.shot(page, 'measured')
+  })
+
+  await way('W24', 'Gestörte Quellen', {}, async (ctx) => {
+    // Beide Plugins schreiben einen erfundenen Schlüssel in ihre Ausnahme (T-194).
+    const secret = 'SECRET-TOKEN-123'
+    const directory = offlineDataDir()
+    mkdirSync(join(directory, 'plugins'))
+    for (const [name, method] of [['no-start', '__init__'], ['no-answer', 'resolve']]) {
+      writeFileSync(join(directory, 'plugins', `${name.replace('-', '_')}.py`), [
+        'from stockinfo_plugin import Resolver',
+        'class Broken(Resolver):',
+        `    name = "${name}"`,
+        '    api_version = 2',
+        '    SUPPORTED_KINDS = frozenset({"listed"})',
+        '    SUPPORTED_TYPES = frozenset({"etf"})',
+        '    def handles(self, request): return True',
+        '    def resolve(self, request): return None',
+        `    def ${method}(self, *_): raise RuntimeError("401 for https://api.example/?api_key=${secret}")`,
+        'SOURCES = [Broken]',
+      ].join('\n'))
+    }
+    writeFileSync(join(directory, 'sources.yaml'), [
+      'resolvers: [no-start, no-answer, yaml-file]', 'quotes: [yaml-file, missing]', 'daily: [yaml-file]',
+      'fx: []', 'etf_meta: []', 'providers:', '  yaml-file:',
+      `    path: ${join(directory, 'assets-standalone.yaml')}`, '',
+    ].join('\n'))
+    const main = state.server
+    state.server = await startServer(directory, dist)
+    try {
+      for (const [locale, placeholder, button, expected] of [
+        ['en-US', 'ISIN or symbol (e.g. EUNL.DE)', 'Analyze',
+          ['the source could not answer. The server log names the reason.', 'The source could not be started.', 'This source does not exist.']],
+        ['de-AT', 'ISIN oder Symbol (z.B. EUNL.DE)', 'Analysieren',
+          ['konnte die Quelle nicht antworten. Das Serverprotokoll nennt den Grund.', 'Die Quelle ließ sich nicht starten.', 'Diese Quelle gibt es nicht.']],
+      ]) {
+        const page = await ctx.page('/#/analysis', { locale, viewport: locale === 'de-AT' ? { width: 390, height: 844 } : VIEWPORT })
+        await page.getByPlaceholder(placeholder).fill('IE00B4L5Y983')
+        await page.getByRole('button', { name: button }).click()
+        await page.locator('tr.error').waitFor({ timeout: 5000 })
+        await settle(page)
+        const text = await page.locator('main').innerText()
+        for (const sentence of expected) check(text.includes(sentence), `„${sentence}“ fehlt`)
+        check(!text.includes(secret), 'der Schlüssel steht auf der Seite')
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+        check(overflow <= 0, `Seite ist ${overflow} px zu breit`)
+        await page.locator('.unusable').scrollIntoViewIfNeeded()
+        await ctx.shot(page, locale)
+      }
+      check(state.server.lines.join('').includes(secret), 'der volle Text fehlt im Serverprotokoll')
+    } finally {
+      await stopServer(state.server)
+      state.server = main
+    }
   })
 
   await way('W11', 'Devisen', {

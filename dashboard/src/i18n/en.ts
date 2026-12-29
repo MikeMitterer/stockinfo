@@ -231,6 +231,8 @@ export const en = {
     running: 'Measuring…',
     rows: 'no rows | 1 row | {count} rows',
     unsupported: 'instrument type {type} is not supported',
+    failed: 'Where it says “error”, the source could not answer. The server log names the reason.',
+    unusable: 'These sources are configured but not working',
     /* Rolle übersetzt, Quellenname roh — siehe die deutsche Fassung. */
     colRole: 'Role',
     colSource: 'Source',
@@ -506,6 +508,23 @@ export const en = {
       instrument_not_stored: '{identifier} is not among the stored instruments.',
       listing_not_found: 'No stored instrument has this listing ID.',
       isin_taken: 'The ISIN {isin} already belongs to another instrument.',
+      source_unknown:
+        'This source does not exist. Check the name in sources.yaml; known sources: {known}.',
+      source_role_unsupported:
+        'The source does not support this role. Remove it from that role in sources.yaml.',
+      source_not_built: 'The source has not been started yet.',
+      source_not_ready: 'The source reports: {message}',
+      source_check_failed:
+        'The source could not say whether it is ready. The server log names the reason.',
+      source_construction_failed:
+        'The source could not be started. The server log names the reason.',
+      source_fields_invalid:
+        'The source describes its detail fields incorrectly. The server log names the reason.',
+      source_exchanges_invalid:
+        'The source describes its exchanges incorrectly. The server log names the reason.',
+      source_exchange_conflict:
+        'What the source says about exchange {mic} contradicts StockInfo or another source.',
+      source_exchange_unknown: 'The source names an exchange that StockInfo does not know.',
       detail_number_required: '{field}: a finite number is required here.',
       detail_below_minimum: '{field}: the value is below the minimum {minimum}.',
       detail_above_maximum: '{field}: the value is above the maximum {maximum}.',

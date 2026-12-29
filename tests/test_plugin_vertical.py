@@ -305,7 +305,7 @@ providers:
 
     assert unusable, "der konfigurierte Name fehlt in der Auskunft"
     assert unusable[0]["configured"] is False
-    assert "keine bekannte Quelle" in unusable[0]["reason"], unusable[0]
+    assert unusable[0]["reason"]["code"] == "source_unknown", unusable[0]
 
 
 def test_die_tagesreihe_erreicht_den_anbieter_auch_ohne_alias() -> None:
@@ -471,7 +471,7 @@ def test_ein_lesezugriff_baut_keine_einzige_quelle(counted_chain) -> None:
     `configured=true` behaupten. Er weiß es nicht — und sagt das jetzt.
     """
     from app.config import Settings
-    from app.sources_registry import NOT_BUILT, describe_chain
+    from app.sources_registry import REASON_SOURCE_NOT_BUILT, describe_chain
 
     config, built, _ = counted_chain
 
@@ -482,7 +482,7 @@ def test_ein_lesezugriff_baut_keine_einzige_quelle(counted_chain) -> None:
     assert entries[0].configured is False, (
         "ungebaut heißt ungeprüft — vorher stand hier ein spekulatives true"
     )
-    assert entries[0].reason == NOT_BUILT
+    assert entries[0].reason.code == REASON_SOURCE_NOT_BUILT
 
 
 def test_zweimal_bauen_liefert_dieselben_objekte(counted_chain) -> None:
@@ -603,7 +603,7 @@ providers:
         f"gemeldet wurden: {sorted(entries)}"
     )
     assert missing["configured"] is False
-    assert "keine bekannte Quelle" in missing["reason"], missing["reason"]
+    assert missing["reason"]["code"] == "source_unknown", missing["reason"]
 
 
 def test_ein_resolver_ohne_typdeklaration_darf_keine_gattung_liefern() -> None:

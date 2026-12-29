@@ -18,8 +18,10 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
+import structlog
 from stockinfo_plugin.types import NotFound, NotResponsible, Unavailable, Unsupported
 
+from app.error_text import error_text
 from app.models import AnalyzeResult, AnalyzeStage
 from app.providers.base import ResolvedInstrument, SourceAnswer, declared_name
 from app.providers.composite_etf import CompositeEtfEnricher
@@ -28,6 +30,8 @@ from app.providers.composite_market import (
     CompositeQuoteProvider,
 )
 from app.resolver import CompositeResolver
+
+logger = structlog.get_logger()
 
 # Die Rollen, die eine Frage zu **einem Papier** beantworten, in der
 # Reihenfolge, in der die App sie stellt. `fx` fehlt mit Absicht: Ein
@@ -83,9 +87,10 @@ class _Stopwatch:
         try:
             value = call()
         except Exception as exc:  # noqa: BLE001 — eine Diagnose erfasst Fehler
-            self.records.append(
-                _Record(role, source, _elapsed(start), "error", type(exc).__name__)
+            logger.warning(
+                "analysis_source_raised", source=source, role=role, error=error_text(exc)
             )
+            self.records.append(_Record(role, source, _elapsed(start), "error"))
             return _BROKEN[role]()
         seconds = _elapsed(start)
         status, detail, rows, instrument_type = _classify(value)
@@ -141,12 +146,11 @@ def _classify(value: Any) -> tuple[str, str | None, int | None, str | None]:  # 
     geführte Gattung als Gattung. Den Satz baut die Oberfläche, und nur sie
     kennt die Sprache ihres Lesers.
 
-    **`detail` ist damit nicht allgemein frei von Host-Text:** Was die Kette
-    weiter oben in `reason`/`error` gelegt hat, reicht diese Funktion
-    unverändert durch — eine Vertragsfrage, in T-53 bewusst nicht entschieden.
-
-    „Quelle nicht erreichbar" entfällt ersatzlos: `status` sagt das bereits,
-    und ein Feld dafür wäre eine dritte Fassung derselben Aussage.
+    **Der Text eines Ausfalls geht nicht mit.** `Unavailable.error` trägt oft
+    den Text einer Ausnahme, und darin kann eine Adresse samt Schlüssel stehen.
+    Er steht im Protokoll (`source_raised`, `source_unavailable`); `status`
+    sagt der Oberfläche genug. `NotResponsible.reason` schreibt die Quelle
+    dagegen selbst, als Begründung für den Leser.
 
     **Der Unterschied zwischen `empty` und `error` ist der Zweck dieses
     Endpunkts.** „Nichts gefunden" und „konnte nicht nachsehen" führen zu
@@ -157,7 +161,7 @@ def _classify(value: Any) -> tuple[str, str | None, int | None, str | None]:  # 
     |---|---|---|
     | `ResolvedInstrument` | `ok` | `detail`: das Symbol |
     | `Unsupported` | `empty` | `instrument_type`: die **Gattung** |
-    | `Unavailable` | **`error`** | `detail`: der Grund der Quelle |
+    | `Unavailable` | **`error`** | — |
     | `NotResponsible` | `empty` | `detail`: sein `reason` |
     | `NotFound` | `empty` | — nachgesehen, nichts da |
     | `SourceAnswer` ohne Wert, `disturbed` | **`error`** | — |
@@ -174,7 +178,7 @@ def _classify(value: Any) -> tuple[str, str | None, int | None, str | None]:  # 
     if isinstance(value, Unsupported):
         return "empty", None, None, value.instrument_type
     if isinstance(value, Unavailable):
-        return "error", value.error or None, None, None
+        return "error", None, None, None
     if isinstance(value, NotResponsible):
         return "empty", value.reason or None, None, None
     if isinstance(value, NotFound):

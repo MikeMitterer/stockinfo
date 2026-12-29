@@ -25,6 +25,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import structlog
 from fastapi.testclient import TestClient
 
 from app.container import get_sources_config
@@ -395,6 +396,98 @@ def test_der_text_einer_quellenausnahme_erreicht_keinen_aufrufer(
             "params": {"identifier": _BOND},
         }, f"{method.upper()} {url}"
         assert _SECRET not in response.text
+
+
+# Metadatenquelle, die an einer Stelle mit einem Schlüssel im Text wirft.
+# `Raising` als Klassenattribut wirft schon beim Lesen der Deklaration.
+_LEAKY_SETUP = f'''
+from stockinfo_plugin import MetadataSource
+
+
+def fail(*_):
+    raise RuntimeError("401 for https://api.example/v1?api_key={_SECRET}")
+
+
+class Raising:
+    __get__ = fail
+
+
+class LeakySetup(MetadataSource):
+    name = "leaky-setup"
+    api_version = 2
+    SUPPORTED_KINDS = frozenset({{"listed"}})
+    SUPPORTED_TYPES = frozenset({{"etf"}})
+    %s
+
+    def handles(self, request) -> bool:
+        return True
+
+    def fetch(self, request):
+        return None
+
+
+SOURCES = [LeakySetup]
+'''
+
+
+@pytest.mark.parametrize(
+    ("member", "code"),
+    [
+        ("__init__ = fail", "source_construction_failed"),
+        ("FIELDS = Raising()", "source_fields_invalid"),
+        ("EXCHANGES = Raising()", "source_exchanges_invalid"),
+        ("configuration_problem = fail", "source_check_failed"),
+    ],
+)
+def test_sources_nennt_eine_kennung_statt_des_ausnahmetexts(
+    volume: Path, monkeypatch: pytest.MonkeyPatch, member: str, code: str
+) -> None:
+    """T-194: Die Auskunft nennt, was scheiterte; der volle Text steht im Protokoll."""
+    (volume / "plugins" / "leaky_setup.py").write_text(_LEAKY_SETUP % member, encoding="utf-8")
+    (volume / "sources.yaml").write_text(
+        "resolvers: []\nquotes: [yaml-file]\ndaily: []\nfx: []\netf_meta: [leaky-setup]\n"
+        f"providers:\n  yaml-file:\n    path: {SAMPLE}\n",
+        encoding="utf-8",
+    )
+
+    with structlog.testing.capture_logs() as logs, app_on_volume(volume, monkeypatch) as opened:
+        response = opened.get("/sources")
+
+    entry = next(item for item in response.json()["sources"] if item["name"] == "leaky-setup")
+    assert entry["configured"] is False
+    assert entry["reason"] == {"code": code, "params": {}}
+    assert _SECRET not in response.text
+    assert any(_SECRET in str(line.get("error")) for line in logs), "der Text fehlt im Protokoll"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ['raise RuntimeError("{0}")', 'return Unavailable("{0}")'],
+    ids=["wirft", "meldet-ausfall"],
+)
+def test_analyze_nennt_den_ausfall_ohne_seinen_text(
+    volume: Path, monkeypatch: pytest.MonkeyPatch, answer: str
+) -> None:
+    """T-194: Auch ein gemeldeter Ausfall trägt oft den Text einer Ausnahme."""
+    source = _LEAKY.replace("import Resolver", "import Resolver, Unavailable")
+    head = source.partition("        raise RuntimeError")[0]
+    text = f"401 for https://api.example/v1?api_key={_SECRET}"
+    (volume / "plugins" / "leaky.py").write_text(
+        f"{head}        {answer.format(text)}\n\n\nSOURCES = [Leaky]\n", encoding="utf-8"
+    )
+    (volume / "sources.yaml").write_text(
+        "resolvers: [leaky]\nquotes: [yaml-file]\ndaily: []\nfx: []\netf_meta: []\n"
+        f"providers:\n  yaml-file:\n    path: {SAMPLE}\n",
+        encoding="utf-8",
+    )
+
+    with structlog.testing.capture_logs() as logs, app_on_volume(volume, monkeypatch) as opened:
+        response = opened.get("/analyze", params={"isin": _BOND})
+
+    stage = response.json()["stages"][0]
+    assert (stage["source"], stage["status"], stage["detail"]) == ("leaky", "error", None)
+    assert _SECRET not in response.text
+    assert any(_SECRET in str(line.get("error")) for line in logs), "der Text fehlt im Protokoll"
 
 
 def test_ein_unbrauchbarer_waehrungscode_wird_mit_kennung_abgelehnt(

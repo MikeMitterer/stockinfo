@@ -190,8 +190,8 @@ Den aktuellen Kurs liefert `bundesbank` nicht; `yfinance` bleibt dafür nötig.
 |---|---|
 | Import wirft | gemeldet, übersprungen — die App startet |
 | falsche `api_version` | gemeldet, übersprungen |
-| Konstruktor wirft | gemeldet, die Quelle fällt aus der Kette |
-| `configuration_problem()` spricht | die Quelle fällt aus der Kette, `GET /sources` nennt sie als nicht einsatzbereit |
+| Konstruktor wirft | die Quelle fällt aus der Kette; der Text der Ausnahme steht nur im Serverprotokoll |
+| `configuration_problem()` spricht | die Quelle fällt aus der Kette, die Seite „Analyse“ und `GET /sources` nennen ihren Satz |
 | eine Methode wirft | wird zu `Unavailable`; nach drei Fehlschlägen in Folge wird die Quelle fünf Minuten stillgelegt |
 | Name kollidiert mit einer eingebauten Quelle | abgelehnt — sonst ließen sich die Kurse der App still umleiten |
 

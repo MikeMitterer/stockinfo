@@ -257,6 +257,8 @@ export const de = {
     running: 'Messe…',
     rows: 'keine Zeilen | 1 Zeile | {count} Zeilen',
     unsupported: 'Gattung {type} wird nicht geführt',
+    failed: 'Bei „Fehler“ konnte die Quelle nicht antworten. Das Serverprotokoll nennt den Grund.',
+    unusable: 'Diese Quellen sind eingetragen, arbeiten aber nicht',
     /*
      * **Rolle statt Anbietername.** Die Analyse misst, was die konfigurierte
      * Kette tut; welche Quelle in einer Rolle steht, entscheidet
@@ -592,6 +594,24 @@ export const de = {
       instrument_not_stored: '{identifier} ist nicht im Bestand.',
       listing_not_found: 'Zu dieser Listing-Kennung gibt es kein Papier im Bestand.',
       isin_taken: 'Die ISIN {isin} gehört bereits zu einem anderen Papier.',
+      // Warum eine Quelle nicht arbeitet (`GET /sources`).
+      source_unknown:
+        'Diese Quelle gibt es nicht. Prüf den Namen in sources.yaml; bekannt sind: {known}.',
+      source_role_unsupported:
+        'Die Quelle beherrscht diese Rolle nicht. Entferne sie dort in sources.yaml.',
+      source_not_built: 'Die Quelle wurde noch nicht gestartet.',
+      source_not_ready: 'Die Quelle meldet: {message}',
+      source_check_failed:
+        'Die Quelle konnte nicht sagen, ob sie bereit ist. Das Serverprotokoll nennt den Grund.',
+      source_construction_failed:
+        'Die Quelle ließ sich nicht starten. Das Serverprotokoll nennt den Grund.',
+      source_fields_invalid:
+        'Die Quelle beschreibt ihre Detailfelder falsch. Das Serverprotokoll nennt den Grund.',
+      source_exchanges_invalid:
+        'Die Quelle beschreibt ihre Börsen falsch. Das Serverprotokoll nennt den Grund.',
+      source_exchange_conflict:
+        'Die Angaben der Quelle zur Börse {mic} widersprechen denen von StockInfo oder einer anderen Quelle.',
+      source_exchange_unknown: 'Die Quelle nennt eine Börse, die StockInfo nicht kennt.',
       detail_number_required: '{field}: Hier ist eine endliche Zahl nötig.',
       detail_below_minimum: '{field}: Der Wert liegt unter dem Minimum {minimum}.',
       detail_above_maximum: '{field}: Der Wert liegt über dem Maximum {maximum}.',

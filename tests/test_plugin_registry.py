@@ -710,7 +710,7 @@ def test_eine_verworfene_quelle_erscheint_nicht_als_brauchbar() -> None:
 
     assert entry.configured is False
     assert entry.usable is False
-    assert "Datei fehlt" in entry.reason
+    assert "Datei fehlt" in entry.reason.params["message"]
 
 
 def test_eine_fx_quelle_wird_ebenso_gekapselt() -> None:

@@ -664,7 +664,8 @@ def test_eine_kaputte_datei_nennt_ihren_grund(
     )
 
     assert entry["configured"] is False
-    assert expected_in_reason in (entry["reason"] or "").lower(), entry
+    assert entry["reason"]["code"] == "source_not_ready"
+    assert expected_in_reason in entry["reason"]["params"]["message"].lower(), entry
 
 
 def test_eine_fehlende_datei_ist_nicht_einsatzbereit(volume: Path, client) -> None:

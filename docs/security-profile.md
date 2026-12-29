@@ -108,6 +108,12 @@ dort keine Zusage.
   protokolliert der Server (`quote_unavailable_reason`, `source_raised`).
   `tests/test_error_paths.py` prüft es mit einer Quelle, deren Ausnahme einen
   Schlüssel trägt.
+- **Quelldiagnose in `GET /sources` und `GET /analyze`.** Beide nennen eine
+  gestörte Quelle nur mit Kennung oder Status; der Text der Ausnahme steht im
+  Log. Freien Text einer Quelle geben sie nur dort weiter, wo sie ihn für den
+  Leser schreibt: den Satz aus `configuration_problem()` und den Grund einer
+  Nichtzuständigkeit (`NotResponsible.reason`). Schreibt ein Plugin dort einen
+  Schlüssel hinein, ist er sichtbar.
 - Agenten lesen `.env` nicht (Regel `sensible-dateien`).
 
 ## Anmeldung
