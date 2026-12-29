@@ -138,8 +138,8 @@ offer a public API for this data. StockInfo reads their public web pages through
 libraries `justetf-scraping` and `yfinance`. justETF's terms of use, for
 example, forbid automated price queries and excessive load. StockInfo fetches
 no prices from justETF, only fund data: once per ETF every `METADATA_TTL_DAYS`
-(default 7), plus when you refresh a single instrument by hand. Whoever runs
-StockInfo is responsible for using these sources in line with the providers'
+(default 7), plus when you refresh a single instrument by hand or run a live
+analysis. Whoever runs StockInfo is responsible for using these sources in line with the providers'
 terms. To avoid them, remove them from `/data/sources.yaml` or use a file-only
 source profile.
 
@@ -238,8 +238,8 @@ instead of `*`.
 
 Two limits exist, and they are about load rather than access: the global
 refresh takes a non-blocking lock so two runs cannot overlap, and justETF is
-only scraped once every `METADATA_TTL_DAYS` (an explicit single refresh still
-forces it).
+only scraped once every `METADATA_TTL_DAYS` (an explicit single refresh and
+`GET /analyze` still fetch it).
 
 [↑ Contents](#contents)
 

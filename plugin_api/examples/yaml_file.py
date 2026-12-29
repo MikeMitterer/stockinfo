@@ -896,10 +896,6 @@ class YamlFileSource(
             # Der Grund gehört ins Protokoll, nicht nur ins Feld: Eine Quelle,
             # die stumm ausfällt, ließe den Betreiber rätseln.
             #
-            # Die Signatur wird trotzdem vermerkt — sonst versuchte jede
-            # Anfrage denselben aussichtslosen Aufbau erneut. Die Erholung
-            # blockiert das nicht: Die nächste gültige Fassung trägt eine
-            # andere Signatur.
             # **Eine abgelehnte Signatur wird nicht gemerkt** — weder als
             # geladener Stand noch als Sperre: Beides schlösse eine gültige
             # Fassung aus, die zufällig dieselbe Größe und Zeit trägt. Der

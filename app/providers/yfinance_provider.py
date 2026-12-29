@@ -45,14 +45,16 @@ class YFinanceProvider:
         try:
             ticker = yf.Ticker(symbol)
             fast = ticker.fast_info
-            price = self._fast_attr(fast, "last_price")
+            reported_price = self._fast_attr(fast, "last_price")
         except Exception as exc:
             logger.warning("fetch_quote_failed", symbol=symbol, error=str(exc))
             return None
 
-        price = self._as_tradeable_price(price)
+        price = self._as_tradeable_price(reported_price)
         if price is None:
-            logger.warning("fetch_quote_no_price", symbol=symbol, raw=str(price))
+            logger.warning(
+                "fetch_quote_no_price", symbol=symbol, raw=str(reported_price)
+            )
             return None
 
         info = self._safe_info(ticker)

@@ -93,6 +93,7 @@ _PLUGIN_FIELD_MEANINGS: dict[tuple[str, str], str] = {
     ),
     ("quote", "as_of"): "Time when this price applied, with a time zone.",
     ("quote", "volume"): "Daily volume, if known to the provider.",
+    ("quote", "name"): "Display name of the instrument, if the source supplies one.",
     ("daily_bar", "day"): "Trading day of the closing price.",
     ("daily_bar", "close"): "Closing price for this day. Positive and finite.",
     ("daily_series", "bars"): (
@@ -136,6 +137,7 @@ _PLUGIN_FIELD_MEANINGS: dict[tuple[str, str], str] = {
     ),
     ("reading", "source"): "Source of the value.",
     ("reading", "currency"): "Currency, if the value is a monetary amount.",
+    ("reading", "as_of"): "Date to which the value applies, if known.",
 }
 """Die Bedeutung je Feld — der einzige Teil, den kein Typ hergibt.
 

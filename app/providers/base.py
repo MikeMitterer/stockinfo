@@ -362,8 +362,7 @@ class FxRateProvider(Protocol):
     """Wie diese Quelle heißt — für die Herkunftsangabe.
 
     Bei `fx.source` ist das wirklich der Kurslieferant; der Vertrag sagt dort
-    „Woher der Kurs stammt". Siehe `declared_name` und
-    `CachedFxService._fx_source`.
+    „Woher der Kurs stammt". Siehe `declared_name`.
     """
 
     def fetch_fx_rate(self, base: str, quote: str) -> SourceAnswer[FxQuote]: ...

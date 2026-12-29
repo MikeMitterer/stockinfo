@@ -113,7 +113,7 @@ This is an alternative to the `docker run` example; Compose creates its own proj
 
 Online sources need outbound internet access and can impose rate limits or return incomplete data. Source chains are configurable; a bundled YAML-file source also supports manually maintained data.
 
-**No official APIs.** The default sources justETF and Yahoo Finance do not offer a public API for this data. StockInfo reads their public web pages through the open-source libraries `justetf-scraping` and `yfinance`. justETF's terms of use, for example, forbid automated price queries and excessive load. StockInfo fetches no prices from justETF, only fund data: once per ETF every `METADATA_TTL_DAYS` (default 7), plus when you refresh a single instrument by hand. Whoever runs StockInfo is responsible for using these sources in line with the providers' terms. To avoid them, remove them from `/data/sources.yaml` or use a file-only source profile.
+**No official APIs.** The default sources justETF and Yahoo Finance do not offer a public API for this data. StockInfo reads their public web pages through the open-source libraries `justetf-scraping` and `yfinance`. justETF's terms of use, for example, forbid automated price queries and excessive load. StockInfo fetches no prices from justETF, only fund data: once per ETF every `METADATA_TTL_DAYS` (default 7), plus when you refresh a single instrument by hand or run a live analysis. Whoever runs StockInfo is responsible for using these sources in line with the providers' terms. To avoid them, remove them from `/data/sources.yaml` or use a file-only source profile.
 
 [↑ Contents](#contents)
 
@@ -175,7 +175,7 @@ Every host address the port is published on can reach it. To use StockInfo only 
 
 `CORS_ORIGINS` is **not** a protection. It restricts what a browser on another address may do; it does nothing about `curl`, a script or any server-to-server call. It does keep other web pages open in your browser from reading StockInfo's answers or deleting data, so list only the addresses you need instead of `*`.
 
-Two limits exist, and they are about load rather than access: the global refresh takes a non-blocking lock so two runs cannot overlap, and justETF is only scraped once every `METADATA_TTL_DAYS` (an explicit single refresh still forces it).
+Two limits exist, and they are about load rather than access: the global refresh takes a non-blocking lock so two runs cannot overlap, and justETF is only scraped once every `METADATA_TTL_DAYS` (an explicit single refresh and `GET /analyze` still fetch it).
 
 [↑ Contents](#contents)
 

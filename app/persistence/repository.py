@@ -876,12 +876,6 @@ class QuoteRepository:
         protokolliert: Sie ist selten und für den, der sie bemerkt, erklärungs-
         bedürftig.
 
-        **Offen für Teil 3:** Eine von Hand gesetzte Zuordnung ist hier noch
-        nicht von einer maschinellen zu unterscheiden — beide tragen
-        `resolved`. Solange das so ist, kann die Auflösung eine manuelle
-        Korrektur überschreiben. Teil 3 braucht dafür einen eigenen Status,
-        den der automatische Weg nicht anfasst.
-
         Args:
             session: Session innerhalb der Transaktion.
             instrument_id: Die Zeile, die aktualisiert wird.

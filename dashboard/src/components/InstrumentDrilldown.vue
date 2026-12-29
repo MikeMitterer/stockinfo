@@ -212,8 +212,7 @@ const detailSources = computed(() => [...new Set(providerValues.value.map((value
 /*
  * Kleiner und leiser als der Rest der Fußzeile: Herkunft und Zeitstempel sind
  * Beleg, nicht Inhalt — man sucht sie, wenn eine Zahl fragwürdig aussieht, und
- * überliest sie sonst. Der Befund darunter (`__explain`) behält die volle
- * Größe: Er sagt, warum ein Feld leer ist, und das ist keine Fußnote.
+ * überliest sie sonst.
  */
 .drilldown__fetched {
   margin: 0;

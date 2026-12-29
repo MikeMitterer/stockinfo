@@ -10,8 +10,7 @@ import { useMigration } from '../composables/useMigration'
  * Die Weiche vor dem Dashboard: Umzug erledigen oder arbeiten.
  *
  * **Warum die Weiche über dem Dashboard steht und nicht darin.** `AppDashboard`
- * lädt beim Einhängen ein Dutzend Dinge — Instrumente, Börsen, Umgebung,
- * Devisen. Im Pending-Zustand weist der Guard jede dieser Anfragen mit `503`
+ * lädt beim Einhängen Instrumente, Börsen, Umgebung und Quellen. Im Pending-Zustand weist der Guard jede dieser Anfragen mit `503`
  * ab; stünde die Weiche eine Ebene tiefer, liefe erst der ganze Schwung ins
  * Leere und der Benutzer sähe eine Oberfläche voller Fehlermeldungen, bevor
  * ihm jemand erklärt, was los ist.

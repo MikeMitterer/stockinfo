@@ -68,5 +68,5 @@ function toggle(): void {
 .detail-editor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .detail-editor__text { flex: 1 1 0; min-width: 0; }
 .detail-editor__currency { flex: 0 0 7rem; width: 7rem; }
-small { color: var(--color-text-muted); }
+small { color: token(--text-muted); }
 </style>

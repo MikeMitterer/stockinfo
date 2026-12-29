@@ -6,6 +6,7 @@ fehlende Tage) nach — nicht jede Anfrage landet bei yfinance.
 """
 
 from datetime import date, timedelta
+from typing import Literal
 
 from app.models import DailyPoint
 from app.persistence.quote_store import QuoteStore
@@ -25,8 +26,15 @@ class DailySeriesNotFoundError(Exception):
     seiner Datei.
     """
 
-# Zeitraum-Kürzel → Anzahl Tage rückwärts ('max' = alles)
-_PERIOD_DAYS = {"1w": 7, "1m": 31, "3m": 93, "1y": 366}
+
+Period = Literal["1w", "1m", "3m", "1y", "max"]
+"""Die wählbaren Zeiträume; die Routen übernehmen sie von hier."""
+
+DEFAULT_PERIOD: Period = "1m"
+
+# Zeitraum-Kürzel → Anzahl Tage rückwärts, `None` = alles. Ein Kürzel ohne
+# Eintrag bricht mit `KeyError` ab, statt still einen anderen Zeitraum zu liefern.
+_PERIOD_DAYS: dict[Period, int | None] = {"1w": 7, "1m": 31, "3m": 93, "1y": 366, "max": None}
 
 
 class DailyHistoryService:
@@ -53,7 +61,7 @@ class DailyHistoryService:
         *,
         isin: str | None = None,
         symbol: str | None = None,
-        period: str = "1m",
+        period: Period = DEFAULT_PERIOD,
     ) -> list[DailyPoint]:
         """Gibt die Tages-Schlusskurse für den Zeitraum zurück.
 
@@ -104,9 +112,7 @@ class DailyHistoryService:
         return DailyPoint(date=row["date"], close=row["close"], currency=currency)
 
     @staticmethod
-    def _period_start(period: str) -> str | None:
+    def _period_start(period: Period) -> str | None:
         """Berechnet das Startdatum zu einem Zeitraum-Kürzel ('max' = None)."""
-        if period == "max":
-            return None
-        days = _PERIOD_DAYS.get(period, 31)
-        return (date.today() - timedelta(days=days)).isoformat()
+        days = _PERIOD_DAYS[period]
+        return None if days is None else (date.today() - timedelta(days=days)).isoformat()

@@ -3,11 +3,9 @@ import { ref, type Ref } from 'vue'
 
 import { apiClient } from '../api/client'
 import { describeFailure } from '../api/reason'
-import { instrumentPath, isIsin, symbolPath } from '../api/paths'
+import { instrumentPath, symbolPath } from '../api/paths'
 import { i18n, translate } from '../i18n'
 import type { InstrumentRef, InstrumentSummary, IntakeConfirmation, PendingIntake } from '../types'
-
-export { isIsin }
 
 /** Aktionen auf einzelnen Instrumenten: hinzufügen, aktualisieren, löschen. */
 export function useInstrumentActions(): {

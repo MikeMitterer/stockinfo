@@ -598,23 +598,21 @@ class QuoteService:
         wird gespeichert. Im Depot fällt die Position damit aus der
         Währungsrechnung, und Gesamtwert wie Anteile stimmen nicht mehr.
 
-        ISIN und Gattung werden trotzdem mitgegeben, und beide aus gutem Grund:
-        `_build` braucht die ISIN für die justETF-Anreicherung, und die Gattung
-        entscheidet, ob der ETF-Zweig überhaupt betreten wird. Fiele sie auf
-        ``None``, bliebe `metadata_complete` auf seiner Vorgabe ``True``, und das
-        Repository dürfte die gepflegten justETF-Felder mit nichts überschreiben.
-        Der Resolver war bisher der zweite Lieferant der Gattung — wer ihn
-        überspringt, muss sie aus der gespeicherten Zeile mitbringen.
+        ISIN und Gattung werden trotzdem mitgegeben: justETF arbeitet über die
+        ISIN, und ohne Gattung fragt `_build` keine Metadatenquelle. Nennt die
+        Kursquelle keine Gattung, kommt sie sonst von niemandem — der Resolver
+        läuft auf diesem Weg nicht.
 
         Args:
             symbol: Gespeichertes Yahoo-Symbol inkl. Börsen-Suffix.
             isin: Gespeicherte ISIN, für die ETF-Anreicherung.
             exchange: Gespeicherte Börse — sie bleibt, was sie war.
             instrument_type: Gespeicherte Gattung ('etf', 'stock', …).
-            ticker: Gespeicherter kanonischer Ticker. Er greift nur, wenn das
-                Symbol selbst keinen hergibt — bei Börsen **ohne** Alias.
-            mic: Gespeicherter MIC, mit derselben Regel.
+            identity: Gespeicherte Identität. Ticker und MIC daraus greifen
+                nur, wenn das Symbol selbst keine hergibt — bei Börsen **ohne**
+                Alias.
             enrich_etf: Ob justETF gefragt wird — siehe `get_quote_by_isin`.
+            name: Gespeicherter Name, falls die Kursquelle keinen nennt.
 
         Returns:
             Kurs-Antwort für genau dieses Listing.

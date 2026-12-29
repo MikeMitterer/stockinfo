@@ -583,7 +583,7 @@ export const de = {
       invalid_symbol_format: '{symbol} hat nicht die Form eines Symbols.',
       invalid_timestamp: '„{name}“ ist kein ISO-8601-Zeitpunkt: {value}.',
       time_range_reversed: 'Der Beginn {from} liegt nach dem Ende {to}.',
-      isin_or_symbol_required: 'Bitte genau eines angeben: ISIN oder Symbol.',
+      isin_or_symbol_required: 'Gib genau eines an: ISIN oder Symbol.',
       refresh_in_progress: 'Eine Aktualisierung aller Papiere läuft bereits.',
       instrument_not_stored: '{identifier} ist nicht im Bestand.',
       listing_not_found: 'Zu dieser Listing-Kennung gibt es kein Papier im Bestand.',
@@ -605,7 +605,7 @@ export const de = {
         'Es steht kein Umzug aus, oder Umzug beziehungsweise Start laufen bereits.',
       migration_pending: 'Ein Datenumzug wartet auf Bestätigung; bis dahin ist StockInfo gesperrt.',
       startup_failed: 'StockInfo konnte nicht starten. Das Serverprotokoll nennt den Grund.',
-      startup_running: 'StockInfo startet noch. Bitte gleich noch einmal versuchen.',
+      startup_running: 'StockInfo startet noch. Versuch es gleich noch einmal.',
       identity_conflict:
         'Zwei gespeicherte Papiere beanspruchen dieselbe Identität — ' +
         'sie müssen erst zusammengeführt werden.',

@@ -2,10 +2,10 @@ import { consola } from 'consola'
 import { ref, type Ref } from 'vue'
 
 import { apiClient } from '../api/client'
-import { listingPath, symbolPath } from '../api/paths'
+import { listingPath } from '../api/paths'
 import { describeFailure } from '../api/reason'
 import { translate } from '../i18n'
-import type { InstrumentOverrides, OverridePatch, InstrumentSummary, OverrideField } from '../types'
+import type { OverridePatch, InstrumentSummary, OverrideField } from '../types'
 
 /**
  * Von Hand nachgetragene Kennzahlen schreiben (T-09).
@@ -15,9 +15,8 @@ import type { InstrumentOverrides, OverridePatch, InstrumentSummary, OverrideFie
  * Vorrang-Regel wendet das Backend an: Was die Quelle liefert, gewinnt; ein
  * manueller Wert füllt nur Lücken.
  *
- * Geschrieben wird immer der **vollständige Satz**. Ein einzelnes Feld zu
- * schicken hieße, dass die anderen „unverändert" bedeuten — dann könnte man
- * einen Wert nie wieder löschen.
+ * Geschickt werden nur die geänderten Felder; der Wert `null` löscht die
+ * eigene Eingabe.
  */
 export function useOverrides(): {
   saving: Ref<string | null>
@@ -32,41 +31,12 @@ export function useOverrides(): {
     item: InstrumentSummary,
     patch: OverridePatch,
   ): Promise<void> {
-    /*
-     * Feld für Feld ausgeschrieben — und das bleibt so.
-     *
-     * Naheliegend wäre, den Satz generisch über `OVERRIDE_FIELDS` und
-     * `manualValue()` zu bauen. Das kostet aber eine Typzusicherung
-     * (`Object.fromEntries` gibt nur einen Index-Typ zurück), und genau die
-     * schaltet den Schutz ab, um den es hier geht: Kommt eine neunte Kennzahl
-     * dazu, meldet `vue-tsc` heute an dieser Stelle ein fehlendes Feld —
-     * nachgeprüft, indem `InstrumentOverrides` versuchsweise um ein Feld
-     * erweitert wurde. Mit Zusicherung liefe derselbe Fall stumm durch, und
-     * das Backend löschte die neue Kennzahl bei jedem Schreiben.
-     */
-    const { details, labels, ...legacyPatch } = patch
-    const payload: InstrumentOverrides = {
-      ter: item.manual_ter,
-      volatility: item.manual_volatility,
-      accumulating: item.manual_accumulating,
-      provider: item.manual_provider,
-      replication: item.manual_replication,
-      fund_size: item.manual_fund_size,
-      fund_domicile: item.manual_fund_domicile,
-      fund_currency: item.manual_fund_currency,
-      ...legacyPatch,
-    }
-
     saving.value = item.symbol
     error.value = null
     try {
-      if (details) {
-        await apiClient.patch(listingPath('/instruments', item.listing_id, '/details'), details)
-      } else {
-        await apiClient.put(symbolPath('/instruments', item.symbol, '/overrides'), payload)
-      }
+      await apiClient.patch(listingPath('/instruments', item.listing_id, '/details'), patch.details)
     } catch (err) {
-      error.value = describeFailure(translate('errors.overrides'), err, labels)
+      error.value = describeFailure(translate('errors.overrides'), err, patch.labels)
       consola.error('useOverrides.save', item.symbol, err)
     } finally {
       saving.value = null
@@ -99,10 +69,10 @@ export function overrideState(
  * Feld exakt so wie sein Gegenstück in `InstrumentSummary`, der Zugriff ist
  * also generisch möglich statt in acht gleichförmigen Zweigen.
  */
-export function manualValue(
+export function manualValue<Field extends OverrideField>(
   item: InstrumentSummary,
-  field: OverrideField,
-): number | boolean | string | null {
+  field: Field,
+): InstrumentSummary[`manual_${Field}`] {
   return item[`manual_${field}`]
 }
 

@@ -121,7 +121,7 @@ nur zur Information und nicht kommerziell.
 
 StockInfo holt von justETF keine Kurse, nur Fondsdaten: einmal je ETF alle
 `METADATA_TTL_DAYS` (Vorgabe 7) und zusätzlich, wenn du ein einzelnes
-Instrument von Hand aktualisierst.
+Instrument von Hand aktualisierst oder live analysierst.
 
 Wer StockInfo betreibt, ist dafür
 verantwortlich, diese Quellen im Rahmen der Bedingungen der Anbieter zu

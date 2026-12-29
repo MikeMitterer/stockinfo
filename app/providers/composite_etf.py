@@ -1,4 +1,4 @@
-"""Mehrere ETF-Quellen hintereinander — die erste zuständige gewinnt.
+"""Mehrere ETF-Quellen hintereinander — jede füllt die Lücken der vorigen.
 
 Das Gegenstück zu `CompositeResolver` auf der Metadaten-Seite: Welche Quelle ein
 Papier führt, hängt an seinem Domizil, und keine einzelne deckt alle ab.
@@ -19,8 +19,8 @@ class CompositeEtfEnricher:
     def __init__(self, *enrichers: EtfEnricher) -> None:
         """
         Args:
-            enrichers: Quellen in der Reihenfolge ihres Vorrangs. Für ein
-                Papier, das mehrere führen, gewinnt die erste.
+            enrichers: Quellen in der Reihenfolge ihres Vorrangs. Nennen
+                mehrere dasselbe Feld, gewinnt die erste.
         """
         self._enrichers = enrichers
 
@@ -61,13 +61,13 @@ class CompositeEtfEnricher:
         identity: object | None = None,
         instrument_type: str | None = None,
     ) -> EtfDetails | None:
-        """Holt die ETF-Details von der ersten zuständigen Quelle, die liefert.
+        """Holt die ETF-Details aller zuständigen Quellen und führt sie zusammen.
 
         Eine unzuständige Quelle wird gar nicht erst gefragt — sonst kostete
-        jeder US-ETF einen justETF-Scrape, der garantiert nichts findet. Fällt
-        eine zuständige Quelle aus, kommt die nächste zuständige dran; erst
-        wenn keine etwas liefert, ist die Antwort ``None`` und der gespeicherte
-        Stand bleibt geschützt.
+        jeder US-ETF einen justETF-Scrape, der garantiert nichts findet. Die
+        übrigen werden **alle** gefragt: Jede füllt nur Felder, die die
+        vorigen leer ließen. Erst wenn keine etwas liefert, ist die Antwort
+        ``None`` und der gespeicherte Stand bleibt geschützt.
 
         Args:
             isin: ISIN des ETFs, sofern bekannt.
@@ -77,7 +77,7 @@ class CompositeEtfEnricher:
             currency: Handelswährung des Kurses.
 
         Returns:
-            Die erste nicht-leere Antwort, sonst ``None``.
+            Die zusammengeführte Antwort, sonst ``None``.
         """
         combined = None
         for enricher in self._enrichers:

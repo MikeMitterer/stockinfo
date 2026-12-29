@@ -74,8 +74,7 @@ def _preview(plan: MigrationPlan) -> MigrationPreview:
 def preview(database_path: str) -> MigrationPreview:
     """Rechnet vor, was der Umzug täte — **ohne** etwas zu ändern.
 
-    Die Verbindung wird ausdrücklich **schreibgeschützt** geöffnet. Das ist
-    keine Vorsicht, sondern die Zusage selbst: Würde hier auch nur eine Spalte
+    Der Plan entsteht nur aus Lesezugriffen: Würde hier auch nur eine Spalte
     angelegt, hätte Phase 1 die Datenbank angefasst, bevor der Benutzer die
     Liste gesehen hat.
     """

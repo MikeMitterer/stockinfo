@@ -65,9 +65,12 @@ except Exception as exc:
     print("   history ERR:", type(exc).__name__, exc, flush=True)
 t = lap("history(1y)", t)
 
-# 4. justETF-Scraping (ETF-Anreicherung)
+# 4. justETF-Scraping (ETF-Anreicherung) — mit denselben Schaltern wie die App,
+# sonst misst die Probe zusätzliche Abrufe mit
 try:
-    overview = justetf_scraping.get_etf_overview(ISIN)
+    overview = justetf_scraping.get_etf_overview(
+        ISIN, include_gettex=False, expand_allocations=False
+    )
     print("   justetf:", "OK" if overview else "leer", flush=True)
 except Exception as exc:
     print("   justetf ERR:", type(exc).__name__, exc, flush=True)

@@ -17,7 +17,7 @@ import { localeSettings } from './i18n/locales'
  *
  * Direkt darunter steht `AppGate.vue` und nicht `AppDashboard.vue`: Steht ein
  * Identitäts-Umzug aus, weist der Server jede Fachanfrage ab, und das
- * Dashboard lädt beim Einhängen ein Dutzend davon.
+ * Dashboard stellt beim Einhängen gleich mehrere davon.
  */
 
 const { t, locale } = useI18n()

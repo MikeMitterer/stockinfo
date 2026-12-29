@@ -17,7 +17,7 @@ tragen nur den Identitätskonflikt. Ihnen die Mehrdeutigkeit trotzdem
 zuzusagen wäre eine Zusage ins Blaue.
 """
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
@@ -39,7 +39,12 @@ from app.models import (
 from app.routers.api_error import ApiError
 from app.routers.source_errors import instrument_not_found_error, quote_unavailable_error
 from app.routers.validation import IsinPath, SymbolPath, TimeRange, normalize_symbol
-from app.services.daily_history import DailyHistoryService, DailySeriesNotFoundError
+from app.services.daily_history import (
+    DEFAULT_PERIOD,
+    DailyHistoryService,
+    DailySeriesNotFoundError,
+    Period,
+)
 from app.services.quote_cache import CachedQuoteService
 from app.services.quote_service import InstrumentNotFoundError, QuoteUnavailableError
 
@@ -75,8 +80,6 @@ def _daily_error(status: int, code: str, identifier: str) -> ApiError:
 
 ServiceDep = Annotated[CachedQuoteService, Depends(get_cached_quote_service)]
 DailyDep = Annotated[DailyHistoryService, Depends(get_daily_history_service)]
-
-Period = Literal["1w", "1m", "3m", "1y", "max"]
 
 
 @router.get(
@@ -150,7 +153,7 @@ def quote_by_isin(isin: IsinPath, service: ServiceDep) -> QuoteResponse:
 def daily_history(
     isin: IsinPath,
     service: DailyDep,
-    period: Annotated[Period, Query()] = "1m",
+    period: Annotated[Period, Query()] = DEFAULT_PERIOD,
 ) -> list[DailyPoint]:
     """Liefert echte Tages-Schlusskurse (EOD) zu einer ISIN, inkrementell gecacht."""
     try:
@@ -179,7 +182,7 @@ def daily_history(
 def daily_history_by_symbol(
     symbol: SymbolPath,
     service: DailyDep,
-    period: Annotated[Period, Query()] = "1m",
+    period: Annotated[Period, Query()] = DEFAULT_PERIOD,
 ) -> list[DailyPoint]:
     """Liefert echte Tages-Schlusskurse (EOD) zu einem Symbol, inkrementell gecacht."""
     try:
