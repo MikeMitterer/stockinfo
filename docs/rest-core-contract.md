@@ -305,6 +305,18 @@ Zwei Antworten sind keine fachliche Ablehnung und haben ihre eigene Form:
   Kennung als Zeichenkette in `detail` (`migration_pending`,
   `startup_running`, `startup_failed`).
 
+**Jeder Weg kann mit `403` antworten**, bevor die Anfrage die Route erreicht:
+
+- `host_not_allowed`: Der Hostname in der Adresse ist StockInfo unbekannt. Das
+  trifft auch Server, die StockInfo über eine Domain aufrufen. Der Name gehört
+  dann in `ALLOWED_HOSTS`; welche Namen ohne Eintrag gehen, steht unter
+  [Hostnames](../docker/README.md#hostnames).
+- `foreign_origin`: Ein Browser schickt die Anfrage für eine Webseite, die
+  nicht in `CORS_ORIGINS` steht. Aufrufe ohne Browser trifft das nicht.
+
+Verlangt die Anfrage `text/html`, kommt statt des JSON-Rumpfs eine lesbare
+Seite.
+
 Außerdem behält `symbol_ambiguous` zusätzlich das Feld `detail` mit einem
 Satz aus der ersten Fassung des Vertrags; ein Konsument liest `code`.
 
@@ -317,6 +329,7 @@ Satz aus der ersten Fassung des Vertrags; ein Konsument liest `code`.
 | Aufnahme und Symbolform (`400`) | `identifier_empty` · `identifier_unknown_form` · `symbol_without_exchange_suffix` · `unknown_exchange_suffix` · `non_canonical_ticker` · `ambiguous_exchange_suffix` · `exchange_not_covered` | — · `identifier` (Symbolform-Kennungen auf den übrigen Wegen: `symbol`) · `mic` |
 | Bestand (Dashboard-Wege) | `instrument_not_stored` (`404`) · `listing_not_found` (`404`) · `isin_taken` (`409`) · `refresh_in_progress` (`409`) · `isin_or_symbol_required` (`422`) | `identifier` · `listing_id` · `isin` · — · — |
 | Detailwerte (`422`) | `detail_number_required` · `detail_below_minimum` · `detail_above_maximum` · `detail_boolean_required` · `detail_text_required` · `detail_weights_required` · `detail_currency_code_required` · `detail_currency_required` · `detail_currency_not_allowed` · `detail_not_declared` · `detail_not_editable` | `field`; dazu `minimum`, `maximum` bzw. `max_length` |
+| Zugriff (`403`, jeder Weg) | `host_not_allowed` · `foreign_origin` | `host` · `origin`, wenn der Browser ihn nennt |
 | Vertrag und Umzug | `contract_unavailable` (`503`) · `migration_not_pending` (`409`) | — |
 | Sicherungen | `backup_not_found` (`404`) · `backup_incompatible` (`409`) · `backup_schema_too_new` (`422`) | `name`; dazu `reason` mit der Passungsursache |
 

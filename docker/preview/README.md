@@ -153,6 +153,7 @@ Pass settings with `docker run -e NAME=value`, an `--env-file`, or Compose's `en
 | `EXTRAETF_ETF_URL` / `EXTRAETF_STOCK_URL` | extraetf.com/… | Profile link templates in the dashboard (placeholder `{isin}`) |
 | `YAHOO_URL` | de.finance.yahoo.com/… | Yahoo link template in the dashboard (placeholder `{symbol}`) |
 | `CORS_ORIGINS` | `["http://localhost:5173"]` | Web pages on another address that may call the API, as a JSON list; see [Security](#security) |
+| `ALLOWED_HOSTS` | `[]` | Further hostnames StockInfo answers to, as a JSON list; see [Hostnames](#hostnames) |
 
 The container listens on **port 8000**. Dashboard and API share an origin; no separate frontend container is needed.
 
@@ -173,7 +174,27 @@ Every host address the port is published on can reach it. To use StockInfo only 
 
 **Do not put StockInfo on the internet.** Use it only in your home network. From outside, connect to your home network with a VPN, for example WireGuard or Tailscale. Never open StockInfo's port on your router.
 
-`CORS_ORIGINS` is **not** a protection. It restricts what a browser on another address may do; it does nothing about `curl`, a script or any server-to-server call. It does keep other web pages open in your browser from reading StockInfo's answers or deleting data, so list only the addresses you need instead of `*`.
+**Other web pages open in your browser are rejected** with `403`. They can neither read StockInfo's answers nor trigger actions. A link to the dashboard still works. To let a web page on another address call the API, add its address to `CORS_ORIGINS`. List only the addresses you need; `*` lets every web page in.
+
+This does not replace a login: `curl`, scripts and other servers are not affected. One gap remains when you open StockInfo over plain `http://` at an address other than `localhost`. Browsers then send less information, and a web page that also hides its own address can still trigger a `GET` request such as `GET /quote`, which may add an instrument. It cannot read the answer.
+
+### Hostnames
+
+StockInfo answers only to hostnames it knows and rejects others with `403`. Otherwise a web page could point its own name at StockInfo's address and pass as StockInfo.
+
+These work without a setting:
+
+- IP addresses and `localhost`
+- names without a dot, such as `tower`
+- names ending in `.local`, `.lan`, `.internal` or `.home.arpa`
+
+**Every other name must be listed in `ALLOWED_HOSTS`**, for example the name of a reverse proxy, a Tailscale name (`*.ts.net`) or `fritz.box`. This also applies to other apps that call StockInfo by that name. Write the names without `https://` and without a port; `*.` stands for all names below a domain:
+
+``` bash
+-e 'ALLOWED_HOSTS=["stockinfo.example.com", "*.example.ts.net"]'
+```
+
+A reverse proxy that replaces the hostname in requests may cause the dashboard itself to be rejected over plain `http://`. In that case, add the dashboard's address to `CORS_ORIGINS`.
 
 Two limits exist, and they are about load rather than access: the global refresh takes a non-blocking lock so two runs cannot overlap, and justETF is only scraped once every `METADATA_TTL_DAYS` (an explicit single refresh and `GET /analyze` still fetch it).
 
