@@ -107,22 +107,15 @@ def test_ein_vierstelliger_alias_derselben_boerse_ist_kein_konflikt(monkeypatch)
 
 
 def test_die_schema_schicht_zieht_kein_yfinance_mit() -> None:
-    """`app/persistence/db.py` darf für den Umzug nicht den halben Netzstack laden.
+    """Schema und Umzug dürfen nicht den halben Netzstack laden.
 
     Die Zerlegung sitzt deshalb in `app/exchanges.py` und nicht im Resolver:
     Dort steht `import yfinance`, und die Schema-Schicht hat damit nichts zu
     tun.
 
-    **Der Test misst jetzt die Wirklichkeit statt der Importzeilen.** Vorher
-    parste er `app/db.py` und verlangte, dass `app.exchanges` dort *wörtlich*
-    steht. Das war ein Stellvertreter, und er ging in dem Moment kaputt, in
-    dem `db.py` denselben Code über `app.migration` bezieht — obwohl die
-    eigentliche Zusage unberührt blieb. Schlimmer noch: Eine indirekte
-    Abhängigkeit auf den Resolver hätte er **nicht** gesehen, denn er las nur
-    eine einzige Datei.
-
-    Geprüft wird deshalb der ganze Importbaum, in einem frischen Prozess:
-    Nach `import app.persistence.db` darf `yfinance` nicht geladen sein.
+    Geprüft wird der ganze Importbaum in einem frischen Prozess, damit auch
+    eine indirekte Abhängigkeit auffällt. `db.py` lädt den Umzug erst beim
+    Aufruf; importiert wird deshalb `migration_run`, das `db.py` mitbringt.
     """
     import subprocess
     import sys
@@ -131,7 +124,7 @@ def test_die_schema_schicht_zieht_kein_yfinance_mit() -> None:
         [
             sys.executable,
             "-c",
-            "import sys; import app.persistence.db; "
+            "import sys; import app.persistence.migration_run; "
             "print('yfinance' in sys.modules or 'app.resolver' in sys.modules)",
         ],
         capture_output=True,
@@ -140,7 +133,7 @@ def test_die_schema_schicht_zieht_kein_yfinance_mit() -> None:
     )
 
     assert completed.stdout.strip() == "False", (
-        "app.persistence.db zieht den Netzstack mit: " + completed.stdout
+        "app.persistence zieht den Netzstack mit: " + completed.stdout
     )
 
 

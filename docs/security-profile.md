@@ -93,7 +93,7 @@ dort keine Zusage.
   ein echter Umgebungseintrag gewinnt (`environment_from`,
   `app/sources_config.py:114-143`). Die eingebaute OpenFIGI-Quelle nimmt
   ohne eigenen `api_key` den Schlüssel aus den Einstellungen
-  (`app/sources_registry.py:144-147`).
+  (`app/sources_registry.py:135-138`).
 - **Folge:** Eine `sources.yaml`, die jemand übernimmt, etwa aus einem Issue,
   kann über `${NAME}` jede Umgebungsvariable des Prozesses in den Abschnitt
   einer Quelle oder eines Plugins leiten.

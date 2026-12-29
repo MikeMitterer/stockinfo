@@ -1,8 +1,8 @@
 """Börsentabelle und Symbol-Rückrechnung — ohne Netz-Abhängigkeiten.
 
-Bewusst ein eigenes Modul: `app/persistence/db.py` braucht die Zerlegung für die
-Identitäts-Migration aus T-21, und die Schema-Schicht soll dafür nicht den
-Resolver samt yfinance mitziehen.
+Bewusst ein eigenes Modul: `app/persistence/migration.py` braucht die Zerlegung
+für die Identitäts-Migration aus T-21, und die Datenbankschicht soll dafür nicht
+den Resolver samt yfinance mitziehen.
 
 Das Symbolformat ist eine **Vereinbarung der App**, keine Abhängigkeit zu
 Yahoo: Es entsteht hier aus `ticker` und dem Suffix der eigenen Tabelle.

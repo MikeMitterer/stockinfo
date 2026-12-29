@@ -295,7 +295,10 @@ def raw_sql(source: str, *, transactions_allowed: bool = False) -> list[str]:
 # Abschnitt „Warum hier rohes SQL bleibt“; jedes andere Modul unter
 # `app/persistence/` ist frei davon — auch eines, das erst später dazukommt.
 RAW_SQL_MODULES = frozenset(
-    {"db.py", "migration.py", "backup_store.py", "data_versions.py", "plugin_migration.py"}
+    {
+        "db.py", "migration.py", "migration_run.py", "backup_store.py",
+        "data_versions.py", "plugin_migration.py",
+    }
 )
 RAW_SQL_REASON = "Warum hier rohes SQL bleibt"
 TRANSACTION_MODULE = "session.py"

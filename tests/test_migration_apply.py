@@ -16,7 +16,8 @@ import sqlite3
 import pytest
 import structlog
 
-from app.persistence.db import init_db, run_migration
+from app.persistence import migration_run
+from app.persistence.db import init_db
 from app.persistence.migration import (
     CHILD_TABLES,
     REASON_NO_SUFFIX,
@@ -265,22 +266,20 @@ def test_ein_spaeter_fehler_rollt_den_ganzen_umzug_zurueck(
 
     Ausgelöst wird der Fehler deshalb an der spätesten Stelle, die es gibt.
     """
-    from app.persistence import db as db_module
-
     symbols_before = _symbols(populated_db)
     columns_before = _columns(populated_db)
 
     monkeypatch.setattr(
-        db_module,
-        "_IDENTITY_INDICES",
+        migration_run,
+        "IDENTITY_INDICES",
         (
-            *db_module._IDENTITY_INDICES,
+            *migration_run.IDENTITY_INDICES,
             "CREATE UNIQUE INDEX fails ON instruments (missing_column)",
         ),
     )
 
     with pytest.raises(sqlite3.Error):
-        run_migration(populated_db, rejected_at=_STAMP)
+        migration_run.run_migration(populated_db, rejected_at=_STAMP)
 
     assert _symbols(populated_db) == symbols_before, "Zeilen sind verschwunden"
     assert _columns(populated_db) == columns_before, "das Schema wurde gehärtet"
@@ -361,7 +360,7 @@ def test_ein_neues_asset_erbt_nichts_von_einem_abgelehnten(tmp_path) -> None:
     _add_details(path, instrument_id=1)
     _add_details(path, instrument_id=2)
 
-    run_migration(path, rejected_at=_STAMP)
+    migration_run.run_migration(path, rejected_at=_STAMP)
 
     with _connect(path) as connection:
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []

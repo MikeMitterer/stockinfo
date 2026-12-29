@@ -380,7 +380,7 @@ def test_ein_vorhandener_bestand_nimmt_nach_dem_start_indizes_auf(previous_datab
 
 def test_die_vorschau_auf_einen_alten_bestand_lehnt_nichts_ab(previous_database) -> None:
     """Auch bevor `init_db` die neue Spalte ergänzt, bleibt jede Form erkannt."""
-    from app.persistence.db import preview_migration
+    from app.persistence.migration_run import preview_migration
 
     plan = preview_migration(previous_database)
 
