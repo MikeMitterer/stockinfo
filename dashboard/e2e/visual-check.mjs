@@ -1116,7 +1116,7 @@ try {
     await settle(page)
     const rejected = await page.locator('body').innerText()
     // „1000“ kommt als `params.max_length` aus dem Backend, nicht aus dem Katalog.
-    check(rejected.includes('Fund domicile: a non-empty text is required here (at most 1000 characters)'),
+    check(rejected.includes('Fund domicile: a non-empty text is required here (at most 1,000 characters)'),
       'abgelehnter Fondssitz nennt keinen übersetzten Grund mit Beschriftung')
     check(!rejected.includes('fund_domicile'), 'Meldung nennt den internen Feldnamen')
     check((await paper(fund))?.details?.fund_domicile?.manual_value == null, 'zu langer Fondssitz wurde gespeichert')
