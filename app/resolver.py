@@ -28,6 +28,7 @@ from app.exchanges import (
     provider_alias,
 )
 from app.providers.base import (
+    INSTRUMENT_TYPES,
     QUOTE_TYPE_MAP,
     InstrumentResolver,
     Resolution,
@@ -166,6 +167,18 @@ def _quote_type(quote: dict) -> str:
         Die Gattung in Großbuchstaben, oder ``''`` wenn Yahoo keine nennt.
     """
     return (quote.get("quoteType") or "").upper()
+
+
+def _instrument_type(quote: dict) -> str | None:
+    """Die Gattung eines Yahoo-Treffers, für ISIN- und Symbolweg gleich.
+
+    **Ein unbekannter `quoteType` wird durchgereicht, nicht zu `None`.**
+    Der Unterschied trägt Matrix `#6`: `None` heißt „die Quelle hat nichts
+    gesagt", `future` heißt „sie hat etwas gesagt, das wir nicht führen". Nur
+    im zweiten Fall gibt es einen Grund, der den Benutzer weiterbringt.
+    """
+    reported = _quote_type(quote)
+    return QUOTE_TYPE_MAP.get(reported) or (reported.lower() or None)
 
 
 class OpenFigiResolver:
@@ -341,14 +354,7 @@ class YFinanceResolver:
     @staticmethod
     def _classified(symbol: str, exact: dict) -> Resolution:
         """Übersetzt den exakten Treffer in die Form, die zu seiner Gattung passt."""
-        # **Ein unbekannter `quoteType` wird durchgereicht, nicht zu `None`.**
-        # Der Unterschied trägt Matrix `#6`: `None` heißt „die Quelle hat
-        # nichts gesagt", `future` heißt „sie hat etwas gesagt, das wir nicht
-        # führen". Nur im zweiten Fall gibt es einen Grund, der den Benutzer
-        # weiterbringt — und das Ticket verlangt ihn ausdrücklich, statt auf
-        # `stock` zu runden.
-        reported = _quote_type(exact)
-        instrument_type = QUOTE_TYPE_MAP.get(reported) or (reported.lower() or None)
+        instrument_type = _instrument_type(exact)
         if instrument_type == "crypto":
             # `{base}-{quote}` ist Yahoos Schreibweise für ein Paar. Zerlegt
             # wird sie **erst jetzt** — nachdem die Gattung feststeht.
@@ -428,6 +434,11 @@ class YFinanceResolver:
             logger.warning("resolve_isin_no_symbol", isin=isin)
             return NotFound()
         symbol = top["symbol"]
+        instrument_type = _instrument_type(top)
+        if instrument_type is not None and instrument_type not in INSTRUMENT_TYPES:
+            # Vor der Börse, wie im Symbolweg: Die Gattung allein entscheidet,
+            # und ein fehlender Handelsplatz sähe sonst nach einem Ausfall aus.
+            return ResolvedInstrument(symbol=symbol, isin=isin, type=instrument_type)
         exchange_code = top.get("exchange")
         ticker, mic = _identity(symbol, exchange_code)
         if not ticker or not mic:
@@ -461,7 +472,7 @@ class YFinanceResolver:
             ticker=ticker,
             mic=mic,
             name=_quote_name(top),
-            type=QUOTE_TYPE_MAP.get(_quote_type(top)),
+            type=instrument_type,
             currency=None,  # Währung kommt aus dem Live-Quote, nicht aus der Suche
         )
 
