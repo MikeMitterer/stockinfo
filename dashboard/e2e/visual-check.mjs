@@ -1379,10 +1379,20 @@ try {
   })
 
   await way('W13', 'Sicherung', {}, async (ctx) => {
-    let page = await ctx.page('/#/settings?tab=backups')
+    let page = await ctx.page('/#/settings?tab=environment')
+    const hintStyle = () => page.locator('.hint').first().evaluate((element) => {
+      const { fontSize, color, maxWidth, margin } = getComputedStyle(element)
+      return JSON.stringify({ fontSize, color, maxWidth, margin })
+    })
+    const neighbourStyle = await hintStyle()
+    await page.locator('.n-tabs-tab', { hasText: 'Backup' }).click()
+    await settle(page)
+    const backupStyle = await hintStyle()
+    check(backupStyle === neighbourStyle, `Hinweis unter Backup ${backupStyle}, unter Umgebung ${neighbourStyle}`)
     await page.getByRole('button', { name: 'Back up now' }).click()
     await settle(page)
     check(await page.locator('.backups__table tbody tr').count() === 1, 'Sicherung erscheint nicht in der Liste')
+    await ctx.shot(page, 'list')
     const dialog = page.getByRole('dialog', { name: 'Restore?' })
     const schedule = dialog.getByRole('button', { name: 'Schedule' })
     const restores = []

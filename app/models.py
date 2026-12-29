@@ -4,6 +4,7 @@
 """Pydantic-Response-Modelle der API."""
 
 from collections.abc import Callable
+from itertools import chain
 from typing import Annotated, Any, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -251,11 +252,6 @@ Ohne den Diskriminator müsste er aus der Feldbelegung schließen, und genau
 dieses Raten ist der Zustand, den T-31 beendet.
 """
 
-# Die Identitätsspalten der Instrumententabelle, in einer Aufzählung. Sie steht
-# hier und nicht im Repository, weil beide Richtungen — hinein und heraus —
-# dieselbe Menge meinen; zwei Listen liefen beim ersten Zusatzfeld auseinander.
-IDENTITY_COLUMNS = ("kind", "ticker", "mic", "base", "quote_currency", "isin", "index_symbol")
-
 IDENTITY_KEYS: dict[str, tuple[str, ...]] = {
     "listed": ("ticker", "mic"),
     "pair": ("base", "quote_currency"),
@@ -264,10 +260,13 @@ IDENTITY_KEYS: dict[str, tuple[str, ...]] = {
 }
 """Je Identitätsform die Felder, die ein Papier eindeutig machen.
 
-Suche, Konflikt-Meldung und der Aufbau eines `ResolvedInstrument` lesen sie
-hier, statt je Form zu verzweigen. Ein Listing trägt seine ISIN zusätzlich,
-eindeutig ist es über Ticker und MIC.
+Suche, Konflikt-Meldung, der Umzug und der Aufbau eines `ResolvedInstrument`
+lesen sie hier, statt je Form zu verzweigen. Ein Listing trägt seine ISIN
+zusätzlich, eindeutig ist es über Ticker und MIC.
 """
+
+# Die Identitätsspalten der Instrumententabelle: die Form und jedes ihrer Felder.
+IDENTITY_COLUMNS = ("kind", *dict.fromkeys(chain.from_iterable(IDENTITY_KEYS.values())))
 
 
 def identity_columns(identity: IdentityOut) -> dict[str, str | None]:

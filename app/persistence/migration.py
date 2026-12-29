@@ -20,6 +20,7 @@ die Vorschau hier ist die Hälfte, die ohne jede Schreiboperation auskommt.
 """
 
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import structlog
@@ -37,7 +38,7 @@ from app.exchanges import (
     is_real_mic,
     mic_for_alias,
 )
-from app.models import IDENTITY_COLUMNS
+from app.models import IDENTITY_COLUMNS, IDENTITY_KEYS
 
 logger = structlog.get_logger()
 
@@ -67,8 +68,12 @@ entstanden ist.
 Je Form verlangend **und** ausschliessend: Ein `CHECK`, der bloss die
 Pflichtfelder der eigenen Form fordert, liesse eine `listed`-Zeile mit
 zusaetzlichem `base` zu — eine Zeile mit zwei Identitaeten.
-"""
 
+Der Wortlaut ist ausgeschrieben und nicht aus `IDENTITY_KEYS` gebaut:
+`_has_identity_check` vergleicht ihn mit dem gespeicherten, jede andere
+Schreibweise loeste auf jedem Bestand einen Tabellen-Neuaufbau aus. Dass beide
+dasselbe verlangen, prueft `test_das_schema_verlangt_dieselben_felder`.
+"""
 
 
 
@@ -241,44 +246,27 @@ def rejection_reason(symbol: str) -> str | None:
 identity_of = identity_from_symbol
 
 
-def keeps_its_identity(
-    ticker: str | None,
-    mic: str | None,
-    *,
-    kind: str | None = None,
-    base: str | None = None,
-    quote_currency: str | None = None,
-    isin: str | None = None,
-    index_symbol: str | None = None,
-) -> bool:
+def keeps_its_identity(stored: Mapping[str, str | None]) -> bool:
     """Trägt diese Zeile bereits eine **vollständige** kanonische Identität?
 
-    Entschieden wird nach den Daten und je Form: Ein Währungspaar hat keinen
-    Ticker, eine OTC-Anleihe keinen MIC. Nur für `listed` gilt Ticker **und**
-    echter MIC. Das Länderpräfix `US` erfüllt die MIC-Schreibweise nicht
-    und ist deshalb im kanonischen Feld unzulässig.
+    Entschieden wird nach den Daten und je Form: Belegt sein müssen die Felder
+    aus `IDENTITY_KEYS`. `listed` verlangt dazu einen echten MIC. Das
+    Länderpräfix `US` erfüllt die MIC-Schreibweise nicht und ist deshalb im
+    kanonischen Feld unzulässig.
 
     Args:
-        ticker: Der gespeicherte Ticker.
-        mic: Der gespeicherte MIC.
-        kind: Die Identitätsform, falls die Spalte existiert. ``None`` heißt
-            „alte Datenbank" — dort gibt es nur Listings, und die Prüfung
-            bleibt die alte.
-        base: Der Basiswert eines Währungspaars.
-        quote_currency: Die Gegenwährung eines Währungspaars.
-        isin: Die ISIN einer Zeile, die nur über sie identifiziert ist.
-        index_symbol: Das Kürzel eines Index.
+        stored: Die Identitätsspalten der Zeile. Ohne `kind` ist es eine alte
+            Datenbank; dort gibt es nur Listings.
 
     Returns:
         ``True``, wenn die Zeile so bleiben darf, wie sie ist.
     """
-    if kind == "pair":
-        return bool(base) and bool(quote_currency)
-    if kind == "isin_only":
-        return bool(isin)
-    if kind == "index":
-        return bool(index_symbol)
-    return bool(ticker) and is_real_mic(mic)
+    kind = stored.get("kind")
+    if kind not in IDENTITY_KEYS:
+        kind = "listed"
+    if not all(stored.get(field) for field in IDENTITY_KEYS[kind]):
+        return False
+    return kind != "listed" or is_real_mic(stored.get("mic"))
 
 
 def plan_migration(connection: sqlite3.Connection) -> MigrationPlan:
@@ -326,7 +314,7 @@ def plan_migration(connection: sqlite3.Connection) -> MigrationPlan:
             column: row[column] if column in identity_present else None
             for column in IDENTITY_COLUMNS
         }
-        if keeps_its_identity(**stored):
+        if keeps_its_identity(stored):
             unchanged += 1
             continue
 
@@ -409,9 +397,17 @@ def schema_outdated(connection: sqlite3.Connection) -> bool:
     return not _has_identity_check(connection)
 
 
-# Die Spalten der Zielform: die Identitätsspalten ohne `isin` (die gab es
-# immer) und `listing_id`. Fehlt eine davon, steht der Umzug noch aus.
-REQUIRED_COLUMNS = (frozenset(IDENTITY_COLUMNS) - {"isin"}) | {"listing_id"}
+# Die nachzutragenden Identitätsspalten mit ihrem Typ. `isin` gab es immer.
+# `kind` bekommt `'listed'` als Vorgabewert: Jede Altzeile **ist** ein Listing,
+# andere Formen gab es vor T-31 nicht.
+IDENTITY_COLUMN_TYPES = tuple(
+    (column, "TEXT NOT NULL DEFAULT 'listed'" if column == "kind" else "TEXT")
+    for column in IDENTITY_COLUMNS
+    if column != "isin"
+)
+
+# Die Spalten der Zielform. Fehlt eine davon, steht der Umzug noch aus.
+REQUIRED_COLUMNS = frozenset(column for column, _ in IDENTITY_COLUMN_TYPES) | {"listing_id"}
 
 
 def _has_identity_check(connection: sqlite3.Connection) -> bool:
@@ -616,26 +612,25 @@ def _ensure_identity_columns(connection: sqlite3.Connection) -> None:
     Erst hier und nicht in der Vorschau: Eine Spalte anzulegen ist bereits
     eine Änderung, und Phase 1 verspricht, keine zu machen.
 
-    **`kind`, `base` und `quote_currency` kommen seit T-31 dazu,
-    `index_symbol` seit T-173**, und zwar
-    vor dem Tabellen-Neuaufbau: Der `IDENTITY_CHECK` nennt sie, und eine
-    Tabelle, die auf eine fehlende Spalte prüft, lässt sich nicht anlegen.
-
-    `kind` bekommt `'listed'` als Vorgabewert — jede Altzeile **ist** ein
-    Listing, denn andere Formen gab es vor T-31 nicht. Das ist
-    kein Raten, sondern die einzige Möglichkeit.
+    Sie kommen vor dem Tabellen-Neuaufbau: Der `IDENTITY_CHECK` nennt sie, und
+    eine Tabelle, die auf eine fehlende Spalte prüft, lässt sich nicht anlegen.
 
     Args:
         connection: Offene Verbindung innerhalb der Transaktion.
     """
-    existing = _instrument_columns(connection)
-    for column in ("ticker", "mic", "listing_id", "base", "quote_currency", "index_symbol"):
+    add_missing_columns(
+        connection, "instruments", (*IDENTITY_COLUMN_TYPES, ("listing_id", "TEXT"))
+    )
+
+
+def add_missing_columns(
+    connection: sqlite3.Connection, table: str, columns: tuple[tuple[str, str], ...]
+) -> None:
+    """Fügt fehlende Spalten hinzu; vorhandene bleiben unangetastet."""
+    existing = {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
+    for column, ddl in columns:
         if column not in existing:
-            connection.execute(f"ALTER TABLE instruments ADD COLUMN {column} TEXT")
-    if "kind" not in existing:
-        connection.execute(
-            "ALTER TABLE instruments ADD COLUMN kind TEXT NOT NULL DEFAULT 'listed'"
-        )
+            connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
 def harden_identity_schema(connection: sqlite3.Connection) -> None:
@@ -655,7 +650,7 @@ def harden_identity_schema(connection: sqlite3.Connection) -> None:
     aus dem **realen** Bestand der Tabelle, nicht aus einer abgeschriebenen
     Aufzählung: Welche Metadatenspalten eine gewachsene Installation trägt,
     weiß nur sie selbst, und eine Kopie hier wäre eine zweite Wahrheit, die
-    beim nächsten `_add_missing_columns` driftet.
+    beim nächsten `add_missing_columns` driftet.
 
     `identity_status` fällt beim Umkopieren weg — die Spalte trüge nur noch
     einen einzigen Wert, und die beste Zahl an Quellen für einen Wert, den es

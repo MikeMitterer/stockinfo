@@ -1,11 +1,9 @@
-import { consola } from 'consola'
-import { ref, type Ref } from 'vue'
+import type { Ref } from 'vue'
 
 import { apiClient } from '../api/client'
-import { describeFailure } from '../api/reason'
 import { fxPath } from '../api/paths'
-import { translate } from '../i18n'
 import type { FxRate } from '../types'
+import { useRequest } from './useRequest'
 
 /** Holt einen Wechselkurs (1 base = rate quote). */
 export function useFx(): {
@@ -14,25 +12,18 @@ export function useFx(): {
   error: Ref<string | null>
   convert: (base: string, quote: string) => Promise<void>
 } {
-  const result = ref<FxRate | null>(null)
-  const loading = ref<boolean>(false)
-  const error = ref<string | null>(null)
+  const { data: result, loading, error, run, reset } = useRequest<FxRate | null, [string, string]>({
+    initial: null,
+    request: (base, quote) => apiClient.get<FxRate>(fxPath(base, quote)),
+    failure: 'errors.fx',
+    logTag: 'useFx.convert',
+    latestOnly: true,
+  })
 
   async function convert(base: string, quote: string): Promise<void> {
-    loading.value = true
-    error.value = null
-    result.value = null
-    try {
-      result.value = await apiClient.get<FxRate>(fxPath(base, quote))
-    } catch (err) {
-      // Wie bei der Tagesreihe: Der Grund steht als Kennung im Rumpf — ein
-      // „konnte nicht geladen werden" ohne ihn verschweigt, ob das Paar nicht
-      // geführt wird oder eine Quelle gestört war.
-      error.value = describeFailure(translate('errors.fx'), err)
-      consola.error('useFx.convert', err)
-    } finally {
-      loading.value = false
-    }
+    // Das alte Ergebnis stünde sonst neben dem neu gewählten Paar.
+    reset()
+    await run(base, quote)
   }
 
   return { result, loading, error, convert }

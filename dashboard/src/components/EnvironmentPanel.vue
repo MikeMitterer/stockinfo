@@ -39,7 +39,7 @@ const ENV_EXAMPLE_URL = `${REPOSITORY_URL}/blob/master/.env.example`
       <div><dt>{{ t('env.hostPort') }}</dt><dd>{{ env.host }}:{{ env.port }}</dd></div>
       <div><dt>{{ t('env.openfigiKeySet') }}</dt><dd>{{ env.openfigi_key_set ? t('env.yes') : t('env.no') }}</dd></div>
     </dl>
-    <i18n-t keypath="env.sourceNote" tag="p" class="source-note">
+    <i18n-t keypath="env.sourceNote" tag="p" class="hint source-note">
       <template #example>
         <a :href="ENV_EXAMPLE_URL" target="_blank" rel="noopener noreferrer">.env.example</a>
       </template>
@@ -51,15 +51,13 @@ const ENV_EXAMPLE_URL = `${REPOSITORY_URL}/blob/master/.env.example`
 @use '../styles/variables' as *;
 
 .env {
-  .hint { color: $color-muted; margin: 0 0 1rem; font-size: 0.85rem; max-width: 72ch; }
   dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.9rem 1.5rem; }
   div { display: flex; flex-direction: column; gap: 0.15rem; }
-  dt { color: $color-muted; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  dt { @include caption-label; }
   // `anywhere`: Ein langer Datenbankpfad hat keine Umbruchstelle und zöge die Seite am Handy in die Breite.
   dd { margin: 0; font-weight: 600; font-family: $font-mono; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   // Begriff und Fragezeichen in einer Zeile, das „?" auf der Grundlinie daneben.
   .env__term { display: flex; align-items: center; gap: 0.35rem; }
-  .source-note { color: $color-muted; margin: 1.25rem 0 0; font-size: 0.8rem; max-width: 72ch; }
-  .source-note a { color: $color-accent; }
+  .source-note { margin: 1.25rem 0 0; }
 }
 </style>

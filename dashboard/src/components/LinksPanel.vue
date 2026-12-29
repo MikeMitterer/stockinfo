@@ -47,13 +47,7 @@ const projectLinks = computed<ApiLink[]>(() => [
 
 .links {
   .base { color: $color-muted; margin: 0.25rem 0 1rem; }
-  .group {
-    margin: 1.4rem 0 0.75rem;
-    font-size: 0.78rem;
-    color: $color-muted;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
+  .group { @include caption-label(0.78rem); margin: 1.4rem 0 0.75rem; }
   code { color: $color-text; font-family: $font-mono; }
   ul {
     list-style: none;

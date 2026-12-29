@@ -1,17 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useDaily } from '../../src/composables/useDaily'
+import { deferred } from '../fixtures/deferred'
 
 afterEach(() => vi.unstubAllGlobals())
-
-/** Erzeugt ein von außen auflösbares Promise (für Race-Tests). */
-function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((promiseResolve) => {
-    resolve = promiseResolve
-  })
-  return { promise, resolve }
-}
 
 describe('useDaily', () => {
   it('lädt EOD-Punkte mit period-Parameter', async () => {

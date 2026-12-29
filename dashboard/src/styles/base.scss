@@ -101,19 +101,29 @@ a { color: $color-accent; }
   font-weight: 700;
 }
 
-// Daten-Tabelle mit einheitlichem Header — Zellen-Styling bleibt lokal.
+// Erklärender Text unter einer Überschrift und in einem leeren Bereich.
+.hint {
+  @include muted(0.85rem);
+  max-width: 72ch;
+  margin: 0 0 1rem;
+}
+
+// Daten-Tabelle — Abweichungen einzelner Spalten bleiben lokal.
 .data-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.85rem;
 
   th {
+    @include caption-label;
     text-align: left;
     padding: 0.35rem 0.7rem;
-    @include muted(0.72rem);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     border-bottom: 1px solid $color-border;
+  }
+
+  td {
+    padding: 0.4rem 0.7rem;
+    border-bottom: 1px solid token(--border-default, 0.5);
   }
 }
 

@@ -41,12 +41,3 @@ const labels = computed(
     />
   </section>
 </template>
-
-<style scoped lang="scss">
-@use '../styles/variables' as *;
-
-.hint {
-  @include muted(0.82rem);
-  margin: 0 0 1rem;
-}
-</style>

@@ -1,12 +1,12 @@
 """Devisenkurs-Endpoints — 1 base = rate quote (base=von, quote=nach)."""
 
-import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
+from stockinfo_plugin.invariants import currency_is_wellformed
 
 from app.container import get_fx_history_service, get_fx_service
 from app.models import ErrorDetail, FxHistory, FxRate
@@ -32,7 +32,6 @@ REASON_FX_UNAVAILABLE = "fx_source_unavailable"
 
 FxDep = Annotated[CachedFxService, Depends(get_fx_service)]
 FxHistoryDep = Annotated[FxHistoryService, Depends(get_fx_history_service)]
-_CURRENCY = re.compile(r"^[A-Za-z]{3}$")
 
 _ERROR_RESPONSES: dict[int | str, dict] = {
     404: {"model": ErrorDetail, "description": "Paar wird nicht geführt"},
@@ -83,10 +82,18 @@ def fx_history(
         return service.get_history(base, quote, interval=interval, start=start, end=end)
 
 
+def _is_currency(code: str) -> bool:
+    """Ein Währungscode, auch in Kleinbuchstaben.
+
+    `isascii`, weil Umwandeln Zeichen vermehren kann: Aus „ßa“ würde „SSA“.
+    """
+    return code.isascii() and currency_is_wellformed(code.upper())
+
+
 @contextmanager
 def _pair_errors(base: str, quote: str) -> Iterator[None]:
     """Prüft die Währungscodes und übersetzt die Fehler der Dienste."""
-    if not _CURRENCY.match(base) or not _CURRENCY.match(quote):
+    if not _is_currency(base) or not _is_currency(quote):
         raise ApiError(422, REASON_INVALID_CURRENCY, {"base": base, "quote": quote})
     pair = {"base": base.upper(), "quote": quote.upper()}
     try:

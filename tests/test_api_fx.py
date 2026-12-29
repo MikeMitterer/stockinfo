@@ -35,3 +35,13 @@ def test_fx_validiert_codes(client: TestClient) -> None:
     assert client.get("/fx?base=EU&quote=USD").status_code == 422
     assert client.get("/fx?base=EURO&quote=USD").status_code == 422
     assert client.get("/fx").status_code == 422  # fehlende Parameter
+
+
+def test_fx_nimmt_kleinbuchstaben(client: TestClient) -> None:
+    assert client.get("/fx?base=eur&quote=usd").json()["base"] == "EUR"
+
+
+@pytest.mark.parametrize("base", ["EUR%0A", "%C3%9Fa"], ids=["zeilenumbruch", "scharfes_s"])
+def test_fx_prueft_nach_der_gemeinsamen_regel(client: TestClient, base: str) -> None:
+    """Ein angehängter Umbruch ist kein Code; „ßa“ wird erst beim Umwandeln drei Zeichen lang."""
+    assert client.get(f"/fx?base={base}&quote=USD").status_code == 422

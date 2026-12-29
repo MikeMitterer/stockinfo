@@ -98,12 +98,12 @@ const instrumentOptions = computed(() =>
 
     <p v-if="error" class="err">{{ error }}</p>
 
-    <table v-if="result" class="stages">
+    <table v-if="result" class="data-table mono">
       <thead>
         <tr>
           <th>{{ t('analysis.colRole') }}</th>
           <th>{{ t('analysis.colSource') }}</th>
-          <th>{{ t('analysis.colSeconds') }}</th>
+          <th class="num">{{ t('analysis.colSeconds') }}</th>
           <th>{{ t('analysis.colStatus') }}</th>
         </tr>
       </thead>
@@ -137,11 +137,8 @@ const instrumentOptions = computed(() =>
 @use '../styles/variables' as *;
 
 .analysis {
-  .hint { color: $color-muted; margin: 0 0 1rem; font-size: 0.85rem; max-width: 72ch; }
   .controls { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem; }
   .err { color: $color-danger; margin: 0.5rem 0; }
-  table.stages { width: 100%; border-collapse: collapse; font-family: $font-mono; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid $color-border; }
   .num { text-align: right; }
   tr.error td { color: $color-danger; }
   tr.total td { font-weight: 700; border-top: 2px solid $color-border; }

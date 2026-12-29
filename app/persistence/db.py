@@ -21,8 +21,10 @@ import structlog
 from app.models import OVERRIDE_FIELDS
 from app.persistence.migration import (
     IDENTITY_CHECK,
+    IDENTITY_COLUMN_TYPES,
     REQUIRED_COLUMNS,
     MigrationPlan,
+    add_missing_columns,
     apply_migration,
     harden_identity_schema,
     plan_migration,
@@ -493,7 +495,7 @@ def _assign_listing_ids(connection: sqlite3.Connection) -> None:
 
 def _migrate(connection: sqlite3.Connection) -> None:
     """Ergänzt fehlende Spalten/Indizes in bestehenden Datenbanken (idempotent)."""
-    _add_missing_columns(
+    add_missing_columns(
         connection,
         "instruments",
         (
@@ -505,22 +507,18 @@ def _migrate(connection: sqlite3.Connection) -> None:
             # Der Detailbereich nennt das; ohne Nachzug bliebe die Angabe auf jeder
             # bestehenden Datenbank für immer leer.
             ("source", "TEXT"),
-            # Die Identitätsform und ihre Felder (T-31, `index_symbol` seit
-            # T-173). Den `CHECK` dazu setzt erst der Tabellen-Neuaufbau in
-            # `harden_identity_schema`; die Spalten kommen vorher, damit eine
-            # ältere Datenbank bis dahin lesbar bleibt.
-            ("kind", "TEXT NOT NULL DEFAULT 'listed'"),
-            ("base", "TEXT"),
-            ("quote_currency", "TEXT"),
-            ("index_symbol", "TEXT"),
+            # Die Identitätsform und ihre Felder. Den `CHECK` dazu setzt erst der
+            # Tabellen-Neuaufbau in `harden_identity_schema`; die Spalten kommen
+            # vorher, damit eine ältere Datenbank bis dahin lesbar bleibt.
+            *IDENTITY_COLUMN_TYPES,
         ),
     )
     # Die Herkunft eines Wechselkurses. Bestehende Datenbanken haben die
     # Spalte nicht; ohne Nachzug bliebe die Angabe dort für immer leer.
-    _add_missing_columns(connection, "fx_rates", (("source", "TEXT"),))
+    add_missing_columns(connection, "fx_rates", (("source", "TEXT"),))
     # Die Override-Tabelle wuchs mit: Nachgetragen wird jetzt alles, was
     # justETF beisteuert — nicht mehr nur die drei aus T-09.
-    _add_missing_columns(
+    add_missing_columns(
         connection,
         "instrument_overrides",
         (
@@ -648,16 +646,6 @@ def _ranges_overlap(left: sqlite3.Row, right: sqlite3.Row) -> bool:
     if any(bound is None for bound in bounds):
         return False
     return max(bounds[0], bounds[2]) <= min(bounds[1], bounds[3])
-
-
-def _add_missing_columns(
-    connection: sqlite3.Connection, table: str, columns: tuple[tuple[str, str], ...]
-) -> None:
-    """Fügt fehlende Spalten hinzu; vorhandene bleiben unangetastet."""
-    existing = {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
-    for column, ddl in columns:
-        if column not in existing:
-            connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
 def _dedupe_symbols(connection: sqlite3.Connection) -> None:
