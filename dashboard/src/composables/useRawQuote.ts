@@ -2,7 +2,7 @@ import { ref, type Ref } from 'vue'
 
 import { apiClient } from '../api/client'
 import { quotePath } from '../api/paths'
-import { API_BASE_URL } from '../config'
+import { absoluteApiUrl } from '../config'
 import type { InstrumentRef } from '../types'
 import { useRequest } from './useRequest'
 
@@ -25,9 +25,7 @@ export function useRawQuote(): {
 
   async function load(item: InstrumentRef): Promise<void> {
     const path = quotePath(item)
-    // Absolute URL zum Kopieren/Teilen — bei leerem API_BASE_URL (same-origin)
-    // gegen den Seiten-Origin auflösen statt nur den Pfad anzuzeigen.
-    url.value = new URL(`${API_BASE_URL}${path}`, window.location.origin).toString()
+    url.value = absoluteApiUrl(path)
     reset()
     await run(path)
   }

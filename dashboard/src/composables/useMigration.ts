@@ -168,6 +168,7 @@ export function useMigration(): UseMigration {
         // Der Umzug **ist** festgeschrieben, nur der Betrieb läuft nicht an.
         // Ihn als ungeschehen darzustellen wäre die entgegengesetzte Lüge.
         report.value = await loadReport().catch(() => null)
+        error.value = describeFailure(translate('migration.retryFailed'), err)
         phase.value = 'startupFailed'
         return
       }

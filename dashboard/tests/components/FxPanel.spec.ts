@@ -43,6 +43,22 @@ describe('FxPanel', () => {
     expect(rate.attributes('title')).toBe('1.1527377367019653')
   })
 
+  it('zeigt Kurs und Ergebnis unter einem Cent mit ihren Stellen', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ base: 'JPY', quote: 'EUR', rate: 0.00614, quote_time: 't', source: 'yfinance', cached: false, stale: false, fetched_at: 't' }),
+      { status: 200 },
+    )))
+    const wrapper = mount(FxPanel, {
+      global: { plugins: [i18n] },
+      props: { currencies: ['EUR', 'USD'] },
+    })
+    await wrapper.findAllComponents(NButton).at(-1)!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.rate').text()).toContain('1 JPY = 0.00614 EUR')
+    expect(wrapper.find('.amount-result').text()).toContain('1 JPY = 0.00614 EUR')
+  })
+
   it('rechnet einen Betrag mit der Rate um (2 Nachkommastellen)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
       JSON.stringify({ base: 'EUR', quote: 'USD', rate: 1.15, quote_time: 't', source: 'yfinance', cached: false, stale: false, fetched_at: 't' }),

@@ -111,11 +111,12 @@ describe('AnalysisPanel', () => {
   })
 
   it.each([
-    ['de', 'Gattung index wird nicht geführt'],
-    ['en', 'instrument type index is not supported'],
-  ])('nennt die nicht geführte Gattung in %s', (locale, expected) => {
+    ['de', 'future', 'Gattung Terminkontrakt wird nicht geführt'],
+    ['en', 'future', 'instrument type Future is not supported'],
+    ['de', 'crypto', 'Gattung Krypto wird nicht geführt'],
+  ])('nennt die nicht geführte Gattung in %s: %s', (locale, type, expected) => {
     i18n.global.locale.value = locale as 'de' | 'en'
-    measured.stages = [{ ...DEFAULT_STAGES[0], status: 'empty', instrument_type: 'index' }]
+    measured.stages = [{ ...DEFAULT_STAGES[0], status: 'empty', instrument_type: type }]
 
     expect(rendered()).toContain(expected)
   })

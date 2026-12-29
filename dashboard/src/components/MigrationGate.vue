@@ -97,6 +97,7 @@ const startupFailed = computed(
         <NAlert type="warning" :bordered="false" class="gate__alert">
           {{ t('migration.startupFailedBody') }}
         </NAlert>
+        <NAlert v-if="error" type="error" :bordered="false" class="gate__alert">{{ error }}</NAlert>
 
         <!--
           Der Umzug wird hier **nicht** bestritten. Er ist festgeschrieben, und

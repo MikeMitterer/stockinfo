@@ -37,6 +37,7 @@ const sourceInfo = computed(() => {
   }
   return [...sources.values()]
 })
+const hasYamlFile = computed(() => sourceInfo.value.some(source => source.name === YAML_FILE_SOURCE))
 function showSource(source: string) {
   const target = document.getElementById(`exchange-source-${source}`)
   target?.scrollIntoView({ block: 'start' })
@@ -100,6 +101,7 @@ const columns = computed<DataTableColumns<ExchangeEntry>>(() => [
         <template #alias><strong>SAP.DE</strong></template>
         <template #mic><strong>SAP.XETR</strong></template>
       </I18nT>
+      <span v-if="hasYamlFile">{{ ` ${t('exchanges.yamlHint')}` }}</span>
       <InfoHint :text="t('env.strictExchangeHint')" settings-tab="environment" />
     </p>
     <p class="exchanges__hint">

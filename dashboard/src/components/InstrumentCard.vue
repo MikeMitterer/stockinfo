@@ -11,7 +11,7 @@ import IsinEditor from './IsinEditor.vue'
 import { acceptsIsin, isinOf, symbolOf } from '../types'
 import type { OverridePatch, InstrumentSummary, OverrideField } from '../types'
 import { instrumentTypeLabel } from '../utils/instrumentTypes'
-import { formatTwoDecimals } from '../utils/numberFormat'
+import { formatPrice } from '../utils/numberFormat'
 
 const props = defineProps<{
   item: InstrumentSummary
@@ -42,9 +42,9 @@ function toggle(): void {
   expanded.value = !expanded.value
 }
 
-/** Formatiert einen Kurs mit zwei Nachkommastellen (oder Platzhalter), sprachabhängig. */
+/** Der Kurs in der Sprache der Oberfläche, oder der Platzhalter. */
 function price(value: number | null): string {
-  return value === null ? t('common.noValue') : formatTwoDecimals(value, locale.value)
+  return value === null ? t('common.noValue') : formatPrice(value, locale.value)
 }
 
 /*

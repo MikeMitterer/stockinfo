@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { NAlert } from 'naive-ui'
 
 import InfoHint from './InfoHint.vue'
 import { REPOSITORY_URL } from '../config'
 import type { EnvInfo } from '../types'
 
-defineProps<{ env: EnvInfo | null }>()
+defineProps<{ env: EnvInfo | null; error?: string | null }>()
 
 const { t } = useI18n()
 
@@ -14,6 +15,7 @@ const ENV_EXAMPLE_URL = `${REPOSITORY_URL}/blob/master/.env.example`
 </script>
 
 <template>
+  <NAlert v-if="error" type="error" :bordered="false">{{ error }}</NAlert>
   <section v-if="env" class="env card">
     <h2>{{ t('env.title') }}</h2>
     <p class="hint">{{ t('env.refreshNote', { minutes: env.refresh_interval_minutes }) }}</p>

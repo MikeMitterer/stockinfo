@@ -50,6 +50,20 @@ describe('Offene Detailfelder', () => {
     expect(wrapper.text()).toBe(expected)
   })
 
+  it.each([
+    [0.5, 'Eigener Wert 0,5 wird'],
+    [true, 'Eigener Wert Ja wird'],
+  ])('nennt den verdeckten eigenen Wert %s lesbar', (manual, expected) => {
+    const wrapper = mount(DetailEditor, {
+      props: {
+        definition: { ...definition, kind: typeof manual === 'number' ? 'number' : 'boolean' },
+        value: { ...value, value: manual, manual_value: manual, origin: 'provider', shadowed: true },
+      },
+      global: { plugins: [i18n] },
+    })
+    expect(wrapper.text()).toContain(expected)
+  })
+
   it('zeigt ein vorher unbekanntes Plugin-Feld und reicht die Eingabe weiter', () => {
     const wrapper = mount(OpenDetails, {
       props: { item: makeInstrument({ details: { 'sample.risk': value } }), definitions: [definition] },

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { API_BASE_URL, REPOSITORY_URL } from '../config'
+import { absoluteApiUrl, API_BASE_URL, REPOSITORY_URL } from '../config'
 
 interface ApiLink {
   label: string
@@ -26,7 +26,7 @@ const projectLinks = computed<ApiLink[]>(() => [
 <template>
   <section class="links card">
     <h2>{{ t('links.title') }}</h2>
-    <p class="base">{{ t('links.base') }} <code>{{ API_BASE_URL }}</code></p>
+    <p class="base">{{ t('links.base') }} <code>{{ absoluteApiUrl('/') }}</code></p>
     <ul>
       <li v-for="link in links" :key="link.url">
         <a :href="link.url" target="_blank" rel="noopener">{{ link.label }} ↗</a>

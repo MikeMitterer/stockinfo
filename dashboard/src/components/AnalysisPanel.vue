@@ -7,6 +7,7 @@ import { isIsin } from '../api/paths'
 import { useAnalysis } from '../composables/useAnalysis'
 import { refOf } from '../types'
 import type { AnalyzeStage, InstrumentRef, InstrumentSummary } from '../types'
+import { instrumentTypeLabel } from '../utils/instrumentTypes'
 import { TWO_DECIMALS } from '../utils/numberFormat'
 
 const props = defineProps<{ instruments: InstrumentSummary[] }>()
@@ -52,7 +53,7 @@ function note(stage: AnalyzeStage): string | null {
   // `typeof`, nicht `!== null`: Ein fehlendes Feld ist `undefined` und damit
   // ungleich `null` — es nähme sonst diesen Zweig mit leerer Zahl.
   if (typeof stage.rows === 'number') return t('analysis.rows', stage.rows, { named: { count: stage.rows } })
-  if (stage.instrument_type) return t('analysis.unsupported', { type: stage.instrument_type })
+  if (stage.instrument_type) return t('analysis.unsupported', { type: instrumentTypeLabel(stage.instrument_type) })
   return stage.detail
 }
 

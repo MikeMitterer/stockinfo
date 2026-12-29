@@ -25,6 +25,14 @@ beforeEach(() => {
 })
 
 describe('EnvironmentPanel', () => {
+  it('nennt den Grund, wenn die Umgebung nicht geladen werden konnte', () => {
+    const wrapper = mount(EnvironmentPanel, {
+      props: { env: null, error: 'Environment konnte nicht geladen werden' }, global: { plugins: [i18n] },
+    })
+
+    expect(wrapper.text()).toContain('Environment konnte nicht geladen werden')
+  })
+
   it('verlinkt .env.example ins GH-Repo (neuer Tab, noopener)', () => {
     const wrapper = mount(EnvironmentPanel, { props: { env }, global: { plugins: [i18n] } })
     const link = wrapper.find('.source-note a')

@@ -200,6 +200,20 @@ describe('useMigration.confirm', () => {
     expect(report.value?.rejected).toHaveLength(1)
   })
 
+  it('nennt nach einem gescheiterten Wiederanlauf den Grund', async () => {
+    stubApi({
+      '/migration/confirm': { status: 503, body: { code: 'startup_failed', params: {} } },
+      '/migration/report': { body: { completed: true, rejected: [] } },
+    })
+
+    const { phase, error, retry } = useMigration()
+    await retry()
+
+    expect(phase.value).toBe('startupFailed')
+    expect(error.value).toContain(translate('migration.retryFailed'))
+    expect(error.value).toContain(translate('errors.reason.startup_failed'))
+  })
+
   /*
    * **Der Hoch-Befund aus Runde 35.** Der Wiederholungsweg lief über
    * `confirm()` und setzte damit sichtbar `confirming` — die Lage, die im

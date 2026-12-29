@@ -186,9 +186,17 @@ export interface SourceEntry {
   cost: string
 }
 
+/** Eine Meldung des Backends als Kennung und Werte; den Satz bildet `errorDetailText`. */
+export interface ErrorDetail {
+  code: string
+  params: Record<string, string>
+}
+
 export interface SourcesInfo {
   config_path: string | null
   profile: string | null
+  /** Der Bestand entstand unter anderen Quellen als den laufenden. */
+  provenance_warning: ErrorDetail | null
   sources: SourceEntry[]
 }
 
@@ -402,7 +410,7 @@ export interface BackupList {
   /** Gesetzt, solange ein Neustart aussteht — dann ist die DB noch die alte. */
   pending_restore: string | null
   /** Warum der letzte Tausch scheiterte, als Kennung; dann steht kein Neustart mehr aus. */
-  restore_error: { code: string; params: Record<string, string> } | null
+  restore_error: ErrorDetail | null
   /** Wie viele Sicherungen bleiben (`KEEP_BACKUPS` im Backend). */
   keep: number
   backups: BackupEntry[]

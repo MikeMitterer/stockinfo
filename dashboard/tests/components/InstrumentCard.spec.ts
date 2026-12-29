@@ -44,6 +44,10 @@ describe('InstrumentCard', () => {
     expect(wrapper.find('.icard__name').text()).toBe('Apple Inc.')
   })
 
+  it('zeigt einen sehr kleinen Kurs nicht als null', () => {
+    expect(mountCard({ latest_price: 0.000014 }).find('.icard__price').text()).toContain('0,000014')
+  })
+
   it('hält Details und Detailbereich bis zum Aufklappen verborgen', async () => {
     const wrapper = mountCard()
     expect(wrapper.find('.icard__details').exists()).toBe(false)

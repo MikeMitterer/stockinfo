@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCheckbox } from 'naive-ui'
+import { NAlert, NButton, NCheckbox } from 'naive-ui'
 import { UxConfirmDialog } from '@mmit/ux-foundation'
 
 import { errorDetailText } from '../api/reason'
 import { useBackups } from '../composables/useBackups'
 import { formatDateTime } from '../utils/datetime'
-import type { BackupEntry, BackupReason } from '../types'
+import type { BackupEntry, BackupReason, ErrorDetail } from '../types'
 
 /**
  * Die Sicherungen der Instanz.
@@ -17,6 +17,11 @@ import type { BackupEntry, BackupReason } from '../types'
  * Fehler bei sich. Und **der Neustart wird vor dem Klick genannt** — ihn erst
  * in der Antwort zu erwähnen hieße, ihn nach der Entscheidung mitzuteilen.
  */
+defineProps<{
+  /** Der Bestand entstand unter anderen Quellen als den laufenden (`GET /sources`). */
+  provenanceWarning?: ErrorDetail | null
+}>()
+
 const { t, n, locale } = useI18n()
 const { data, loading, error, load, create, restore } = useBackups()
 
@@ -87,6 +92,12 @@ function humanSize(bytes: number): string {
     <h2>{{ t('backups.title') }}</h2>
     <p v-if="data" class="hint">{{ t('backups.hint', { keep: data.keep }) }}</p>
 
+    <!--
+      Ein Hinweis, kein Alarm: Auch wer nur eine Quelle ergänzt, landet hier,
+      und der Stempel der Datenbank ändert sich danach nicht mehr.
+    -->
+    <NAlert v-if="provenanceWarning" class="backups__provenance" type="info" :bordered="false">{{ errorDetailText(provenanceWarning) }}</NAlert>
+
     <p v-if="data?.restore_error" class="backups__state backups__state--error">
       {{ t('backups.failed', { reason: errorDetailText(data.restore_error) }) }}
     </p>
@@ -151,6 +162,7 @@ function humanSize(bytes: number): string {
 @use '../styles/variables' as *;
 
 .backups__scroll { overflow-x: auto; }
+.backups__provenance { margin-top: 0.75rem; }
 .backups__create-row { margin: 0.75rem 0 1.25rem; }
 .backups__table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .backups__table th, .backups__table td { padding: 0.35rem 0.6rem; text-align: left; white-space: nowrap; }

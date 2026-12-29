@@ -18,7 +18,7 @@ import { acceptsIsin, isinOf, symbolOf } from '../types'
 import type { OverridePatch, InstrumentSummary, OverrideField } from '../types'
 import { groupInstruments } from '../utils/instrumentGroups'
 import { instrumentTypeLabel } from '../utils/instrumentTypes'
-import { formatTwoDecimals } from '../utils/numberFormat'
+import { formatPrice } from '../utils/numberFormat'
 
 const props = defineProps<{
   instruments: InstrumentSummary[]
@@ -214,11 +214,9 @@ function yahooLink(item: InstrumentSummary): string {
   return props.yahooUrl ? props.yahooUrl.replace('{symbol}', item.symbol) : ''
 }
 
-/** Formatiert einen Kurs mit zwei Nachkommastellen (oder Platzhalter), sprachabhängig. */
+/** Der Kurs in der Sprache der Oberfläche, oder der Platzhalter. */
 function price(value: number | null): string {
-  return value === null
-    ? t('common.noValue')
-    : formatTwoDecimals(value, locale.value)
+  return value === null ? t('common.noValue') : formatPrice(value, locale.value)
 }
 
 
