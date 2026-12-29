@@ -12,7 +12,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.container import get_cached_quote_service
+from app.config import get_settings
+from app.container import get_cached_quote_service, get_sources_config
+from app.details import TEXT_MAX_LENGTH
 from app.main import app
 from app.models import (
     OVERRIDE_FIELDS,
@@ -24,6 +26,7 @@ from app.persistence.db import init_db
 from app.persistence.repository import QuoteRepository
 from app.services.quote_cache import CachedQuoteService, apply_overrides
 from app.services.quote_service import InstrumentNotFoundError, QuoteUnavailableError
+from app.sources_registry import detail_definitions
 
 
 @pytest.fixture
@@ -331,19 +334,71 @@ def test_endpoint_leert_weggelassene_felder(client: TestClient) -> None:
     assert payload["accumulating"] is None
 
 
+@pytest.fixture
+def real_client(repo: QuoteRepository) -> Iterator[TestClient]:
+    """Der Endpoint über dem echten Dienst, mit gespeichertem Papier und Katalog."""
+    repo.detail_catalog(detail_definitions(get_sources_config(), get_settings()))
+    repo.save_quote(_quote())
+    app.dependency_overrides[get_cached_quote_service] = lambda: _service(repo)
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def _details_path(client: TestClient) -> str:
+    """Der Schreibweg über die Listing-ID zum einzigen gespeicherten Papier."""
+    (instrument,) = client.get("/instruments").json()
+    return f"/instruments/by-id/{instrument['listing_id']}/details"
+
+
 @pytest.mark.parametrize(
-    "payload",
+    ("field", "value", "code"),
     [
-        {"ter": -1},  # unter der Grenze
-        {"ter": 50},  # ein Vertipper, keine TER — kein Produkt liegt dort
-        {"ter": 5.1},  # knapp über der Grenze
-        {"volatility": -0.1},
-        {"volatility": 501},
-        {"ter": "viel"},  # gar keine Zahl
+        ("ter", -1, "detail_below_minimum"),
+        ("ter", 50, "detail_above_maximum"),  # ein Vertipper, keine TER
+        ("ter", 5.1, "detail_above_maximum"),
+        ("volatility", -0.1, "detail_below_minimum"),
+        ("volatility", 501, "detail_above_maximum"),
+        ("fund_size", -1, "detail_below_minimum"),
+        ("fund_size", 2_000_001, "detail_above_maximum"),
+        ("fund_currency", "Euro", "detail_currency_code_required"),
+        ("fund_currency", "usd", "detail_currency_code_required"),
+        ("provider", "x" * (TEXT_MAX_LENGTH + 1), "detail_text_required"),
     ],
 )
-def test_endpoint_weist_unsinn_ab(client: TestClient, payload: dict) -> None:
-    response = client.put("/instruments/by-symbol/GOLD.SG/overrides", json=payload)
+def test_beide_schreibwege_weisen_unsinn_gleich_ab(
+    real_client: TestClient, field: str, value: object, code: str
+) -> None:
+    """Dieselbe Kennung und Grenze, ob einzeln oder als ganzer Satz (T-187)."""
+    replaced = real_client.put(
+        "/instruments/by-symbol/GOLD.SG/overrides", json={field: value}
+    )
+    patched = real_client.patch(
+        _details_path(real_client), json={field: {"value": value}}
+    )
+
+    assert replaced.status_code == patched.status_code == 422
+    assert replaced.json() == patched.json()
+    assert replaced.json()["code"] == code
+
+
+def test_ein_langer_text_kommt_ueber_jeden_weg_zurueck(real_client: TestClient) -> None:
+    """Der Leseweg hatte eine engere Grenze als der Schreibweg und brach ab (T-187)."""
+    longest = "x" * TEXT_MAX_LENGTH
+    patched = real_client.patch(
+        _details_path(real_client), json={"provider": {"value": longest}}
+    )
+    assert patched.status_code == 200, patched.text
+
+    fetched = real_client.get("/instruments/by-symbol/GOLD.SG/overrides")
+
+    assert fetched.status_code == 200
+    assert fetched.json()["provider"] == longest
+
+
+def test_endpoint_weist_einen_falschen_typ_ab(client: TestClient) -> None:
+    response = client.put(
+        "/instruments/by-symbol/GOLD.SG/overrides", json={"ter": "viel"}
+    )
 
     assert response.status_code == 422
 
@@ -665,22 +720,6 @@ def test_die_neuen_felder_kommen_durch_die_validierung(client: TestClient) -> No
     )
 
     assert response.status_code == 200
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {"fund_currency": "Euro"},  # kein ISO-Code
-        {"fund_currency": "usd"},  # klein geschrieben
-        {"fund_size": -1},  # negativ
-        {"fund_size": 2_000_001},  # groesser als der ETF-Markt
-        {"provider": "x" * 101},  # laenger als erlaubt
-    ],
-)
-def test_die_neuen_felder_weisen_unsinn_ab(client: TestClient, payload: dict) -> None:
-    response = client.put("/instruments/by-symbol/GOLD.SG/overrides", json=payload)
-
-    assert response.status_code == 422
 
 
 def test_endpoint_schreibt_und_liest_alle_acht(client: TestClient) -> None:

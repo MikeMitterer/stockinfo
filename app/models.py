@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.detail_models import DetailDefinition, DetailValue
-from app.details import CANONICAL
+from app.details import CANONICAL, TEXT_MAX_LENGTH
 
 
 def always_present(*fields: str) -> Callable[[dict[str, Any]], None]:
@@ -483,43 +483,50 @@ Grenzen jedes Felds.
 """
 
 
+def _publish_limits(schema: dict[str, Any]) -> None:
+    """Nennt die Grenzen aus `details.CANONICAL` im veröffentlichten Schema.
+
+    Nur zur Auskunft. Geprüft wird in `details.validate_input`, für beide
+    Schreibwege gleich.
+    """
+    for field, (kind, _, minimum, maximum) in CANONICAL.items():
+        if kind == "number":
+            schema["properties"][field].update(minimum=minimum, maximum=maximum)
+        elif kind == "text":
+            schema["properties"][field].update(maxLength=TEXT_MAX_LENGTH)
+
+
 class InstrumentOverrides(BaseModel):
     """Von Hand nachgetragene Kennzahlen.
 
     ``None`` heißt „nicht gepflegt". Beim Schreiben ist das gleichbedeutend mit
     „löschen": Die Oberfläche schickt immer den vollständigen Satz.
+
+    **Ohne eigene Grenzen.** Das Modell ist auch die Antwort: Eine engere
+    Grenze als beim Schreiben ließe einen gespeicherten Wert nicht mehr lesen.
     """
 
-    ter: float | None = Field(default=None, ge=0, le=5, description="TER in %")
+    model_config = ConfigDict(json_schema_extra=_publish_limits)
+
+    ter: float | None = Field(default=None, description="TER in %")
     volatility: float | None = Field(
-        default=None, ge=0, le=500, description="1-Jahres-Volatilität in %"
+        default=None, description="1-Jahres-Volatilität in %"
     )
     accumulating: bool | None = Field(
         default=None, description="Thesaurierend (true) vs. ausschüttend (false)"
     )
-    provider: str | None = Field(
-        default=None, max_length=100, description="Fondsanbieter"
-    )
-    replication: str | None = Field(
-        default=None, max_length=100, description="Replikationsart"
-    )
-    # Obergrenze in Millionen: 2 Bio. — der größte Fonds der Welt liegt bei rund 1,5.
+    provider: str | None = Field(default=None, description="Fondsanbieter")
+    replication: str | None = Field(default=None, description="Replikationsart")
     fund_size: float | None = Field(
         default=None,
-        ge=0,
-        le=2_000_000,
         description=(
             "Fondsvolumen in Millionen. Währung: das mitgesendete fund_currency, "
             "sonst die bisher gespeicherte Währung, sonst die Fondswährung"
         ),
     )
-    fund_domicile: str | None = Field(
-        default=None, max_length=100, description="Fondsdomizil"
-    )
+    fund_domicile: str | None = Field(default=None, description="Fondsdomizil")
     fund_currency: str | None = Field(
-        default=None,
-        pattern=r"^[A-Z]{3}$",
-        description="Fondswährung als ISO-4217-Code",
+        default=None, description="Fondswährung als ISO-4217-Code"
     )
 
 

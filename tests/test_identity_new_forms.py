@@ -57,13 +57,11 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from stockinfo_plugin.sources import Resolver
 from stockinfo_plugin.types import (
     IsinOnlyIdentity,
     NotFound,
     NotResponsible,
     Resolved,
-    Unsupported,
 )
 
 from app.container import get_cached_quote_service
@@ -380,34 +378,9 @@ def test_ein_terminkontrakt_wird_mit_eigener_kennung_abgelehnt(
         app.dependency_overrides.clear()
 
 
-class _FutureByIsin(Resolver):
-    """Ein Plugin, das eine ISIN erkennt und ihre Gattung nicht führt.
-
-    **Warum hier ein Plugin steht und nicht Yahoo.** Der ISIN-Weg des
-    Core-Resolvers liest gar keinen `quoteType` — er kann diese Antwort
-    heute nicht erzeugen. Ein Plugin kann es, und ab T-37 wird es das auch
-    tun: Das YAML-Plugin löst über die ISIN auf und kennt die Gattung jeder
-    Zeile seiner Datei.
-
-    Die Quelle ist also nicht als Bequemlichkeit gewählt, sondern weil sie
-    der einzige reale Erzeuger dieses Falls ist. Adapter, Kette, Service und
-    Router darunter sind die echten.
-    """
-
-    name = "future-kenner"
-    api_version = 2
-    SUPPORTED_KINDS = frozenset({"listed"})
-    SUPPORTED_TYPES = frozenset({"stock"})
-
-    def handles(self, request) -> bool:
-        return True
-
-    def resolve(self, request):
-        return Unsupported(instrument_type="future")
-
-
+@pytest.mark.parametrize("exchange", [None, "NMS"], ids=["ohne Börse", "mit Börse"])
 def test_ein_terminkontrakt_wird_auch_ueber_die_isin_mit_seinem_grund_abgelehnt(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch, exchange: str | None
 ) -> None:
     """Dieselbe Auskunft an der **anderen** Tür (Codex, Runde 6).
 
@@ -421,13 +394,16 @@ def test_ein_terminkontrakt_wird_auch_ueber_die_isin_mit_seinem_grund_abgelehnt(
     client, repository = _chain(
         str(tmp_path / "future-isin.db"),
         _TypedQuoteSource("future"),
-        CompositeResolver(ResolverAdapter(_FutureByIsin(), "XETR")),
+        _real_resolver_chain(monkeypatch, _YahooSearch("FUTURE", exchange)),
     )
     try:
         response = client.get("/quote/DE0008469008")
 
         assert response.status_code == 400, response.text
-        assert response.json()["code"] == "unsupported_instrument_type", response.text
+        assert response.json() == {
+            "code": "unsupported_instrument_type",
+            "params": {"symbol": "DE0008469008", "instrument_type": "future"},
+        }
         assert _stored(repository, "DE0008469008") == {}
     finally:
         app.dependency_overrides.clear()
