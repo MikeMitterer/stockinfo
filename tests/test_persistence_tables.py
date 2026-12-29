@@ -12,8 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from app.persistence.db import init_db, run_migration
 from app.persistence import tables
+from app.persistence.db import init_db
+from app.persistence.migration_run import run_migration
 from app.persistence.tables import MigrationRejectionRecord
 from tests.legacy_schema import LEGACY_FIRST_SEEN, create_legacy_tables
 

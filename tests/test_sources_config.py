@@ -19,12 +19,7 @@ from app.sources_config import (
     DEFAULT_CHAINS,
     load_sources_config,
 )
-from app.sources_registry import (
-    SourceSpec,
-    build_chain,
-    describe_chain,
-    is_configured,
-)
+from app.sources_registry import build_chain, describe_chain
 
 
 def _write(path: Path, content: dict) -> Path:
@@ -55,31 +50,15 @@ def test_eine_vertauschte_reihenfolge_gilt(tmp_path: Path) -> None:
 def test_ein_optionaler_schluessel_schaltet_nichts_ab(tmp_path: Path) -> None:
     """`#2`: OpenFIGI arbeitet anonym — ohne Key bleibt die Quelle aktiv.
 
-    `is_configured()` fragt „kann ich arbeiten", nicht „ist alles gesetzt". Ein
-    Wächter, der jeden fehlenden Schlüssel als Ausfall wertet, nähme dem
-    Betreiber genau die Quelle, die auch ohne Anmeldung liefert.
+    `configured` heißt „kann arbeiten", nicht „ist alles gesetzt". Ein Wächter,
+    der jeden fehlenden Schlüssel als Ausfall wertet, nähme dem Betreiber genau
+    die Quelle, die auch ohne Anmeldung liefert.
     """
     config = load_sources_config(_write(tmp_path, {"resolvers": ["openfigi"]}), Settings())
 
     built = build_chain("resolvers", config, Settings())
 
     assert [type(unwrap(source)).__name__ for source in built] == ["OpenFigiResolverPlugin"]
-
-
-def test_ein_pflichtiger_schluessel_nimmt_die_quelle_aus_der_kette() -> None:
-    """`#2b`: Fehlt ein **pflichtiger** Schlüssel, fällt die Quelle raus.
-
-    Und zwar **ohne Fehler**: Eine unkonfigurierte Quelle ist ein
-    Betriebszustand, kein Absturz. Der Betreiber sieht sie in `/sources` mit
-    `configured: false` und weiß, woran es liegt.
-    """
-    paid = SourceSpec(
-        "teuer", frozenset({"quotes"}), lambda *_: object(), needs=("api_key",)
-    )
-
-    assert is_configured(paid, {}) is False
-    assert is_configured(paid, {"api_key": ""}) is False, "leer ist wie fehlend"
-    assert is_configured(paid, {"api_key": "abc"}) is True
 
 
 def test_ohne_datei_gelten_die_vorgaben(tmp_path: Path) -> None:
@@ -250,7 +229,7 @@ def test_eine_quelle_in_falscher_rolle_gilt_nicht_als_einsatzbereit(
     steht — die Diagnose widersprach der Laufzeit.
 
     Beide entscheiden jetzt über `describe_chain`; `configured` ist die
-    vollständige Bedingung `usable`, nicht nur `is_configured()`.
+    vollständige Bedingung `usable`, nicht nur „der Name ist bekannt".
     """
     _write(tmp_path, {"quotes": ["justetf"]})
     monkeypatch.setattr(

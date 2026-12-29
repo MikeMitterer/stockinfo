@@ -97,15 +97,6 @@ class SourceSpec:
     auszugeben.
     """
 
-    needs: tuple[str, ...] = ()
-    """Pflichtige Schlüssel im eigenen Abschnitt.
-
-    **Leer heißt nicht „braucht nichts", sondern „arbeitet auch ohne".**
-    OpenFIGI etwa nimmt anonym Anfragen an und sendet den Schlüssel nur, wenn
-    er da ist; die Quelle deshalb abzuschalten wäre falsch. `is_configured()`
-    fragt „kann ich arbeiten", nicht „ist alles gesetzt".
-    """
-
     declaration: type | None = None
     """Plugin-Klasse: statische Feldzusagen sind ohne Konstruktor lesbar."""
 
@@ -300,37 +291,15 @@ def specs_by_name() -> dict[str, SourceSpec]:
     return known
 
 
-def is_configured(spec: SourceSpec, config: dict) -> bool:
-    """Kann diese Quelle arbeiten?
-
-    Der Ort für „API-Key vorhanden?", „Datei existiert?". Eine Quelle, die
-    ``False`` meldet, wird gar nicht erst in die Kette aufgenommen — damit
-    erübrigt sich jede Fallunterscheidung in der Verdrahtung.
-
-    Ein fehlender Wert und ein leerer Wert gelten gleich: Ein
-    `${FEHLT}`-Verweis wird zu ``None`` aufgelöst, ein leerer Umgebungseintrag
-    zu ``""``. Beides heißt „nicht gesetzt", und beide als verschieden zu
-    behandeln hieße, denselben Fehler zweimal erklären zu müssen.
-
-    Args:
-        spec: Der Bauplan der Quelle.
-        config: Ihr eigener Abschnitt aus der Konfiguration.
-
-    Returns:
-        ``True``, wenn alle pflichtigen Schlüssel belegt sind.
-    """
-    return all(config.get(key) for key in spec.needs)
-
-
 @dataclass(frozen=True)
 class ChainEntry:
     """Was aus einem konfigurierten Namen wird — die **eine** Entscheidung.
 
     `usable` ist genau die Bedingung, unter der `build_chain` die Quelle
     tatsächlich baut: bekannt **und** in dieser Rolle zulässig **und**
-    einsatzbereit. Ein Leseweg, der nur `is_configured()` meldet, sagt
-    `configured: true` für eine Quelle, die aus der Kette fällt, weil sie in
-    der falschen Rolle steht — genau der Befund aus Runde 1.
+    einsatzbereit. Ein Leseweg, der nur `configured` meldet, sagt `true` für
+    eine Quelle, die aus der Kette fällt, weil sie in der falschen Rolle steht
+    — genau der Befund aus Runde 1.
     """
 
     name: str
@@ -419,8 +388,8 @@ def describe_chain(
     # **Ein reiner Lesezugriff baut nichts** — und sagt das auch.
     #
     # Ohne Bau lässt sich nur beurteilen, was in der Konfiguration steht:
-    # bekannter Name, passende Rolle, Pflichtangaben. Was eine Quelle über
-    # **sich selbst** sagt (`configuration_problem`), weiß erst der Bau.
+    # bekannter Name und passende Rolle. Was eine Quelle über **sich selbst**
+    # sagt (`configuration_problem`), weiß erst der Bau.
     #
     # Bis Runde 5 meldete dieser Zustand `configured=true` — und wurde nach dem
     # ersten Fachrequest still zu `false`. Eine Auskunft, die ihre Wahrheit
@@ -453,8 +422,8 @@ def _evaluate(
         config: Die gelesene `SourcesConfig`.
         settings: Die Einstellungen. **Ohne sie wird nicht gebaut** — dann
             beschreibt der Eintrag nur, was sich ohne Konstruktion sagen lässt:
-            bekannter Name, passende Rolle, Pflichtangaben. Was eine Quelle
-            über sich selbst sagt, weiß erst der Bau.
+            bekannter Name und passende Rolle. Was eine Quelle über sich
+            selbst sagt, weiß erst der Bau.
     """
     known = specs_by_name()
     exchange_problems = prepare_catalog(known, config)
@@ -463,7 +432,7 @@ def _evaluate(
     for position, name in enumerate(config.chain(role), start=1):
         spec = known.get(name)
         role_ok = spec is not None and role in spec.roles
-        configured = spec is not None and is_configured(spec, config.config_for(name))
+        configured = spec is not None
         reason = ""
         if spec is None:
             # **Der Tippfehler bleibt laut — aber laut heißt Meldung, nicht
@@ -478,8 +447,6 @@ def _evaluate(
             )
         elif not role_ok:
             reason = f"kennt die Rolle '{role}' nicht"
-        elif not configured:
-            reason = "Pflichtangaben fehlen"
 
         if name in exchange_problems:
             configured = False
@@ -616,10 +583,8 @@ def _build_one(spec: SourceSpec, role: str, config: dict, settings: Settings) ->
        Plugin mit fehlerhaftem ``__init__`` riss deshalb die ganze Kette mit,
        obwohl `GuardedSource` genau dafür gebaut war.
     2. **Diagnose fragen.** Eine Quelle, die selbst sagt, dass sie nicht
-       arbeiten kann, gehört nicht in die Kette. `SourceSpec.needs` ist bei
-       geladenen Quellen leer, also hätte `is_configured` sie durchgelassen;
-       `configuration_problem()` ist die Auskunft, die der Vertrag dafür
-       vorsieht.
+       arbeiten kann, gehört nicht in die Kette. `configuration_problem()` ist
+       die Auskunft, die der Vertrag dafür vorsieht.
     3. **Kapseln**, wenn sie fremd ist.
     4. **Adaptieren**, wenn sie den Vertrag spricht und die Rolle einen Adapter
        hat.

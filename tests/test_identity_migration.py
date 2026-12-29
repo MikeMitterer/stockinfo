@@ -13,8 +13,9 @@ import sqlite3
 
 import pytest
 
-from app.persistence.db import init_db, run_migration
+from app.persistence.db import init_db
 from app.persistence.migration import REASON_NO_SUFFIX
+from app.persistence.migration_run import run_migration
 
 
 def _legacy_database(path: str, rows: list[tuple[str, str | None]]) -> None:

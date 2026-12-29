@@ -1,7 +1,7 @@
 """Der Pflichtablauf für den Identitäts-Umzug — vorrechnen, bestätigen, berichten.
 
 Was der Umzug an der Datenbank tut, steht in `app.persistence.migration` und
-`app.persistence.db`. Hier steht die Steuerung: wann er laufen darf, wie Riegel
+`app.persistence.migration_run`. Hier steht die Steuerung: wann er laufen darf, wie Riegel
 und Umzug ineinandergreifen und was danach berichtet wird. Der Router
 `routers/migration.py` übersetzt das nur in HTTP.
 """
@@ -13,8 +13,8 @@ import structlog
 
 from app.migration_guard import MigrationGate
 from app.models import MigrationPreview, MigrationReport, RejectedInstrument
-from app.persistence.db import preview_migration, run_migration, stored_rejections
 from app.persistence.migration import MigrationPlan, Rejection
+from app.persistence.migration_run import preview_migration, run_migration, stored_rejections
 
 logger = structlog.get_logger()
 
