@@ -1,6 +1,7 @@
 """Tests der Provider-Parsing-Logik (externe Aufrufe gemockt, kein Netz)."""
 
 import pytest
+import structlog
 
 import app.providers.justetf_provider as justetf_module
 import app.providers.yfinance_etf_provider as yfinance_etf_module
@@ -15,15 +16,10 @@ from app.providers.yfinance_provider import YFinanceProvider
 # ─── OpenFIGI ─────────────────────────────────────────────────────────────────
 
 
-def test_openfigi_extract_ticker() -> None:
-    data = [{"data": [{"ticker": "VGWL", "exchCode": "GT"}]}]
-    assert OpenFigiClient._extract_ticker(data) == "VGWL"
-
-
-def test_openfigi_extract_ticker_leer() -> None:
-    assert OpenFigiClient._extract_ticker([{"warning": "No identifier found."}]) is None
-    assert OpenFigiClient._extract_ticker([]) is None
-    assert OpenFigiClient._extract_ticker({}) is None
+def test_openfigi_ohne_treffer() -> None:
+    assert OpenFigiClient._extract_match([{"warning": "No identifier found."}]) is None
+    assert OpenFigiClient._extract_match([]) is None
+    assert OpenFigiClient._extract_match({}) is None
 
 
 def test_zustaendigkeit_ohne_isin_haengt_an_boerse_und_waehrung() -> None:
@@ -85,7 +81,7 @@ def test_openfigi_verwirft_einen_bloomberg_bezeichner() -> None:
     „getroffen" hatte, kam der Yahoo-Fallback nie an die Reihe.
     """
     data = [{"data": [{"ticker": "RY V3.65 PERP BB", "exchCode": "TORONTO"}]}]
-    assert OpenFigiClient._extract_ticker(data) is None
+    assert OpenFigiClient._extract_match(data) is None
 
 
 def test_openfigi_behaelt_uebliche_symbolzeichen() -> None:
@@ -96,7 +92,8 @@ def test_openfigi_behaelt_uebliche_symbolzeichen() -> None:
     """
     for ticker in ("BRK-B", "RY.PR.J", "7203", "VGWL"):
         data = [{"data": [{"ticker": ticker}]}]
-        assert OpenFigiClient._extract_ticker(data) == ticker
+        match = OpenFigiClient._extract_match(data)
+        assert match is not None and match.ticker == ticker
 
 
 # ─── justETF ──────────────────────────────────────────────────────────────────
@@ -312,6 +309,16 @@ def test_yfinance_ein_unwandelbar_grosser_wert_gibt_none() -> None:
     """
     assert YFinanceProvider()._as_tradeable_price(10**10000) is None
     assert YFinanceProvider()._as_tradeable_price(141.55) == 141.55
+
+
+def test_yfinance_protokolliert_den_verworfenen_rohwert(monkeypatch) -> None:
+    """Sonst steht im Log immer `None`, und niemand sieht, was Yahoo geliefert hat."""
+    monkeypatch.setattr(yfinance_module.yf, "Ticker", lambda symbol: _FakeTicker(price=-1.5))
+
+    with structlog.testing.capture_logs() as logs:
+        YFinanceProvider().fetch_quote("VGWL.DE")
+
+    assert [entry["raw"] for entry in logs if entry["event"] == "fetch_quote_no_price"] == ["-1.5"]
 
 
 def test_yfinance_ohne_preis_gibt_none(monkeypatch) -> None:

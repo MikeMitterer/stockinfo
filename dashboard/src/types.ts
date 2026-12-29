@@ -34,25 +34,6 @@ export const OVERRIDE_FIELDS = [
  */
 export type OverrideField = (typeof OVERRIDE_FIELDS)[number]
 
-/**
- * Von Hand nachgetragene Kennzahlen.
- *
- * `null` heißt „nicht gepflegt" — und beim Schreiben „löschen": Es geht immer
- * der vollständige Satz zum Backend.
- *
- * Die acht Namen standen hier ein drittes Mal (nach Union und Array). Jetzt
- * bilden sie sich aus `OVERRIDE_FIELDS`, und die Werttypen kommen von den
- * `manual_*`-Feldern in `InstrumentSummary` — Editor und Payload können sich
- * über den Typ einer Kennzahl damit gar nicht mehr uneinig sein.
- *
- * Der Nutzen zeigt sich bei einer neunten Kennzahl: Sie kommt in
- * `OVERRIDE_FIELDS` dazu, wächst hier von selbst mit, und `vue-tsc` meldet
- * anschließend jede Stelle, die den Satz aufbaut, ohne sie mitzuschicken.
- */
-export type InstrumentOverrides = {
-  [Field in OverrideField]: InstrumentSummary[`manual_${Field}`]
-}
-
 /** Ein Listing an einem echten Handelsplatz — Ticker und MIC. */
 export interface ListedIdentity {
   kind: 'listed'
@@ -466,8 +447,8 @@ export interface DetailValue<Content = NonNullable<DetailInput['value']>> {
  * Beschriftung, damit eine abgelehnte Eingabe in der Meldung „Fund domicile“
  * heißt und nicht `fund_domicile` (T-139).
  */
-export type OverridePatch = Partial<InstrumentOverrides> & {
-  details?: Record<string, DetailInput>
+export interface OverridePatch {
+  details: Record<string, DetailInput>
   labels?: Record<string, string>
 }
 

@@ -63,6 +63,13 @@ Versuch, das Verzeichnis zu verlassen; geprüft wird vor jedem Dateizugriff."""
 # `BackupError` (`params.name`); den Grund nennt das Protokoll (`restore_failed`).
 REASON_RESTORE_FAILED = "restore_failed"
 
+# Warum eine Sicherung nicht passt (`BackupReason.code`). Anders als `REASON_*`
+# stehen die Texte im Dashboard unter `backups.reason`: Sie beschreiben eine
+# Zeile der Liste, keinen Fehler.
+MISFIT_SCHEMA_TOO_NEW = "backup_schema_too_new"
+MISFIT_FINGERPRINT_MISMATCH = "backup_fingerprint_mismatch"
+MISFIT_DATA_VERSION_DIFFER = "backup_data_version_differ"
+
 
 class BackupError(Exception):
     """Eine Ablehnung des Wiederherstellens.
@@ -75,7 +82,7 @@ class BackupError(Exception):
 
     NOT_FOUND = "backup_not_found"
     INCOMPATIBLE = "backup_incompatible"
-    SCHEMA_TOO_NEW = "backup_schema_too_new"
+    SCHEMA_TOO_NEW = MISFIT_SCHEMA_TOO_NEW
 
     def __init__(
         self,
@@ -290,19 +297,19 @@ class BackupService:
         """
         if version > SCHEMA_VERSION:
             return BackupReason(
-                code="backup_schema_too_new",
+                code=MISFIT_SCHEMA_TOO_NEW,
                 params={"version": str(version), "app": str(SCHEMA_VERSION)},
             )
         declared = manifest.get("sources_fingerprint")
         if stamped and declared and stamped != declared:
-            return BackupReason(code="backup_fingerprint_mismatch")
+            return BackupReason(code=MISFIT_FINGERPRINT_MISMATCH)
         differences = [
             SourceDifference(field=name, theirs=[str(data_versions.get(name, 1))], ours=[str(value)])
             for name, value in declared_versions(self._config).items()
             if data_versions.get(name, 1) != value
         ]
         if differences:
-            return BackupReason(code="backup_data_version_differ", differences=differences)
+            return BackupReason(code=MISFIT_DATA_VERSION_DIFFER, differences=differences)
         return None
 
     def request_restore(self, name: str, *, force: bool = False) -> BackupInfo:

@@ -424,10 +424,20 @@ def test_jeder_ergebnistyp_nennt_pflicht_und_art(
 
     assert declared[field_name]["required"] is required
     assert declared[field_name]["kind"] == kind
-    assert declared[field_name]["meaning"] != "—", (
-        f"{result_type}.{field_name} hat keine Bedeutung — die Auskunft nennt "
-        "das Feld, sagt aber nicht, was es bedeutet"
-    )
+
+
+def test_jedes_feld_des_plugin_vertrags_hat_eine_bedeutung() -> None:
+    """Die Auskunft nennt kein Feld, ohne zu sagen, was es bedeutet."""
+    from app.contract import plugin_contract
+
+    unexplained = [
+        f"{result_type}.{entry['name']}"
+        for result_type, entries in plugin_contract().items()
+        for entry in entries
+        if entry["meaning"] == "—"
+    ]
+
+    assert not unexplained
 
 
 def test_die_gattungsbeschreibung_nennt_den_ganzen_katalog() -> None:

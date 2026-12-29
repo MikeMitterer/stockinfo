@@ -117,7 +117,7 @@ index data to be used for information and non-commercial purposes only.
 
 StockInfo fetches no prices from justETF, only fund data: once per ETF every
 `METADATA_TTL_DAYS` (default 7), plus when you refresh a single instrument by
-hand.
+hand or run a live analysis.
 
 Whoever runs StockInfo is responsible for using these sources in line
 with the providers' terms.

@@ -75,26 +75,6 @@ class CachedFxService:
         self._repository = repository
         self._ttl_hours = ttl_hours
 
-    @property
-    def _fx_source(self) -> str | None:
-        """Wer den Wechselkurs geliefert hat — dieselbe Regel wie beim Kurs.
-
-        **Anders als beim Kurs ist das hier wirklich der Kurslieferant.** Der
-        Vertrag sagt für `fx.source` ausdrücklich „Woher der Kurs stammt" —
-        nicht „woher die Metadaten kommen" wie bei `quote.source`. Die beiden
-        Felder heißen gleich und bedeuten Verschiedenes. Der Rückfall aus
-        `declared_name` ist bewusst ``None``: Ein Ersatzwort wäre keine
-        belastbare Herkunft und stünde unübersetzt in der Oberfläche.
-
-        **Der Name der ersten Quelle sagt nichts über den Lieferanten** —
-        deshalb steht die Herkunft im Fetch als lokale Variable neben dem
-        Kurs und nicht in einem Feld. Ein „letzter
-        Lieferant" am Dienst wäre veränderlicher Zustand: Zwei gleichzeitige
-        Anfragen schrieben sich gegenseitig die Herkunft um, und der Fehler
-        fiele erst bei Last auf.
-        """
-        return declared_name(self._providers[0])
-
     def get_rate(self, base: str, quote: str) -> FxRate:
         """Liefert den Wechselkurs 1 base = ? quote (aus Cache oder frisch).
 

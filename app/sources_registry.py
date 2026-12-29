@@ -628,9 +628,8 @@ def _build_one(spec: SourceSpec, role: str, config: dict, settings: Settings) ->
         Die einsatzbereite Quelle, oder ``None`` — dann steht der Grund im
         Protokoll und die Kette geht ohne sie weiter.
     """
-    # Ein geladenes Plugin meldet seine Felder **vor** dem Bau an: Die Zusagen
-    # gelten auch dann, wenn der Konstruktor gleich scheitert. Eine eingebaute
-    # Quelle (ohne Deklaration) meldet sie nach dem Bau über das Objekt an.
+    # Die Felder werden **vor** dem Bau angemeldet: Die Zusagen gelten auch
+    # dann, wenn der Konstruktor gleich scheitert.
     if (
         role == DETAIL_SCHEMA_ROLE
         and spec.declaration is not None
@@ -649,12 +648,6 @@ def _build_one(spec: SourceSpec, role: str, config: dict, settings: Settings) ->
         )
         return None
 
-    if (
-        role == DETAIL_SCHEMA_ROLE
-        and spec.declaration is None
-        and not _register_detail_schema(spec.name, source)
-    ):
-        return None
     problem = configuration_problem_of(source)
     if problem:
         _LAST_REASON[spec.name] = problem

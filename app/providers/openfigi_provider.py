@@ -167,17 +167,6 @@ class OpenFigiClient:
         return self._extract_match(data)
 
     @staticmethod
-    def _extract_ticker(data: Any) -> str | None:
-        """Extrahiert den ersten brauchbaren Ticker aus der OpenFIGI-Antwort.
-
-        Returns:
-            Der Ticker, oder ``None`` wenn die Antwort keinen enthält oder er
-            als Yahoo-Symbol nicht taugt (siehe `_is_yahoo_compatible_symbol`).
-        """
-        match = OpenFigiClient._extract_match(data)
-        return match.ticker if match else None
-
-    @staticmethod
     def _extract_match(data: Any) -> FigiMatch | None:
         """Der erste brauchbare Treffer — Ticker **samt Name und Gattung**.
 

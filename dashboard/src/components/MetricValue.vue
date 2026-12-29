@@ -3,12 +3,11 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { manualValue, overrideState, sourceProvides } from '../composables/useOverrides'
-import { fundSizeCurrency, fundSizeText, type FundSizeValue } from '../utils/fundSize'
 import { TWO_DECIMALS } from '../utils/numberFormat'
-import type { InstrumentSummary, OverrideField } from '../types'
+import type { InstrumentSummary } from '../types'
 
 /**
- * Eine Kennzahl, rein anzeigend — die lesende Hälfte von T-09.
+ * Eine Kennzahl der Übersicht, rein anzeigend — die lesende Hälfte von T-09.
  *
  * Zeigt den **wirksamen** Wert und, falls von Hand nachgetragen oder von der
  * Quelle verdeckt, das Merkmal daneben. Gepflegt wird nicht mehr hier,
@@ -21,7 +20,7 @@ import type { InstrumentSummary, OverrideField } from '../types'
  */
 const props = defineProps<{
   item: InstrumentSummary
-  field: OverrideField
+  field: 'ter' | 'volatility' | 'accumulating'
 }>()
 
 const { t, n } = useI18n()
@@ -30,12 +29,7 @@ const applicable = computed(() => Object.hasOwn(props.item.details, props.field)
 const state = computed(() => applicable.value ? overrideState(props.item, props.field) : null)
 
 /** Der wirksame Wert — das, was die Zelle zeigt. */
-const value = computed<number | boolean | string | null>(() => applicable.value ? props.item[props.field] : null)
-
-const numericValue = computed(() => (typeof value.value === 'number' ? value.value : null))
-
-/** Nur TER und Volatilität sind Prozentzahlen — Fondsvolumen nicht. */
-const isPercentField = computed(() => props.field === 'ter' || props.field === 'volatility')
+const value = computed(() => applicable.value ? props.item[props.field] : null)
 
 /**
  * Kommt der gezeigte Wert wirklich aus der Quelle — nicht aus der Eingabe?
@@ -46,34 +40,24 @@ const isPercentField = computed(() => props.field === 'ter' || props.field === '
 const fromSource = computed(() => applicable.value && sourceProvides(props.item, props.field))
 
 /**
- * Formatiert eine Zahl passend zum Feld: Prozent bei ter/volatility,
- * Millionen mit Währung bei fund_size.
+ * Der Wert als Text: Zahlen als Prozent, Wahrheitswerte als Ja oder Nein.
  *
- * Immer zwei Nachkommastellen, und über `n()` statt `toFixed`. Zwei Gründe:
+ * Zahlen immer mit zwei Nachkommastellen, und über `n()` statt `toFixed`. Zwei Gründe:
  * Die Spalte trägt `tabular-nums` und richtet sich nur aus, wenn jede Zahl
  * gleich viele Stellen hat. Und `toFixed` schreibt einen Punkt, auch wenn die
- * Oberfläche deutsch ist — vorher stand dort „25.80 %" neben deutschen
- * Beschriftungen.
+ * Oberfläche deutsch ist.
  */
-function formatNumber(raw: number, which: FundSizeValue): string {
-  const formatted = n(raw, TWO_DECIMALS)
-  if (props.field === 'fund_size') return fundSizeText(t, formatted, fundSizeCurrency(props.item, which))
-  return isPercentField.value ? t('common.percent', { value: formatted }) : formatted
+function format(raw: number | boolean): string {
+  if (typeof raw === 'boolean') return t(raw ? 'table.yes' : 'table.no')
+  return t('common.percent', { value: n(raw, TWO_DECIMALS) })
 }
 
-const display = computed(() => {
-  if (typeof value.value === 'string') return value.value
-  if (numericValue.value === null) return t('common.noValue')
-  return formatNumber(numericValue.value, 'effective')
-})
+const display = computed(() => value.value === null ? t('common.noValue') : format(value.value))
 
 /** Der eingetragene Wert als Text — für den Hinweis, wenn die Quelle ihn verdeckt. */
 const manualAsText = computed(() => {
   const raw = manualValue(props.item, props.field)
-  if (raw === null) return ''
-  if (typeof raw === 'boolean') return raw ? t('table.yes') : t('table.no')
-  if (typeof raw === 'number') return formatNumber(raw, 'manual')
-  return raw
+  return raw === null ? '' : format(raw)
 })
 
 const markTitle = computed(() => {
@@ -91,10 +75,10 @@ const markTitle = computed(() => {
   >
     <span class="metric__static" :class="{ 'metric__static--fixed': field === 'accumulating' }">
       <template v-if="field === 'accumulating'">
-        <span v-if="value !== null" class="badge thes" :class="{ acc: value }">
-          {{ value ? t('table.yes') : t('table.no') }}
+        <span v-if="value !== null" class="badge metric__badge" :class="{ 'metric__badge--yes': value }">
+          {{ display }}
         </span>
-        <span v-else class="metric__empty">{{ t('common.noValue') }}</span>
+        <span v-else class="metric__empty">{{ display }}</span>
       </template>
       <template v-else>{{ display }}</template>
     </span>
@@ -151,6 +135,14 @@ const markTitle = computed(() => {
   &__empty {
     color: $color-muted;
     font-family: $font-mono;
+  }
+
+  // Farben der globalen .badge-Pill für „Ja" und „Nein".
+  &__badge {
+    color: $color-muted;
+    background: $color-surface-2;
+
+    &--yes { color: $color-accent; background: token(--accent, 0.15); }
   }
 
   /*

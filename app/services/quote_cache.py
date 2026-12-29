@@ -455,10 +455,9 @@ class CachedQuoteService:
         """Aktualisiert ein Instrument per Symbol live (für Papiere ohne ISIN).
 
         Reicht ISIN, Börse und Gattung der gespeicherten Zeile mit, genau wie
-        `refresh_one`. Ohne ISIN läuft die justETF-Anreicherung gar nicht erst
-        an (`enrich_etf and isin` in `_build`) — der Knopf an der Zeile ließe
-        TER, Anbieter und Domizil dann für immer stehen, obwohl er das
-        Gegenteil verspricht.
+        `refresh_one`: justETF findet ein Papier nur über die ISIN. Fehlte sie
+        hier, ließe der Knopf an der Zeile TER, Anbieter und Domizil für immer
+        stehen, obwohl er das Gegenteil verspricht.
 
         Raises:
             QuoteUnavailableError: Kein Kurs beschaffbar.

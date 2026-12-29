@@ -476,7 +476,7 @@ showLiveProfile() {
     # Rangfolge. `tr` und `awk` reichen dafür — siehe showFileProfile.
     echo "${_ANSWER}" \
         | tr '{' '\n' \
-        | awk -F'"' '/"name"/ && /"role"/ {
+        | awk -F'"' -v roles="${ROLES}" '/"name"/ && /"role"/ {
               name = ""; role = ""
               for (field = 1; field < NF; field++) {
                   if ($field == "name")  name = $(field + 2)
@@ -485,8 +485,8 @@ showLiveProfile() {
               if (role != "") chains[role] = chains[role] (chains[role] ? ", " : "") name
           }
           END {
-              split("resolvers etf_meta quotes daily fx", order, " ")
-              for (position = 1; position <= 5; position++)
+              count = split(roles, order, " ")
+              for (position = 1; position <= count; position++)
                   printf "        %-10s %s\n", order[position], (chains[order[position]] ? chains[order[position]] : "—")
           }'
 }

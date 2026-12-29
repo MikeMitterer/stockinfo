@@ -264,7 +264,7 @@ def test_jedes_double_erfuellt_genau_seine_rolle() -> None:
     assert not isinstance(FakeFxSource(), MetadataSource)
 
 
-class TestDasDoubleHaeltDenEigenenVertrag(SourceContract):
+class TestDoubleKeepsItsOwnContract(SourceContract):
     """Das Werkzeug wird mit demselben Maß gemessen wie die geprüften Quellen.
 
     Vor allem wegen `test_kein_veraenderlicher_zustand_an_der_klasse`: Das

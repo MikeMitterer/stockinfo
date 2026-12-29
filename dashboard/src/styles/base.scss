@@ -81,6 +81,9 @@ a { color: $color-accent; }
 
 .mono { font-family: $font-mono; font-variant-numeric: tabular-nums; }
 
+// Platzhalter und Nebenwerte in Tabelle und Karte.
+.dim { color: $color-muted; }
+
 // ─── Geteilte Bausteine (Panels, Pills, Tabellen) ─────────────────────────────
 
 // Panel-Grundfläche — Padding bei Bedarf komponentenlokal überschreiben.

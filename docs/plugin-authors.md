@@ -329,9 +329,8 @@ about what to do. Name the setting and the way to supply it.
 
 ### Declare venues and coverage
 
-The optional declarations below require `stockinfo-plugin-api>=0.3` (the
-next additive release; this checkout already contains them). Existing API-2
-plugins can omit them; their coverage is shown as **unspecified**, not absent.
+The declarations below are optional (since `stockinfo-plugin-api` 0.3.0). A
+plugin can omit them; its coverage is shown as **unspecified**, not absent.
 `data_version` does not change for these descriptive additions.
 
 ```python
@@ -357,7 +356,7 @@ The region of an `ExchangeSpec` is one of `germany`, `usa`, `europe` or
 `global` (`stockinfo_plugin.exchanges.REGIONS`).
 
 For a file-backed source, override the additive class method
-`get_mic_support(config)` (available with the exchange contract in 0.3).
+`get_mic_support(config)`.
 It receives only your source's configuration and returns the same mapping
 of roles to `MicCoverage`. The default returns `MIC_SUPPORT`. Do not make
 network requests here: this hook is read again when `/exchanges` is requested.
@@ -394,7 +393,7 @@ its catalog contribution without rewriting stored assets.
 Every inherited role contract validates declaration structure. Catalog
 conflicts need a host run. The bundled US example declares inventory coverage
 for both its roles using only public imports. Run it from the repository root
-against the checkout, without waiting for the package release:
+against the checkout:
 
 ```bash
 PYTHONPATH=plugin_api/src:plugin_api/examples/us-example/src .venv/bin/python -m pytest -q plugin_api/examples/us-example/tests
@@ -603,7 +602,7 @@ the intake fails at resolution, long before anyone asks for a price.
 | Symptom | Cause | Check |
 |---|---|---|
 | Name missing from `GET /sources` | package not installed, or entry point not declared | `plugins_loaded` in the log lists what was found |
-| `'my-source' is not a known source` | the name in the role line differs from the entry-point name | compare `sources.yaml` against `pyproject.toml` |
+| `'my-source' ist keine bekannte Quelle` in `GET /sources` | the name in the role line differs from the `name` attribute of your class | compare `sources.yaml` against the class; the entry-point name does not count |
 | Loaded but skipped | wrong `api_version`, or it is not in its own class body | the loader logs the rejection with the reason |
 | `configured: false` | `configuration_problem()` spoke | the reason is in the `/sources` entry |
 | Pinned package refused | `>=`, a bare name or a git URL in `plugins.packages` | pin with `==` |
@@ -693,7 +692,7 @@ Cache the field catalog under `(generation_id, core_version, details_version)`;
 fetch `/fields` again to discover a change.
 
 StockInfo itself declares `volatility` under the source name `calculated`, for
-all instrument types with the identity kinds `listed` and `pair`, because it
+all instrument types with the identity kinds `listed`, `pair` and `index`, because it
 computes that value from the stored daily closes. Its `as_of` is the date of
 the latest daily close used, as a plain date such as `2026-10-01`. Host
 declarations come after all plugins, so `sources` reads for example

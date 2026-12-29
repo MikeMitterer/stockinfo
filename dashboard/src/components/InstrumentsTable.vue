@@ -382,7 +382,8 @@ function price(value: number | null): string {
                   Strich steht an dessen Stelle und **in derselben
                   Schaltfläche** — ein Klick öffnet damit den Detailbereich,
                   so wie es das Symbol täte. Eine andere Wirkung an derselben
-                  Stelle wäre eine unsichtbare Ausnahme.
+                  Stelle wäre eine unsichtbare Ausnahme. Warum der Strich dort
+                  steht, erklärt der Hinweis am Spaltenkopf.
                 -->
                 <button
                   type="button"
@@ -392,12 +393,6 @@ function price(value: number | null): string {
                   :aria-label="symbolOf(item) ? undefined : t('table.noSymbolReason')"
                   @click.stop="toggleDrawer(item)"
                 >
-                  <!--
-                    Ein Papier der Form `isin_only` hat kein Börsensymbol; der
-                    Strich steht an seiner Stelle und in derselben
-                    Schaltfläche, tut also dasselbe. Warum er dort steht,
-                    erklärt der Hinweis am Spaltenkopf.
-                  -->
                   {{ symbolOf(item) ?? t('common.noValue') }}
                 </button>
               </td>
@@ -545,7 +540,7 @@ function price(value: number | null): string {
 
 .tsort__select {
   // Ohne Ausgangsbreite schrumpft die Auswahl im Flex-Container auf ihren
-  // Mindestinhalt — von "Marktwert" bliebe ein "M".
+  // Mindestinhalt — von der Beschriftung bliebe ein Buchstabe.
   flex: 0 1 11rem;
   width: 11rem;
 }
@@ -574,11 +569,9 @@ thead th.sortable {
   .th-hint { cursor: default; margin-left: 0.25rem; }
 }
 /*
- * Etwas enger als sonst, und das ist gemessen: Mit `nowrap` in den
- * Zahlenspalten und dem Fragezeichen an „Pkt." brauchte die Tabelle 1150 px bei
- * 1123 verfügbaren — die letzten 27 px klemmten ausgerechnet den Löschen-Knopf
- * ab. Zehn Spalten mal 0.3 rem holen das zurück, ohne dass die Zeile gedrängt
- * aussieht.
+ * Etwas enger als sonst: Mit `nowrap` in den Zahlenspalten wird die Tabelle
+ * sonst breiter als ihr Rahmen, und die Aktionen am Zeilenende sind
+ * abgeschnitten.
  */
 tbody td { padding: 0.5rem 0.55rem; border-bottom: 1px solid token(--border-default, 0.5); }
 thead th { padding-inline: 0.55rem; }
@@ -591,19 +584,12 @@ thead th { padding-inline: 0.55rem; }
 
 /*
  * Zahlenspalten brechen nicht um. Ohne das drückt jede Spalte, die etwas
- * breiter wird — das Fragezeichen an „Pkt." reicht schon —, den Kurs auf zwei
- * Zeilen: die Zahl oben, die Währung darunter. Passt die Tabelle dann nicht
- * mehr, rollt sie waagrecht (`.scroll`), statt die Zahlen zu zerlegen.
+ * breiter wird, den Kurs auf zwei Zeilen: die Zahl oben, die Währung darunter.
+ * Passt die Tabelle dann nicht mehr, rollt sie waagrecht (`.scroll`), statt die
+ * Zahlen zu zerlegen.
  */
 .num { text-align: right; white-space: nowrap; }
 .center { text-align: center; }
-.dim { color: $color-muted; }
-
-.badge.thes {
-  color: $color-muted;
-  background: $color-surface-2;
-  &.acc { color: $color-accent; background: token(--accent, 0.15); }
-}
 .sym { font-weight: 600; }
 .name { max-width: 260px; }
 .ccy { color: $color-muted; font-size: 0.75rem; margin-left: 0.2rem; }
@@ -742,6 +728,4 @@ thead th { padding-inline: 0.55rem; }
     margin-inline-start: 0.3rem;
   }
 }
-
-@keyframes spin { to { transform: rotate(360deg); } }
 </style>

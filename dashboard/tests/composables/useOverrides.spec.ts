@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // consola stummschalten — Fehlerpfad-Tests würden sonst rote Zeilen ausgeben.
 import { sourceProvides, useOverrides } from '../../src/composables/useOverrides'
 import { i18n } from '../../src/i18n'
-import { OVERRIDE_FIELDS } from '../../src/types'
 import { makeInstrument } from '../fixtures/instrument'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -36,22 +35,8 @@ describe('sourceProvides', () => {
   })
 })
 
-/*
- * Der Payload muss **immer** alle acht Felder tragen: Das Backend behandelt ein
- * fehlendes Feld als „löschen". Aufgezählt wurden sie hier aus acht getippten
- * `manual_*`, obwohl `manualValue(item, field)` daneben generisch ist — eine
- * neunte Kennzahl wäre stillschweigend bei jedem Schreiben gelöscht worden.
- */
+// Weg und Rumpf der Anfrage prüft `OpenDetails.spec.ts`.
 describe('useOverrides.save', () => {
-  /** Fängt den PUT ab und gibt den gesendeten Rumpf zurück. */
-  function captureBody(): { body: () => Record<string, unknown> } {
-    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
-    return {
-      body: () => JSON.parse(fetchMock.mock.calls[0][1].body as string),
-    }
-  }
-
   it('nennt bei einer Ablehnung den übersetzten Grund des Backends, nicht nur „fehlgeschlagen“', async () => {
     // Vor T-141 blieb nur die Kategorie stehen; der Grund ging verloren.
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
@@ -60,45 +45,11 @@ describe('useOverrides.save', () => {
     )))
     const overrides = useOverrides()
 
-    await overrides.save(makeInstrument(), { ter: 0.19 })
+    await overrides.save(makeInstrument(), { details: { ter: { value: 0.19, currency: null } } })
 
     expect(overrides.error.value).toContain(i18n.global.t('errors.overrides'))
     expect(overrides.error.value).toContain(
       i18n.global.t('errors.reason.quote_unavailable', { identifier: 'EUNL.DE' }),
     )
-  })
-
-  it('schickt alle acht Kennzahlen, nicht nur die geänderte', async () => {
-    const captured = captureBody()
-    const item = makeInstrument({
-      manual_ter: 0.25,
-      manual_volatility: 30,
-      manual_accumulating: true,
-      manual_provider: 'iShares',
-      manual_replication: 'physisch',
-      manual_fund_size: 1200,
-      manual_fund_domicile: 'IE',
-      manual_fund_currency: 'EUR',
-    })
-
-    await useOverrides().save(item, { ter: 0.19 })
-
-    const sent = captured.body()
-    expect(Object.keys(sent).sort()).toEqual([...OVERRIDE_FIELDS].sort())
-    // Der Patch gewinnt, die übrigen sieben kommen unverändert mit.
-    expect(sent.ter).toBe(0.19)
-    expect(sent.provider).toBe('iShares')
-    expect(sent.fund_currency).toBe('EUR')
-    expect(sent.accumulating).toBe(true)
-  })
-
-  it('schickt auch die leeren Felder als null — sie sollen gelöscht bleiben', async () => {
-    const captured = captureBody()
-
-    await useOverrides().save(makeInstrument(), { provider: 'Vanguard' })
-
-    const sent = captured.body()
-    expect(Object.keys(sent).sort()).toEqual([...OVERRIDE_FIELDS].sort())
-    expect(sent.ter).toBeNull()
   })
 })

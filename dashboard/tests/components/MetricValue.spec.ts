@@ -17,37 +17,17 @@ describe('MetricValue', () => {
     expect(wrapper.text()).toBe(i18n.global.t('common.noValue'))
   })
 
-  it('zeigt die Fondsgröße in Millionen Euro', () => {
-    const previousLocale = i18n.global.locale.value
-    i18n.global.locale.value = 'de'
+  it.each([
+    [true, 'table.yes'],
+    [false, 'table.no'],
+  ] as const)('zeigt Thesaurierung %s als Wort', (accumulating, key) => {
     const wrapper = mount(MetricValue, {
       global: { plugins: [i18n] },
-      props: { item: makeInstrument({ fund_size: 129791 }), field: 'fund_size' },
+      props: { item: makeInstrument({ accumulating }), field: 'accumulating' },
     })
 
-    expect(wrapper.text()).toBe('129.791,00 Mio. EUR')
-    i18n.global.locale.value = previousLocale
-  })
-
-  it('zeigt eine manuelle Fondsgröße in ihrer Eingabewährung', () => {
-    const previousLocale = i18n.global.locale.value
-    i18n.global.locale.value = 'de'
-    const wrapper = mount(MetricValue, {
-      global: { plugins: [i18n] },
-      props: {
-        item: makeInstrument({
-          fund_size: 30, manual_fund_size: 30, manual_fields: ['fund_size'],
-          details: { fund_size: {
-            value: 30, unit: 'millions', currency: 'USD', origin: 'manual', source: null,
-            as_of: null, shadowed: false, manual_value: 30, manual_currency: 'USD',
-          } },
-        }),
-        field: 'fund_size',
-      },
-    })
-
-    expect(wrapper.text()).toContain('30,00 Mio. USD')
-    i18n.global.locale.value = previousLocale
+    expect(wrapper.text()).toBe(i18n.global.t(key))
+    expect(wrapper.find('.metric__badge--yes').exists()).toBe(accumulating)
   })
 
   it('zeigt den wirksamen Wert ohne jede Bedienung', () => {
@@ -90,26 +70,5 @@ describe('MetricValue', () => {
     expect(wrapper.text()).toMatch(/0[.,]30/)
     expect(wrapper.find('.metric--shadowed').exists()).toBe(true)
     expect(wrapper.find('.metric__mark').exists()).toBe(true)
-  })
-
-  // `MetricValue` deckt alle acht Felder ab, auch Textfelder (T-15-Nacharbeit, Befund 1).
-  it('zeigt einen Textwert unformatiert', () => {
-    const wrapper = mount(MetricValue, {
-      global: { plugins: [i18n] },
-      props: { item: makeInstrument({ provider: 'iShares' }), field: 'provider' },
-    })
-
-    expect(wrapper.text()).toContain('iShares')
-  })
-
-  it('zeigt das Fondsvolumen als Zahl ohne Prozentzeichen', () => {
-    // Fondsvolumen ist keine Prozentzahl — anders als TER und Volatilität.
-    const wrapper = mount(MetricValue, {
-      global: { plugins: [i18n] },
-      props: { item: makeInstrument({ fund_size: 500.5 }), field: 'fund_size' },
-    })
-
-    expect(wrapper.text()).toMatch(/500[.,]50/)
-    expect(wrapper.text()).not.toContain('%')
   })
 })

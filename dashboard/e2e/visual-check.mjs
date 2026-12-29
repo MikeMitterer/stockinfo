@@ -763,7 +763,13 @@ try {
     check((await page.locator('footer').innerText()).includes(`${PAPERS.length} instruments`), 'Fußzeile nennt die Anzahl nicht')
     // Sortiert wird je Gruppe; dafür braucht eine Gattung zwei Papiere.
     await addInstrumentCopies(ctx.context, [
-      { from: 'EUNL.DE', symbol: 'AAA.DE', name: 'Second ETF', latest_price: 500 },
+      {
+        from: 'EUNL.DE', symbol: 'AAA.DE', name: 'Second ETF', latest_price: 500, accumulating: true,
+        details: { accumulating: {
+          value: true, unit: null, currency: null, origin: 'provider', source: 'test', as_of: null,
+          shadowed: false, manual_value: null, manual_currency: null,
+        } },
+      },
     ])
     await page.reload()
     await settle(page)
@@ -792,6 +798,15 @@ try {
     }
     check(await price.getAttribute('aria-sort') === 'descending', 'Kursspalte nicht absteigend sortiert')
     check(await etfs() === 'AAA.DE EUNL.DE', `Reihenfolge nach Kurs stimmt nicht (${await etfs()})`)
+    // „Ja" bei der Thesaurierung ist eine farbige Marke, kein bloßer Text.
+    const badge = page.locator('#assets-group-etf .metric .badge').first()
+    check(await badge.innerText() === 'Yes', `Thesaurierung nennt nicht „Yes", sondern „${await badge.innerText()}"`)
+    const badgeColors = await badge.evaluate((node) => {
+      const own = getComputedStyle(node)
+      return { background: own.backgroundColor, text: own.color, inherited: getComputedStyle(node.closest('td')).color }
+    })
+    check(badgeColors.background !== 'rgba(0, 0, 0, 0)' && badgeColors.text !== badgeColors.inherited,
+      `Marke der Thesaurierung ohne eigene Farbe: ${JSON.stringify(badgeColors)}`)
     await ctx.shot(page, 'sorted')
   })
 

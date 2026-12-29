@@ -224,7 +224,7 @@ function price(value: number | null): string {
   justify-content: flex-end;
 }
 
-// Umschließt die Detail-Liste (ISIN, Pkt.) und den Detailbereich darunter — trägt
+// Umschließt die Detail-Liste (ISIN) und den Detailbereich darunter — trägt
 // die Trennlinie zum Kopf der Karte, die vorher an `.icard__details` selbst hing.
 .icard__expanded {
   margin: 0.6rem 0 0;
@@ -245,6 +245,4 @@ function price(value: number | null): string {
     font-variant-numeric: tabular-nums;
   }
 }
-
-@keyframes spin { to { transform: rotate(360deg); } }
 </style>

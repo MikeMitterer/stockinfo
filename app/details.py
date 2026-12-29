@@ -5,7 +5,7 @@ import re
 from collections.abc import Iterable
 
 from stockinfo_plugin import FieldSpec, Unit
-from stockinfo_plugin.invariants import weights_problem
+from stockinfo_plugin.invariants import currency_is_wellformed, weights_problem
 from stockinfo_plugin.types import MONEY_UNITS as CONTRACT_MONEY_UNITS
 from stockinfo_plugin.types import convert
 
@@ -220,9 +220,9 @@ def validate_input(definition: DetailDefinition, entry: DetailInput) -> DetailIn
         raise DetailValueError(
             REASON_DETAIL_TEXT_REQUIRED, definition.name, max_length=str(TEXT_MAX_LENGTH)
         )
-    if definition.name == 'fund_currency' and not re.fullmatch('[A-Z]{3}', str(value)):
+    if definition.name == 'fund_currency' and not currency_is_wellformed(str(value)):
         raise DetailValueError(REASON_DETAIL_CURRENCY_CODE_REQUIRED, definition.name)
-    if definition.currency_required and not re.fullmatch('[A-Z]{3}', entry.currency or ''):
+    if definition.currency_required and not currency_is_wellformed(entry.currency):
         raise DetailValueError(REASON_DETAIL_CURRENCY_REQUIRED, definition.name)
     if not definition.currency_required and entry.currency is not None:
         raise DetailValueError(REASON_DETAIL_CURRENCY_NOT_ALLOWED, definition.name)

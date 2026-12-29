@@ -20,6 +20,7 @@ import pytest
 
 from app.detail_models import DetailDefinition, DetailInput
 from app.details import REASON_DETAIL_TEXT_REQUIRED, TEXT_MAX_LENGTH, DetailValueError, validate_input
+from app.services import backup
 from tests.test_migration_reason_catalogue import reason_entries
 
 _APP = Path("app")
@@ -41,6 +42,7 @@ _CODE_CARRIERS = {
     "IntakeRejected": 0,
     "ErrorDetail": None,
     "BackupErrorDetail": None,
+    "BackupReason": None,
     "AmbiguousSymbolDetail": None,
 }
 
@@ -76,6 +78,15 @@ def _backend_codes() -> dict[str, str]:
     return codes
 
 
+def _misfit_codes() -> set[str]:
+    """Die Gründe, aus denen eine Sicherung nicht passt: jede `MISFIT_*`-Konstante."""
+    return {
+        value
+        for name, value in vars(backup).items()
+        if name.startswith("MISFIT_") and isinstance(value, str)
+    }
+
+
 def _catalogue_codes(catalogue: Path) -> dict[str, str]:
     entries: dict[str, str] = {}
     for scope in _SCOPES:
@@ -104,6 +115,15 @@ def test_jede_kennung_des_backends_hat_einen_satz(catalogue: Path) -> None:
         if len(entries[code].strip()) < _MIN_SENTENCE_LENGTH
     }
     assert not too_short, f"{catalogue.name}: kein brauchbarer Satz für {too_short}"
+
+
+@pytest.mark.parametrize("catalogue", _CATALOGUES, ids=lambda path: path.name)
+def test_jeder_passungsgrund_einer_sicherung_hat_einen_text(catalogue: Path) -> None:
+    """Die Sicherungsliste übersetzt über `backups.reason`, nicht über `errors.reason`."""
+    codes = _misfit_codes()
+    assert codes, "ohne Kennungen beweist der Abgleich nichts"
+
+    assert not codes - set(reason_entries(catalogue, "  backups: {"))
 
 
 @pytest.mark.parametrize("catalogue", _CATALOGUES, ids=lambda path: path.name)

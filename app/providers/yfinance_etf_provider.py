@@ -99,7 +99,7 @@ class YFinanceEtfEnricher:
             der gespeicherte Stand überschrieben werden darf.
         """
         if not symbol:
-            logger.debug("yfinance_etf_ohne_symbol", isin=isin)
+            logger.debug("yfinance_etf_no_symbol", isin=isin)
             return None
 
         try:
