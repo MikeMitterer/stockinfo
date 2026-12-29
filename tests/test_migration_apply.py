@@ -14,9 +14,11 @@ geprüft statt behauptet:
 import sqlite3
 
 import pytest
+import structlog
 
-from app.persistence.db import run_migration
+from app.persistence.db import init_db, run_migration
 from app.persistence.migration import (
+    CHILD_TABLES,
     REASON_NO_SUFFIX,
     REASON_NON_CANONICAL_TICKER,
     apply_migration,
@@ -318,3 +320,94 @@ def test_eine_gesetzte_zuordnung_ueberlebt_den_umzug(tmp_path) -> None:
 
     assert rows == [("AAPL", "AAPL", "XNAS")]
     assert rejected_count == 0
+
+
+def _add_details(path: str, instrument_id: int) -> None:
+    """Hängt an eine Instrumentnummer einen Quellenwert und einen eigenen Wert.
+
+    Ohne Fremdschlüsselprüfung, damit auch ein Rest ohne Asset entstehen kann.
+    """
+    with _connect(path) as connection:
+        connection.execute(
+            "INSERT INTO detail_values (instrument_id, field, source, value) "
+            "VALUES (?, 'provider', 'justetf', '\"Vanguard\"')",
+            (instrument_id,),
+        )
+        connection.execute(
+            "INSERT INTO detail_overrides (instrument_id, field, value) "
+            "VALUES (?, 'ter', '0.44')",
+            (instrument_id,),
+        )
+
+
+def _detail_owners(path: str) -> list[int]:
+    """Welche Instrumentnummern in den beiden Detailtabellen vorkommen."""
+    with _connect(path) as connection:
+        return [row[0] for row in connection.execute(
+            "SELECT instrument_id FROM detail_values "
+            "UNION SELECT instrument_id FROM detail_overrides ORDER BY 1"
+        )]
+
+
+def test_ein_neues_asset_erbt_nichts_von_einem_abgelehnten(tmp_path) -> None:
+    """Die Nummer eines abgelehnten Assets wird neu vergeben.
+
+    Blieben seine Zusatzinfos liegen, zeigte das nächste Asset sie als eigene
+    (T-186).
+    """
+    path = str(tmp_path / "alt.db")
+    _legacy_database(path, [("EUNL.DE", "IE00B4L5Y983"), ("VTI", "US9229087690")])
+    assert init_db(path) is True
+    _add_details(path, instrument_id=1)
+    _add_details(path, instrument_id=2)
+
+    run_migration(path, rejected_at=_STAMP)
+
+    with _connect(path) as connection:
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        new_id = connection.execute(
+            "INSERT INTO instruments (symbol, ticker, mic, listing_id, first_seen) "
+            "VALUES ('SAP.DE', 'SAP', 'XETR', 'neu', ?)",
+            (_STAMP,),
+        ).lastrowid
+    assert new_id == 2, "Voraussetzung: Die Nummer wird wiederverwendet"
+    assert _detail_owners(path) == [1]
+
+
+def test_die_kindtabellen_sind_vollstaendig(tmp_path) -> None:
+    """Jede Tabelle mit Fremdschlüssel auf `instruments` steht in der Liste."""
+    path = str(tmp_path / "neu.db")
+    init_db(path)
+
+    with _connect(path) as connection:
+        referencing = {row["name"] for row in connection.execute(
+            "SELECT DISTINCT tables.name FROM sqlite_master AS tables "
+            "JOIN pragma_foreign_key_list(tables.name) AS reference "
+            "WHERE tables.type = 'table' AND reference.\"table\" = 'instruments'"
+        )}
+
+    assert referencing == set(CHILD_TABLES)
+
+
+def test_der_start_entfernt_reste_ohne_asset(tmp_path) -> None:
+    """Reste früherer Umzüge gehen, Werte vorhandener Assets bleiben."""
+    path = str(tmp_path / "reste.db")
+    init_db(path)
+    with _connect(path) as connection:
+        connection.execute(
+            "INSERT INTO instruments (id, symbol, ticker, mic, listing_id, first_seen) "
+            "VALUES (1, 'EUNL.DE', 'EUNL', 'XETR', 'da', ?)",
+            (_STAMP,),
+        )
+    _add_details(path, instrument_id=1)
+    _add_details(path, instrument_id=2)
+
+    with structlog.testing.capture_logs() as logs:
+        init_db(path)
+        init_db(path)
+
+    assert _detail_owners(path) == [1]
+    reported = [entry for entry in logs if entry["event"] == "orphaned_rows_removed"]
+    assert [entry["removed"] for entry in reported] == [
+        {"detail_values": 1, "detail_overrides": 1}
+    ]
