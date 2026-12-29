@@ -107,6 +107,19 @@ an interval shorter than one hour, set **Refresh interval (minutes)** in the
 advanced view; it takes precedence over the hours field. All variables are
 listed in the [Docker guide](../docker/README.md#configuration).
 
+**A domain or Tailscale name needs `ALLOWED_HOSTS`.** The server's IP address
+and names such as `tower` or `tower.local` work without it. For any other name,
+for example behind a reverse proxy, StockInfo answers `403` until you add it:
+
+1. Edit the container and choose **Add another Path, Port, Variable, Label or
+   Device**.
+2. Select **Variable** and enter `ALLOWED_HOSTS` as the key.
+3. Enter the names as a JSON list, for example `["stockinfo.example.com"]`,
+   and apply the change.
+
+The [Docker guide](../docker/README.md#hostnames) describes which names are
+allowed and how to write them.
+
 [↑ Contents](#contents)
 
 ## Data and source profiles

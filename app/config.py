@@ -1,11 +1,14 @@
 """Anwendungs-Konfiguration — geladen aus Umgebung/.env via pydantic-settings."""
 
+import re
 from functools import lru_cache
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.exchanges import DEFAULT_EXCHANGE
+
+_HOST_ENTRY = re.compile(r"(\*\.)?[a-z0-9_-]+(\.[a-z0-9_-]+)*")
 
 
 class Settings(BaseSettings):
@@ -44,6 +47,9 @@ class Settings(BaseSettings):
 
     # Dashboard / CORS
     cors_origins: list[str] = ["http://localhost:5173"]
+    # Weitere Hostnamen, unter denen StockInfo antwortet; `*.name` steht für alle
+    # Namen darunter. Private Namen und IP-Adressen gehen ohne Eintrag (`access_guard`).
+    allowed_hosts: list[str] = []
 
     # Profil-Links (Platzhalter {isin} bzw. {symbol})
     extraetf_etf_url: str = "https://extraetf.com/de/etf-profile/{isin}"
@@ -59,6 +65,19 @@ class Settings(BaseSettings):
     def _empty_minutes_mean_unset(cls, value: object) -> object:
         """Ein leerer Wert (etwa ein leeres Feld im Unraid-Template) gilt als nicht gesetzt."""
         return None if value == "" else value
+
+    @field_validator("allowed_hosts")
+    @classmethod
+    def _hosts_are_plain_names(cls, value: list[str]) -> list[str]:
+        """Ein Eintrag mit Schema, Port oder Pfad träfe nie zu; das soll beim Start auffallen."""
+        hosts = [entry.lower() for entry in value]
+        for host in hosts:
+            if not _HOST_ENTRY.fullmatch(host):
+                raise ValueError(
+                    f"ALLOWED_HOSTS: {host!r} ist kein Hostname. Erlaubt sind Namen wie "
+                    "stockinfo.example.com oder *.example.com, ohne https:// und ohne Port."
+                )
+        return hosts
 
     @property
     def refresh_minutes(self) -> int:

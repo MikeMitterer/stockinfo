@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__, plugin_env
+from app.access_guard import FRAME_POLICY, rejection
 from app.config import Settings, get_settings
 from app.error_text import error_text
 from app.container import (
@@ -418,6 +419,19 @@ async def migration_guard(request: Request, call_next):
     if reason == REASON_MIGRATION_PENDING:
         content["migration"] = "/migration"
     return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=content)
+
+
+@app.middleware("http")
+async def access_guard(request: Request, call_next):
+    """Weist fremde Webseiten und unbekannte Hostnamen ab (`app/access_guard.py`).
+
+    Zentral wie der Riegel darüber: Hier kommt jeder Request vorbei. Die
+    CORS-Schicht liegt außen, damit eine erlaubte Webseite auch eine Ablehnung
+    lesen kann.
+    """
+    response = rejection(request, get_settings()) or await call_next(request)
+    response.headers["Content-Security-Policy"] = FRAME_POLICY
+    return response
 
 
 app.add_middleware(
