@@ -129,7 +129,6 @@ const currencyOptions = computed(() =>
 @use '../styles/variables' as *;
 
 .fx {
-  .hint { color: $color-muted; margin: 0 0 1rem; font-size: 0.85rem; max-width: 72ch; }
   .controls { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
   /*
    * Rahmen, Fläche und Innenabstand kommen von Naive UI — hier steht nur noch
@@ -143,7 +142,7 @@ const currencyOptions = computed(() =>
   .rate { color: $color-muted; font-size: 0.95rem; margin: 0 0 1rem; }
   .nowrap { white-space: nowrap; }
   dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.9rem 1.5rem; }
-  dt { color: $color-muted; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  dt { @include caption-label; }
   dd { margin: 0; }
   .badge { &.std { color: $color-accent; background: token(--accent, 0.15); }
            &.warn { color: $health-warn; background: token(--status-near, 0.18); } }

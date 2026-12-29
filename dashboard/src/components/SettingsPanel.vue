@@ -76,7 +76,7 @@ const languages = computed(() => LOCALES.map((value) => ({ value, label: t(`lang
 
       <template #language>
         <div class="settings__lang">
-          <p class="settings__hint">
+          <p class="hint">
             {{ t('settings.language.hint') }}
           </p>
           <UxLanguagePicker
@@ -120,12 +120,6 @@ const languages = computed(() => LOCALES.map((value) => ({ value, label: t(`lang
  */
 
 .settings {
-  &__hint {
-    @include muted(0.85rem);
-    max-width: 72ch;
-    margin: 0 0 1rem;
-  }
-
   &__lang {
     @include stack(var(--space-3));
     align-items: flex-start;

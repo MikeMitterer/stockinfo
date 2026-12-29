@@ -11,6 +11,7 @@ import sqlite3
 
 import pytest
 
+from app.models import IDENTITY_COLUMNS, IDENTITY_KEYS
 from app.persistence.db import init_db
 from app.persistence.migration import (
     REASON_NO_SUFFIX,
@@ -328,7 +329,80 @@ def test_nur_eine_vollstaendige_zuordnung_bleibt_unangetastet(
     Eine solche Zeile wird neu bewertet statt durchgewunken — sonst überlebte
     genau der Wert den Umzug, den T-21 austreibt.
     """
-    assert keeps_its_identity(ticker, mic) is expected
+    # Ohne `kind`: So sieht eine Zeile aus der Zeit vor T-31 aus.
+    assert keeps_its_identity({"ticker": ticker, "mic": mic}) is expected
+
+
+# Je Form eine vollständige Belegung. Die Form selbst kommt aus `IDENTITY_KEYS`:
+# Fehlt hier eine, schlagen die Tests unten mit `KeyError` fehl.
+_COMPLETE_VALUES = {
+    "listed": {"ticker": "AAPL", "mic": "XNAS"},
+    "pair": {"base": "BTC", "quote_currency": "EUR"},
+    "isin_only": {"isin": "DE0001102531"},
+    "index": {"index_symbol": "990100-USD-STRD"},
+}
+
+
+@pytest.mark.parametrize("kind", IDENTITY_KEYS)
+def test_jede_form_braucht_alle_ihre_felder(kind: str) -> None:
+    """Der Umzug behält eine Zeile nur mit allen Feldern aus `IDENTITY_KEYS`."""
+    complete = {"kind": kind, **_COMPLETE_VALUES[kind]}
+
+    assert keeps_its_identity(complete) is True
+    for field in IDENTITY_KEYS[kind]:
+        assert keeps_its_identity({**complete, field: None}) is False, field
+
+
+def test_eine_neue_form_gilt_ohne_weitere_stelle(monkeypatch) -> None:
+    """Eine Form, die nur in `IDENTITY_KEYS` steht, kennt der Umzug bereits.
+
+    Eine eigene Aufzählung im Umzug hätte sie vergessen und jede Zeile dieser
+    Form abgelehnt.
+    """
+    monkeypatch.setitem(IDENTITY_KEYS, "fund", ("fund_code",))
+
+    assert keeps_its_identity({"kind": "fund", "fund_code": "A1"}) is True
+    assert keeps_its_identity({"kind": "fund", "fund_code": None}) is False
+
+
+@pytest.mark.parametrize("kind", IDENTITY_KEYS)
+def test_das_schema_verlangt_dieselben_felder(tmp_path, kind: str) -> None:
+    """Die Formregel im Schema und `IDENTITY_KEYS` sagen dasselbe.
+
+    Ihr Wortlaut steht fest im DDL, weil der Umzug ihn mit dem gespeicherten
+    vergleicht. Dieser Test hält beide zusammen.
+    """
+    path = str(tmp_path / "formen.db")
+    init_db(path)
+    complete = {"symbol": "X", "first_seen": "2026-01-01", "kind": kind, **_COMPLETE_VALUES[kind]}
+
+    def insert(values: dict[str, str | None]) -> None:
+        with sqlite3.connect(path) as connection:
+            connection.execute(
+                f"INSERT INTO instruments ({', '.join(values)}) "
+                f"VALUES ({', '.join('?' * len(values))})",
+                tuple(values.values()),
+            )
+
+    for field in IDENTITY_KEYS[kind]:
+        with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+            insert({**complete, field: None})
+    insert(complete)
+
+
+def test_der_start_ergaenzt_alle_identitaetsspalten(tmp_path) -> None:
+    """Auch ein Bestand, der auf die Bestätigung wartet, wird lesbar."""
+    path = str(tmp_path / "wartet.db")
+    _legacy_database(path, [("VTI", None)])
+
+    assert init_db(path) is True, "die Zeile ginge verloren, also wird gefragt"
+
+    with _connect(path) as connection:
+        columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(instruments)")
+        }
+        assert plan_migration(connection).needs_confirmation is True
+    assert set(IDENTITY_COLUMNS) <= columns
 
 
 @pytest.mark.parametrize(

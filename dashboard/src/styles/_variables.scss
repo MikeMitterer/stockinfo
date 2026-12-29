@@ -41,6 +41,14 @@ $health-down: ux.token(--status-out);
 $radius: var(--radius-lg);
 $font-mono: 'SF Mono', 'JetBrains Mono', 'Menlo', ui-monospace, monospace;
 
+/* Kleine Beschriftung in Großbuchstaben: Spaltenkopf, Begriff über einem Wert. */
+@mixin caption-label($size: 0.72rem) {
+  @include ux.muted($size);
+
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 /*
  * Die Farbe einer Gattung — **eine** Quelle für Pille und Gruppenkopf.
  *

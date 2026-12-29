@@ -433,52 +433,28 @@ class CachedQuoteService:
             QuoteUnavailableError: Kein Kurs beschaffbar.
         """
         instrument = self._repository.get_instrument_by_isin(isin)
-        symbol = instrument.get("symbol") if instrument else None
-        if instrument and symbol:
-            # `enrich_etf=True` und nicht über `_fetch_live`: Der Griff zum
-            # einzelnen Papier ist die ausdrückliche Ansage, jetzt nachzusehen —
-            # die Metadaten-TTL gilt hier nicht.
-            return self._save_fresh_with_volatility(
-                self._quote_service.get_quote_for_known(
-                    symbol,
-                    isin=instrument.get("isin"),
-                    exchange=instrument.get("exchange"),
-                    instrument_type=instrument.get("type"),
-                    name=instrument.get("name"),
-                    identity=identity_from_columns(instrument),
-                    enrich_etf=True,
-                )
-            )
-        return self._save_fresh_with_volatility(self._quote_service.get_quote_by_isin(isin))
+        return self._save_fresh_with_volatility(
+            # Der Griff zum einzelnen Papier ist die ausdrückliche Ansage, jetzt
+            # nachzusehen — die Metadaten-TTL gilt hier nicht.
+            self._fetch_live(instrument, enrich_etf=True)
+            if instrument
+            else self._quote_service.get_quote_by_isin(isin)
+        )
 
     def refresh_one_by_symbol(self, symbol: str) -> QuoteResponse:
         """Aktualisiert ein Instrument per Symbol live (für Papiere ohne ISIN).
 
-        Reicht ISIN, Börse und Gattung der gespeicherten Zeile mit, genau wie
-        `refresh_one`: justETF findet ein Papier nur über die ISIN. Fehlte sie
-        hier, ließe der Knopf an der Zeile TER, Anbieter und Domizil für immer
-        stehen, obwohl er das Gegenteil verspricht.
+        Ein bekanntes Papier geht denselben Weg wie in `refresh_one`, die
+        Metadaten-TTL gilt also auch hier nicht.
 
         Raises:
             QuoteUnavailableError: Kein Kurs beschaffbar.
         """
         instrument = self._repository.get_instrument_by_symbol(symbol)
-        if instrument:
-            return self._save_fresh_with_volatility(
-                self._quote_service.get_quote_for_known(
-                    symbol,
-                    isin=instrument.get("isin"),
-                    exchange=instrument.get("exchange"),
-                    instrument_type=instrument.get("type"),
-                    name=instrument.get("name"),
-                    identity=identity_from_columns(instrument),
-                    # Der Griff zum einzelnen Papier übergeht die Metadaten-TTL
-                    # bewusst — siehe `refresh_one`.
-                    enrich_etf=True,
-                )
-            )
         return self._save_fresh_with_volatility(
-            self._quote_service.get_quote_by_symbol(symbol)
+            self._fetch_live(instrument, enrich_etf=True)
+            if instrument
+            else self._quote_service.get_quote_by_symbol(symbol)
         )
 
     def _with_overrides(
@@ -506,20 +482,7 @@ class CachedQuoteService:
             Dieselbe Antwort, in deren Lücken die manuellen Werte stehen.
         """
         if instrument_id is None:
-            # **Über die Identität, nicht über das Symbol.** Die Antwort weiß,
-            # welches Listing sie meint; `symbol` ist seit T-21 nur der
-            # Anzeigename und trifft bei `AAPL/XNAS` neben `AAPL/XNYS` die
-            # ältere Zeile. Das ist keine Mehrdeutigkeit, die den Aufrufer
-            # etwas anginge — er hat kein Symbol genannt —, sondern eine
-            # Buchführung, die schlicht die falsche Zeile las.
-            isin = getattr(response.identity, "isin", None)
-            instrument = (
-                self._repository.get_instrument_by_isin(isin)
-                if isin
-                else self._repository.get_instrument_by_identity(
-                    response.identity
-                )
-            )
+            instrument = self._stored_instrument(response)
             if instrument is None:
                 return response
             instrument_id = instrument["id"]
@@ -534,7 +497,7 @@ class CachedQuoteService:
 
     def _save_fresh(self, fresh: QuoteResponse) -> StoredQuote:
         """Persistiert einen frisch beschafften Kurs und reicht ihn durch."""
-        stored = self._stored_metadata(fresh)
+        stored = self._stored_instrument(fresh)
         saved = self._repository.save_quote(fresh)
         return StoredQuote(
             self._with_overrides(self._keep_stored_metadata(fresh, stored)),
@@ -588,17 +551,17 @@ class CachedQuoteService:
                 setattr(fresh, field, value)
         return fresh
 
-    def _stored_metadata(self, fresh: QuoteResponse) -> dict | None:
-        """Liest die Instrumentenzeile, bevor ``save_quote`` sie fortschreibt.
+    def _stored_instrument(self, response: QuoteResponse) -> dict | None:
+        """Findet die gespeicherte Zeile zu einer Kurs-Antwort.
 
-        Ohne ISIN über die **kanonische Identität** — dieselbe Begründung wie
-        in `_with_overrides`: Die frische Antwort weiß, welches Listing sie
-        meint, und `symbol` weiß es seit T-21 nicht mehr.
+        **Über ISIN oder Identität, nicht über das Symbol.** Die Antwort weiß,
+        welches Listing sie meint; `symbol` ist seit T-21 nur der Anzeigename
+        und trifft bei `AAPL/XNAS` neben `AAPL/XNYS` die ältere Zeile.
         """
-        isin = getattr(fresh.identity, "isin", None)
+        isin = getattr(response.identity, "isin", None)
         if isin:
             return self._repository.get_instrument_by_isin(isin)
-        return self._repository.get_instrument_by_identity(fresh.identity)
+        return self._repository.get_instrument_by_identity(response.identity)
 
     def _save_fresh_with_volatility(self, fresh: QuoteResponse) -> QuoteResponse:
         """Persistiert einen frischen Kurs und ergänzt die Volatilität aus dem Cache.
@@ -611,7 +574,7 @@ class CachedQuoteService:
         wird der zuvor gespeicherte Wert wiederhergestellt statt ihn mit ``None``
         zu überschreiben — behält den letzten bekannten Wert.
         """
-        stored = self._stored_metadata(fresh)
+        stored = self._stored_instrument(fresh)
         previous_volatility = stored["volatility"] if stored else None
         # Vor `save_quote` lesen: Es kann die gespeicherten Kennzahlen ersetzen.
         previous_detail = ((stored or {}).get("details") or {}).get("volatility") or {}
@@ -811,13 +774,11 @@ class CachedQuoteService:
             raise IsinConflictError(isin)
         self._repository.set_isin(symbol, isin)
 
-    def _fetch_live(self, instrument: dict) -> QuoteResponse:
+    def _fetch_live(self, instrument: dict, enrich_etf: bool | None = None) -> QuoteResponse:
         """Beschafft einen frischen Kurs für ein bekanntes Instrument (ohne Cache).
 
-        justETF wird nur gefragt, wenn die gespeicherten Kennzahlen älter sind
-        als `metadata_ttl_days`. Das ist der Pfad des Sammelrefresh: Ohne die
-        Grenze kostet jede Runde einen Scrape je ETF, obwohl sich Anbieter,
-        Domizil und Replikationsart praktisch nie ändern.
+        Der eine Weg für Einzel- und Sammelabruf. Die gespeicherte ISIN geht
+        mit, weil justETF ein Papier nur über sie findet.
 
         **Ohne erneute Auflösung.** Das Papier ist bekannt, sein Listing steht
         fest — die ISIN noch einmal aufzulösen hieße, bei jedem Refresh neu zu
@@ -825,8 +786,16 @@ class CachedQuoteService:
         einmal falsch aufgelöstes Instrument heilt damit nicht mehr von selbst;
         der Weg dafür ist `DELETE /instruments/{isin}`, danach löst der nächste
         Abruf neu auf.
+
+        Args:
+            instrument: Die gespeicherte Zeile.
+            enrich_etf: Ob justETF gefragt wird. Ohne Angabe nur, wenn die
+                gespeicherten Kennzahlen älter sind als `metadata_ttl_days`:
+                Sonst kostete jede Runde des Sammelabrufs einen Scrape je ETF,
+                obwohl sich Anbieter, Domizil und Replikationsart praktisch nie
+                ändern.
         """
-        enrich = self._etf_metadata_is_stale(instrument)
+        enrich = self._etf_metadata_is_stale(instrument) if enrich_etf is None else enrich_etf
         symbol = instrument.get("symbol")
         if symbol:
             return self._quote_service.get_quote_for_known(

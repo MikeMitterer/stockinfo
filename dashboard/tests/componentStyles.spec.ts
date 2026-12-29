@@ -109,3 +109,28 @@ describe('Eigenes CSS auf Naive-Komponenten', () => {
     expect(withNaive.length).toBeGreaterThan(8)
   })
 })
+
+/** Der Stilblock einer Komponente. */
+const styleOf = (path: string): string => readFileSync(path, 'utf8').split('<style')[1] ?? ''
+
+/** Komponenten, deren Stilblock auf das Muster passt. */
+const filesWithStyle = (pattern: RegExp): string[] =>
+  vueFiles().filter((path) => pattern.test(styleOf(path))).map((path) => relative(SRC, path))
+
+describe('Gemeinsame Stile stehen nur in `styles/`', () => {
+  it('Hinweistext: `.hint` aus `base.scss`', () => {
+    expect(filesWithStyle(/\.hint\b|__hint\s*\{[^}]*max-width/)).toEqual([])
+  })
+
+  it('kleine Beschriftung: `caption-label` aus `_variables.scss`', () => {
+    // Der Gruppenkopf ist ein Knopf mit eigener Schrift, keine Beschriftung.
+    expect(filesWithStyle(/text-transform:\s*uppercase/)).toEqual(['components/InstrumentGroupHeader.vue'])
+  })
+
+  it('Tabelle: `.data-table` aus `base.scss`', () => {
+    expect(filesWithStyle(/border-collapse/)).toEqual([])
+    const tables = vueFiles().flatMap((path) => readFileSync(path, 'utf8').match(/<table\b[^>]*>/g) ?? [])
+    expect(tables.length).toBeGreaterThan(2)
+    expect(tables.filter((tag) => !tag.includes('data-table'))).toEqual([])
+  })
+})

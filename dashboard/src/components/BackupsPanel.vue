@@ -103,11 +103,11 @@ function humanSize(bytes: number): string {
     <p v-if="error" class="backups__state backups__state--error">{{ error }}</p>
 
     <div class="backups__scroll">
-      <table v-if="data?.backups.length" class="backups__table">
+      <table v-if="data?.backups.length" class="data-table backups__table">
         <thead>
           <tr>
             <th>{{ t('backups.colCreated') }}</th>
-            <th>{{ t('backups.colSize') }}</th>
+            <th class="num">{{ t('backups.colSize') }}</th>
             <th>{{ t('backups.colFit') }}</th>
             <th />
           </tr>
@@ -152,8 +152,7 @@ function humanSize(bytes: number): string {
 
 .backups__scroll { overflow-x: auto; }
 .backups__create-row { margin: 0.75rem 0 1.25rem; }
-.backups__table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.backups__table th, .backups__table td { padding: 0.35rem 0.6rem; text-align: left; white-space: nowrap; }
+.backups__table { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .num { text-align: right; }
 .backups__reason { white-space: normal; }
 .backups__state { margin: 0.5rem 0; }

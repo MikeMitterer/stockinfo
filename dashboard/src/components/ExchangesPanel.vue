@@ -95,14 +95,14 @@ const columns = computed<DataTableColumns<ExchangeEntry>>(() => [
       <h2>{{ t('exchanges.title') }}</h2>
       <NButton :loading="loading" :disabled="loading" @click="$emit('reload')">{{ t('exchanges.reload') }}</NButton>
     </div>
-    <p class="exchanges__hint">
+    <p class="hint">
       <I18nT keypath="exchanges.hint" tag="span">
         <template #alias><strong>SAP.DE</strong></template>
         <template #mic><strong>SAP.XETR</strong></template>
       </I18nT>
       <InfoHint :text="t('env.strictExchangeHint')" settings-tab="environment" />
     </p>
-    <p class="exchanges__hint">
+    <p class="hint">
       <I18nT keypath="exchanges.pluginHint" tag="span">
         <template #guide><a :href="PLUGIN_AUTHORS_URL" target="_blank" rel="noopener noreferrer">{{ t('exchanges.pluginGuide') }}</a></template>
       </I18nT>
@@ -133,7 +133,7 @@ const columns = computed<DataTableColumns<ExchangeEntry>>(() => [
       <NEmpty v-if="compact && !exchanges.length" :description="t('exchanges.empty')" />
       <section v-if="unspecified.length">
         <h3>{{ t('exchanges.unspecified') }}</h3>
-        <p class="exchanges__hint">{{ t('exchanges.unspecifiedHint') }}</p>
+        <p class="hint">{{ t('exchanges.unspecifiedHint') }}</p>
         <NText>{{ [...new Set(unspecified.map(entry => entry.source))].join(', ') }}</NText>
       </section>
       <section v-if="sourceInfo.length" class="exchanges__source-info">
@@ -161,7 +161,6 @@ const columns = computed<DataTableColumns<ExchangeEntry>>(() => [
   :deep(.exchanges__uncovered),
   :deep(.exchanges__uncovered td),
   :deep(.exchanges__uncovered .exchanges__code) { color: token(--text-muted); }
-  &__hint { color: token(--text-muted); }
   h2, h3, h4, p { margin: 0; }
   &__source-info { @include stack(var(--space-4)); }
   &__source-info section { @include stack(var(--space-2)); }
