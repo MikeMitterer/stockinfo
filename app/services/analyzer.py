@@ -122,10 +122,15 @@ class _Timed:
         if item not in self._measured or not callable(attribute):
             return attribute
 
+        # Kurs und Fondsdaten gehen als bloßer Wert an die Kaskade, `None` heißt
+        # dort jeder Fehlschlag. Gemessen wird deshalb die vollständige Antwort.
+        answer = getattr(self._inner, _FULL_ANSWER.get(item, ""), None)
+
         def timed(*args: Any, **kwargs: Any) -> Any:
-            return self._stopwatch.measure(
-                self._role, self.name, lambda: attribute(*args, **kwargs)
+            value = self._stopwatch.measure(
+                self._role, self.name, lambda: (answer or attribute)(*args, **kwargs)
             )
+            return value.value if answer and isinstance(value, SourceAnswer) else value
 
         return timed
 
@@ -200,6 +205,9 @@ _MEASURED = {
     "daily": {"fetch_daily_closes"},
     "etf_meta": {"fetch_etf"},
 }
+
+# Welche Methode dieselbe Frage beantwortet und dabei den Ausfall nennt.
+_FULL_ANSWER = {"fetch_quote": "answer_quote", "fetch_etf": "answer_etf"}
 
 # Wie eine **kaputte** Quelle in ihrer Rolle aussieht.
 #
