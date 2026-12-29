@@ -212,6 +212,172 @@ def test_docker_kopiert_nicht_ueber_vorhandene_fachdaten(tmp_path):
     assert not (volume / "sources.yaml").exists()
 
 
+def fake_command(directory: Path, name: str, body: str) -> None:
+    """Legt ein Ersatzprogramm nach `directory/bin`; `run_failing` sucht dort zuerst."""
+    executable = directory / "bin" / name
+    executable.parent.mkdir(exist_ok=True)
+    executable.write_text(f"#!/bin/sh\n{body}\n")
+    executable.chmod(0o755)
+
+
+def run_failing(directory: Path, *arguments: str) -> list[str]:
+    """Führt einen Aufruf aus, der abbrechen muss, und prüft die Form der Meldung.
+
+    Returns:
+        Die Zeilen der Fehlerausgabe ohne Farben.
+    """
+    result = subprocess.run(
+        ["bash", str(SCRIPT), *arguments],
+        cwd=directory,
+        env={
+            **os.environ,
+            "PATH": f"{directory / 'bin'}{os.pathsep}{os.environ['PATH']}",
+            "DATABASE_PATH": str(directory / "data" / "stockinfo.db"),
+            "PORT": "1",
+        },
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    lines = re.sub(r"\x1b\[[0-9;]*m", "", result.stderr).splitlines()
+    assert result.returncode != 0, result.stdout
+    assert lines[0].startswith("  ✗ "), lines
+    assert [line for line in lines if "✗" in line] == lines[:1], "genau ein Abbruch"
+    assert re.match(r" {6}[^:]+: \S", lines[-1]), f"kein nächster Befehl: {lines}"
+    assert "Usage" not in result.stdout
+    return lines
+
+
+@pytest.mark.parametrize(
+    ("arguments", "reason", "command"),
+    [
+        (("--target",), "--target braucht", "--show --target docker"),
+        (("--target", "mond"), "'mond'", "--show --target docker"),
+        (("--assets",), "--assets braucht", "--yaml --assets"),
+        (("--data-dir",), "--data-dir braucht", "--data-dir /mnt/user/appdata/stockinfo"),
+        (("--volume",), "--volume braucht", "--volume stockinfo-data"),
+        (("--show", "--volume", "x"), "nur für Docker", "--target docker --volume x"),
+        (("--show", "--target", "docker", "--volume", "a b"), "a b", "--volume stockinfo-data"),
+        (("--quatsch",), "--quatsch", "--help"),
+        (("--target", "docker"), "was geschehen soll", "--help"),
+        (("--yaml",), "gibt es nicht", "make dev-up"),
+        (("--yaml", "--data-dir", "fehlt"), "gibt es nicht", "mkdir -p"),
+        (("--yaml", "--target", "docker", "--data-dir", "fehlt"), "gibt es nicht", "docker inspect"),
+        (("--yaml", "--data-dir", ".", "--assets", "fehlt.yaml"), "fehlt.yaml", "--yaml --data-dir ."),
+        (("--yaml", "--target", "docker", "--assets", "fehlt.yaml"), "fehlt.yaml", "--yaml --target docker"),
+    ],
+)
+def test_ein_falscher_aufruf_nennt_grund_und_naechsten_befehl(
+    tmp_path, arguments, reason, command
+):
+    lines = run_failing(tmp_path, *arguments)
+
+    assert reason in lines[0]
+    assert command in lines[-1]
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("command", "failing_for", "arguments"),
+    [
+        ("cp", "assets-standalone.yaml", ("--data-dir", ".")),
+        ("cp", "sources.yaml.bak", ("--data-dir", ".")),
+        ("cp", "neben.yaml", ("--data-dir", ".", "--assets", "eigene/neben.yaml")),
+        ("mktemp", "sources.yaml.bak", ("--data-dir", ".")),
+        ("mktemp", "sources.yaml.tmp", ("--data-dir", ".")),
+        ("mv", "sources.yaml", ("--data-dir", ".")),
+        ("mktemp", "stockinfo-profile", ("--target", "docker")),
+        ("cp", "stockinfo-profile", ("--target", "docker")),
+        ("mktemp", "sources.yaml.tmp", ("--target", "docker")),
+    ],
+)
+def test_ein_schreibfehler_schaltet_nicht_um(tmp_path, command, failing_for, arguments):
+    """Jeder Schritt scheitert einmal; die bisherige Konfiguration bleibt stehen."""
+    config = tmp_path / "sources.yaml"
+    config.write_text("quotes: [yfinance]\n")
+    (tmp_path / "eigene").mkdir()
+    (tmp_path / "eigene/neben.yaml").write_text("# Eigene Daten\n")
+    real = shutil.which(command)
+    fake_command(
+        tmp_path,
+        command,
+        f'case "$*" in *{failing_for}*) echo "{command}: Platte voll" >&2; exit 1 ;; esac\nexec {real} "$@"',
+    )
+
+    lines = run_failing(tmp_path, "--yaml", *arguments)
+
+    assert "Nicht umgeschaltet" in lines[0]
+    assert f"      {command}: Platte voll" in lines
+    assert config.read_text() == "quotes: [yfinance]\n"
+    assert not list(tmp_path.glob("sources.yaml.tmp.*"))
+
+
+@pytest.mark.parametrize("action", ["--yaml", "--show"])
+@pytest.mark.parametrize(
+    ("message", "command"),
+    [
+        ("Error response from daemon: No such image: x", "docker pull mangolila/stockinfo:latest"),
+        ("Cannot connect to the Docker daemon", "docker info"),
+    ],
+)
+def test_ein_docker_fehler_nennt_den_passenden_befehl(tmp_path, action, message, command):
+    fake_command(tmp_path, "docker", f'[ "$1" = volume ] && exit 0\necho "{message}" >&2\nexit 125')
+
+    lines = run_failing(tmp_path, action, "--target", "docker")
+
+    assert "stockinfo-data" in lines[0]
+    assert lines[-1].endswith(f": {command}")
+
+
+def test_show_unterscheidet_fehlendes_volume_und_stoerung(tmp_path):
+    fake_command(tmp_path, "docker", 'echo "Cannot connect to the Docker daemon" >&2; exit 1')
+    assert "konnte nicht geprüft werden" in run_failing(tmp_path, "--show", "--target", "docker")[0]
+
+    # Wortlaut von Docker 29, gemessen am 2026-12-29; ältere Fassungen schreiben „No“.
+    fake_command(
+        tmp_path, "docker", 'echo "Error response from daemon: get x: no such volume" >&2; exit 1'
+    )
+    result = subprocess.run(
+        ["bash", str(SCRIPT), "--show", "--target", "docker"],
+        env={**os.environ, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}", "PORT": "1"},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "kein Docker-Volume" in result.stdout
+
+
+@pytest.mark.parametrize("target", [("--data-dir", "."), ("--target", "docker")])
+def test_fachdaten_duerfen_nicht_wie_die_konfiguration_heissen(tmp_path, target):
+    (tmp_path / "eigene").mkdir()
+    (tmp_path / "eigene/sources.yaml").write_text("# Eigene Daten\n")
+
+    lines = run_failing(tmp_path, "--yaml", *target, "--assets", "eigene/sources.yaml")
+
+    assert "neu-sources.yaml" in lines[-1]
+    assert not (tmp_path / "sources.yaml").exists()
+
+
+def test_der_genannte_befehl_loest_eine_namensgleiche_fachdatei(tmp_path):
+    """Der Befehl wird kopiert und ausgeführt; der Pfad hat Leerzeichen und Apostroph."""
+    directory = tmp_path / "Mike's data"
+    (directory / "eigene").mkdir(parents=True)
+    source = directory / "eigene/fach.yaml"
+    source.write_bytes((ROOT / "examples/assets-standalone.yaml").read_bytes())
+    (directory / "fach.yaml").write_text("# Bestehende Daten\n")
+
+    lines = run_failing(directory, "--yaml", "--data-dir", str(directory), "--assets", str(source))
+    assert not (directory / "sources.yaml").exists()
+
+    command = lines[-1].split(": ", 1)[1]
+    repeated = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=15)
+
+    assert repeated.returncode == 0, repeated.stderr
+    settings = yaml.safe_load((directory / "sources.yaml").read_text())
+    assert settings["providers"]["yaml-file"]["path"] == "neu-fach.yaml"
+    assert (directory / "fach.yaml").read_text() == "# Bestehende Daten\n"
+
+
 @pytest.mark.parametrize("arguments", [(), ("--help",), ("--info",)])
 def test_auskunft_schreibt_keine_dateien(tmp_path, arguments):
     result = run_profile(tmp_path, *arguments)
