@@ -18,6 +18,7 @@
     "chart.js": "^4.4.3",
     "consola": "^3.2.3",
     "naive-ui": "^2.44.1",
+    "swagger-ui-dist": "5.36.0",
     "vue": "^3.5.41",
     "vue-i18n": "^11.4.6"
   },
@@ -37,6 +38,9 @@
     "vite": "^6.4.0",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
+  },
+  "scarfSettings": {
+    "enabled": false
   },
   "overrides": {
     "js-beautify": {

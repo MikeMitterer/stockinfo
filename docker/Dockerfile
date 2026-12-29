@@ -63,6 +63,17 @@ COPY contract ./contract
 # Gebautes Dashboard aus Stage 1 — FastAPI serviert es an / (siehe STATIC_DIR).
 COPY --from=dashboard /dashboard/dist ./web
 
+# Swagger UI für /docs, am selben Ort wie im Repository (siehe app/docs.py),
+# samt der Lizenztexte, die das Paket mitzugeben verlangt.
+COPY --from=dashboard \
+    /dashboard/node_modules/swagger-ui-dist/LICENSE \
+    /dashboard/node_modules/swagger-ui-dist/NOTICE \
+    /dashboard/node_modules/swagger-ui-dist/favicon-32x32.png \
+    /dashboard/node_modules/swagger-ui-dist/swagger-ui-bundle.js \
+    /dashboard/node_modules/swagger-ui-dist/swagger-ui-bundle.js.LICENSE.txt \
+    /dashboard/node_modules/swagger-ui-dist/swagger-ui.css \
+    ./dashboard/node_modules/swagger-ui-dist/
+
 # UTF-8 erzwingen (statt C/ASCII) — explizit für Nicht-Python-Prozesse (Shell,
 # git, curl) und locale-unabhängige Zahlenformate. Python selbst ist im Container
 # ohnehin UTF-8 (PEP 540). Region-Locales wie de_AT.UTF-8 sind im slim-Image NICHT

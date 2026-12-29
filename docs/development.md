@@ -134,6 +134,10 @@ The server then runs at `http://localhost:8000`. Interactive API docs (Swagger U
 dark theme) live at `http://localhost:8000/docs` (use `http://` in the browser, not
 `https://`). The dashboard runs at `http://localhost:5173`.
 
+Swagger UI comes from the npm package `swagger-ui-dist`, pinned in
+`dashboard/package.json`. The backend serves its files itself, so `/docs` works
+without internet access but needs the installed dashboard packages (`make setup`).
+
 First query:
 
 ```bash
