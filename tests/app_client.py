@@ -19,19 +19,20 @@ from fastapi.testclient import TestClient
 
 
 def service_factories() -> tuple[Callable, ...]:
-    """Jeder gecachte Dienst, der Quellen festhält — vollständig, nicht auf Zuruf.
+    """Jeder gecachte Dienst aus `app/container.py`, gelesen statt aufgezählt.
 
     Returns:
-        Die Fabriken mit `cache_clear`.
+        Die Fabriken mit `cache_clear`, ohne die Quellenkonfiguration (warum,
+        steht bei `clear_service_caches`).
     """
     from app import container
 
-    return (
-        container.get_cached_quote_service,
-        container.get_daily_history_service,
-        container.get_quote_analyzer,
-        container.get_backup_service,
-        container.get_fx_service,
+    return tuple(
+        factory
+        for factory in vars(container).values()
+        if hasattr(factory, "cache_clear")
+        and factory.__module__ == container.__name__
+        and factory is not container.get_sources_config
     )
 
 

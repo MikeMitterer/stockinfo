@@ -15,7 +15,14 @@ from pathlib import Path
 
 import pytest
 
-from app.plugin_env import ENV_DIRNAME, activate, ensure, environment_hash
+from app.plugin_env import (
+    ENV_DIRNAME,
+    INSTALL_TIMEOUT,
+    _pip_install,
+    activate,
+    ensure,
+    environment_hash,
+)
 
 
 def _fake_install(marker: str = "meinpaket"):
@@ -139,50 +146,68 @@ def test_ein_installiertes_paket_ist_danach_importierbar(
     assert freshly_installed.VALUE == 1
 
 
-def _build_wheel(directory: Path) -> Path:
-    """Baut ein winziges, gültiges Wheel — ohne Netz und ohne Build-Werkzeug.
+def _write_wheel(directory: Path, name: str, version: str, files: dict[str, str], requires: str = "") -> None:
+    """Schreibt ein winziges, gültiges Wheel — ohne Netz und ohne Build-Werkzeug.
 
-    Ein Wheel **ist** ein ZIP mit festgelegter Struktur. Es hier von Hand zu
-    schreiben ist ehrlicher als ein Mock: Der Test benutzt danach den echten
-    `pip`-Aufruf samt `--only-binary=:all:` und Constraint, und genau der ist
-    die Zusage.
+    Ein Wheel **ist** ein ZIP mit festgelegter Struktur. Die Tests benutzen
+    danach den echten `pip`-Aufruf samt Constraint, und genau der ist die Zusage.
     """
     import zipfile
 
-    name, version = "demo_plugin", "1.0.0"
     dist = f"{name}-{version}.dist-info"
-    wheel = directory / f"{name}-{version}-py3-none-any.whl"
-
-    with zipfile.ZipFile(wheel, "w") as archive:
-        archive.writestr(
-            f"{name}/__init__.py", "MARKER = 'aus dem Zielordner'\n"
-        )
-        archive.writestr(
-            f"{name}/quelle.py",
-            "from stockinfo_plugin.sources import Resolver\n"
-            "class DemoResolver(Resolver):\n"
-            "    name = 'demo-installiert'\n",
-        )
+    dependency = f"Requires-Dist: {requires}\n" if requires else ""
+    with zipfile.ZipFile(directory / f"{name}-{version}-py3-none-any.whl", "w") as archive:
+        for path, content in files.items():
+            archive.writestr(path.format(dist=dist), content)
         archive.writestr(
             f"{dist}/METADATA",
-            f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n",
+            f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n{dependency}",
         )
         archive.writestr(
             f"{dist}/WHEEL",
             "Wheel-Version: 1.0\nGenerator: handarbeit\nRoot-Is-Purelib: true\n"
             "Tag: py3-none-any\n",
         )
-        archive.writestr(
-            f"{dist}/entry_points.txt",
-            "[stockinfo.sources]\n"
-            f"demo-installiert = {name}.quelle:DemoResolver\n",
-        )
         archive.writestr(f"{dist}/RECORD", "")
-    return wheel
+
+
+def _build_demo_plugin(directory: Path, requires: str = "") -> None:
+    """Das Beispiel-Plugin `demo-plugin==1.0.0` mit einer Quelle."""
+    _write_wheel(
+        directory,
+        "demo_plugin",
+        "1.0.0",
+        {
+            "demo_plugin/__init__.py": "MARKER = 'aus dem Zielordner'\n",
+            "demo_plugin/quelle.py": (
+                "from stockinfo_plugin.sources import Resolver\n"
+                "class DemoResolver(Resolver):\n"
+                "    name = 'demo-installiert'\n"
+            ),
+            "{dist}/entry_points.txt": (
+                "[stockinfo.sources]\ndemo-installiert = demo_plugin.quelle:DemoResolver\n"
+            ),
+        },
+        requires,
+    )
+
+
+@pytest.fixture
+def wheel_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Ein Ordner, aus dem allein `pip` installiert.
+
+    Ohne Netz: `PIP_NO_INDEX` und `PIP_FIND_LINKS` sind pips eigene
+    Einstellungen — dafür braucht der Produktionscode keinen Testhaken.
+    """
+    directory = tmp_path / "wheels"
+    directory.mkdir()
+    monkeypatch.setenv("PIP_NO_INDEX", "1")
+    monkeypatch.setenv("PIP_FIND_LINKS", str(directory))
+    return directory
 
 
 def test_ein_ueber_den_zielordner_installiertes_paket_wird_entdeckt(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, wheel_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """**Der Beleg für den Installer selbst — nicht für die Entwicklungsumgebung.**
 
@@ -190,21 +215,13 @@ def test_ein_ueber_den_zielordner_installiertes_paket_wird_entdeckt(
     den Ladeweg, aber nichts über diesen Installer. Hier wird ein Paket
     wirklich über `ensure()` in den hash-benannten Ordner gelegt und danach in
     `importlib.metadata` gesucht.
-
-    Ohne Netz: `PIP_NO_INDEX` und `PIP_FIND_LINKS` sind pips eigene
-    Einstellungen — dafür braucht der Produktionscode keinen Testhaken.
     """
     import sys
     from importlib import metadata
 
     from app.plugin_loader import ENTRY_POINT_GROUP
 
-    wheel_dir = tmp_path / "wheels"
-    wheel_dir.mkdir()
-    _build_wheel(wheel_dir)
-
-    monkeypatch.setenv("PIP_NO_INDEX", "1")
-    monkeypatch.setenv("PIP_FIND_LINKS", str(wheel_dir))
+    _build_demo_plugin(wheel_dir)
     monkeypatch.setattr(sys, "path", list(sys.path))
 
     env_dir = ensure(["demo-plugin==1.0.0"], tmp_path)
@@ -219,6 +236,43 @@ def test_ein_ueber_den_zielordner_installiertes_paket_wird_entdeckt(
     assert "demo-installiert" in found, (
         f"der Entry-Point aus {env_dir} wurde nicht entdeckt: {sorted(found)}"
     )
+
+
+def test_ein_paket_bringt_keinen_anderen_vertrag_mit(tmp_path: Path, wheel_dir: Path) -> None:
+    """Der Zielordner steht vorn im Suchpfad: Eine neuere Fassung dort verdrängte die der App."""
+    from importlib import metadata
+
+    installed = metadata.version("stockinfo-plugin-api")
+    for version in (installed, "99.0.0"):
+        _write_wheel(wheel_dir, "stockinfo_plugin_api", version, {"stockinfo_plugin/__init__.py": ""})
+    _build_demo_plugin(wheel_dir, requires="stockinfo-plugin-api")
+
+    env_dir = ensure(["demo-plugin==1.0.0"], tmp_path)
+
+    assert env_dir is not None, "die Installation ist fehlgeschlagen"
+    contracts = [path.name for path in env_dir.glob("stockinfo_plugin_api-*.dist-info")]
+    assert contracts == [f"stockinfo_plugin_api-{installed}.dist-info"]
+
+
+def test_installiert_werden_nur_wheels_und_nicht_endlos(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Am Aufruf gemessen, weil die Wirkung hier nicht zu sehen ist.
+
+    Ein Quellpaket scheitert ohne Netz auch ohne die Schranke, denn pip fände
+    das Build-Werkzeug nicht. Und ein stummer Paketindex kostete fünf Minuten.
+    """
+    calls: list[tuple[list[str], dict]] = []
+    monkeypatch.setattr(
+        "app.plugin_env.subprocess.run",
+        lambda command, **options: calls.append((command, options)),
+    )
+
+    _pip_install(["demo-plugin==1.0.0"], tmp_path / "target")
+
+    [(command, options)] = calls
+    assert "--only-binary=:all:" in command
+    assert options["timeout"] == INSTALL_TIMEOUT
 
 
 # ─── Das dokumentierte Format, und was es abweist ─────────────────────────────

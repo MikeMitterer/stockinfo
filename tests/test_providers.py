@@ -1,5 +1,6 @@
 """Tests der Provider-Parsing-Logik (externe Aufrufe gemockt, kein Netz)."""
 
+import httpx
 import pytest
 import structlog
 
@@ -20,6 +21,22 @@ def test_openfigi_ohne_treffer() -> None:
     assert OpenFigiClient._extract_match([{"warning": "No identifier found."}]) is None
     assert OpenFigiClient._extract_match([]) is None
     assert OpenFigiClient._extract_match({}) is None
+
+
+@pytest.mark.parametrize(("key", "expected"), [("mein-schluessel", "mein-schluessel"), ("", None)])
+def test_openfigi_schickt_einen_gesetzten_schluessel_mit(monkeypatch, key, expected) -> None:
+    """Ohne den Header gälte das anonyme Ratenlimit, und niemand sähe, warum."""
+    sent: list[httpx.Headers] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request.headers)
+        return httpx.Response(200, json=[{"warning": "No identifier found."}])
+
+    with httpx.Client(transport=httpx.MockTransport(answer)) as client:
+        monkeypatch.setattr("app.providers.openfigi_provider.httpx.post", client.post)
+        OpenFigiClient(api_key=key).map_isin("IE00B4L5Y983", "XETR")
+
+    assert [headers.get("X-OPENFIGI-APIKEY") for headers in sent] == [expected]
 
 
 def test_zustaendigkeit_ohne_isin_haengt_an_boerse_und_waehrung() -> None:

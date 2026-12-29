@@ -485,6 +485,20 @@ def test_der_echte_koerper_des_vierhundertvier_passt_zur_zusage(
 
 
 @pytest.mark.parametrize("model", sorted(_CONTRACT_MODELS))
+def test_artefakt_und_schema_nennen_dieselben_felder(model: str) -> None:
+    """Ein Feld, das nur auf einer Seite steht, ist eine Zusage ohne Gegenstück.
+
+    Ausgenommen sind `details` und der Schalter `manual_<feld>` neben einem
+    Feld: Die Antwort trägt sie, zum Core gehören sie nicht.
+    """
+    properties = app.openapi()["components"]["schemas"][_CONTRACT_MODELS[model]]["properties"]
+    switches = {f"manual_{name}" for name in properties}
+    published = set(properties) - switches - {"details"}
+
+    assert {entry["name"] for entry in core_contract()["core"][model]} == published
+
+
+@pytest.mark.parametrize("model", sorted(_CONTRACT_MODELS))
 def test_kein_optionales_feld_ist_im_schema_heimlich_pflicht(model: str) -> None:
     """**Die Gegenrichtung — und die Regel, die Mike ausgesprochen hat:**
     *„Das REST-Api (`/fields`) darf nicht driften in Bezug auf die
@@ -520,11 +534,6 @@ def test_kein_optionales_feld_ist_im_schema_heimlich_pflicht(model: str) -> None
 
     for field in optional_by_artefact:
         assert field not in required_by_artefact, "Artefakt widerspricht sich selbst"
-        if field not in properties:
-            # Ein optionales Feld, das das Schema gar nicht führt, ist ein
-            # anderer Befund — ihn deckt `test_jeder_geprüfte_name_hat_auch
-            # _einen_wert` ab. Hier geht es nur um die Pflicht-Aussage.
-            continue
         # **Nullbarkeit ist das Merkmal, nicht die `required`-Liste.** Der
         # erste Anlauf prüfte „nicht-nullbar **und** in `required`" — und ging
         # an der Negativkontrolle vorbei: Ein Feld mit Vorgabewert ist

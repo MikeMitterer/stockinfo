@@ -110,7 +110,19 @@ def test_env(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["default_exchange"] == "XETR"
-    assert "openfigi_key_set" in body and "version" in body
+    assert "version" in body
+
+
+@pytest.mark.parametrize(("key", "expected"), [("geheimer-schluessel", True), ("", False)])
+def test_env_zeigt_ob_ein_schluessel_gesetzt_ist_und_nie_ihn_selbst(
+    client: TestClient, key: str, expected: bool
+) -> None:
+    app.dependency_overrides[get_settings] = lambda: Settings(openfigi_api_key=key)
+
+    response = client.get("/env")
+
+    assert response.json()["openfigi_key_set"] is expected
+    assert "geheimer-schluessel" not in response.text
 
 
 def test_env_zeigt_strict_exchange(client: TestClient) -> None:

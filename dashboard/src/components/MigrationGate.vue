@@ -94,7 +94,7 @@ const startupFailed = computed(
 
       <template v-else-if="startupFailed">
         <h1 class="gate__title">{{ t('migration.startupFailedTitle') }}</h1>
-        <NAlert type="warning" :bordered="false" class="gate__alert">
+        <NAlert type="warning" :bordered="false">
           {{ t('migration.startupFailedBody') }}
         </NAlert>
 
@@ -158,7 +158,7 @@ const startupFailed = computed(
           </div>
         </dl>
 
-        <NAlert v-if="error" type="error" :bordered="false" class="gate__alert">
+        <NAlert v-if="error" type="error" :bordered="false">
           {{ error }}
         </NAlert>
 
@@ -180,7 +180,7 @@ const startupFailed = computed(
           Wer bis hierher gelesen hat, weiß jetzt, was ihn der Umzug kostet —
           und liest den Hinweis mit diesem Wissen.
         -->
-        <NAlert type="warning" :bordered="false" class="gate__alert">
+        <NAlert type="warning" :bordered="false">
           <strong>{{ t('migration.backupTitle') }}</strong>
           <p class="gate__backup-body">{{ t('migration.backupBody') }}</p>
           <!--
@@ -231,7 +231,9 @@ const startupFailed = computed(
   padding: 2rem 1rem 4rem;
   background: $color-bg;
 
+  // Den Abstand zwischen den Teilen gibt die Seite vor, auch für `NAlert`.
   &__inner {
+    @include stack(var(--space-4));
     width: 100%;
     max-width: 46rem;
   }
@@ -250,21 +252,17 @@ const startupFailed = computed(
   }
 
   &__title {
-    margin: 0 0 0.5rem;
+    margin: 0;
   }
 
   &__section {
-    margin: 2rem 0 0.5rem;
+    margin: var(--space-4) 0 0;
   }
 
   &__lead,
   &__note {
-    margin: 0 0 1rem;
+    margin: 0;
     color: $color-muted;
-  }
-
-  &__alert {
-    margin: 1.5rem 0;
   }
 
   &__backup-action { margin-top: 0.6rem; }
@@ -284,7 +282,7 @@ const startupFailed = computed(
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
-    margin: 1.5rem 0;
+    margin: 0;
   }
 
   &__balance-item {
@@ -315,7 +313,7 @@ const startupFailed = computed(
   &__actions {
     display: flex;
     justify-content: flex-end;
-    margin-top: 1.5rem;
+    margin-top: var(--space-2);
   }
 }
 </style>
