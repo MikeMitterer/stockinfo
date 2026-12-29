@@ -157,6 +157,11 @@ dort keine Zusage.
   [Geheimnisse](#geheimnisse)). Paketnamen unter `plugins.packages` müssen die
   Form `name==version` haben (`_PIN`, `app/sources_config.py:190`), sonst
   werden sie abgewiesen.
+- **`GET /quote` legt an:** Ein unbekanntes Instrument, das eine Quelle
+  auflösen kann, wird dabei gespeichert.
+- **Seite `/docs`:** Skript, Stil und Symbol liefert StockInfo selbst aus
+  (`app/docs.py`); die Seite lädt nichts von fremden Servern. Die Version von
+  Swagger UI steht fest in `dashboard/package.json`.
 
 ## Ausführung
 
@@ -177,3 +182,6 @@ dort keine Zusage.
   im Makefile, ein Make-Argument `VENV=…` lenkt ihn nicht um); bei einem Link entfernt
   `rm -rf` nur den Link, das Ziel bleibt unberührt. Der Interpreter kommt aus
   `python3` im `PATH` oder aus `PYTHON_BOOTSTRAP`, von Make gequotet.
+- **Entwicklung und Image-Build, `npm ci`:** führt Installationsskripte der
+  Pakete aus. Das von `@scarf/scarf` (kommt mit Swagger UI) verschickt sonst
+  Nutzungsdaten; `scarfSettings` in `dashboard/package.json` schaltet es ab.

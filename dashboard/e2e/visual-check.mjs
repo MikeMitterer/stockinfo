@@ -1403,6 +1403,17 @@ try {
     page = await ctx.page('/#/settings?tab=links')
     check(await page.getByRole('link', { name: 'Swagger UI (/docs)' }).count() === 1, 'Link zur Swagger UI fehlt')
     await ctx.shot(page, 'links')
+    // Die API-Dokumentation zeigt jeden Endpunkt und lädt nichts von fremden Servern (T-195).
+    const requested = []
+    page.on('request', (request) => requested.push(request.url()))
+    await page.goto(`${state.server.base}/docs`)
+    await page.locator('.opblock').first().waitFor({ timeout: 10000 })
+    const { paths } = (await api(state.server, '/openapi.json')).body
+    const operations = Object.values(paths).flatMap((path) => Object.keys(path)).length
+    check(await page.locator('.opblock').count() === operations, `/docs zeigt nicht alle ${operations} Endpunkte`)
+    const foreign = requested.filter((url) => !url.startsWith(state.server.base) && !url.startsWith('data:'))
+    check(foreign.length === 0, `/docs lädt fremde Adressen: ${foreign.join(', ')}`)
+    await ctx.shot(page, 'api-docs')
     page = await ctx.page('/#/settings?tab=about')
     const version = (await api(state.server, '/health')).body.version
     check((await page.locator('body').innerText()).includes(version), `Über/Fußzeile nennt die Version ${version} nicht`)
