@@ -26,6 +26,7 @@ from app.persistence.migration import (
     apply_migration,
     harden_identity_schema,
     plan_migration,
+    remove_orphaned_rows,
 )
 
 logger = structlog.get_logger()
@@ -261,6 +262,10 @@ def init_db(database_path: str) -> bool:
     und nachgetragene Metadatenspalten. Ob etwas aussteht, entscheidet die
     Vorschau — und die schreibt nicht.
 
+    Die eine Ausnahme sind Zeilen, deren Instrument es nicht mehr gibt
+    (`remove_orphaned_rows`). Keine Oberfläche zeigt sie, und ein neues
+    Instrument mit derselben Nummer erbte sie sonst.
+
     **Verlustlos wird ohne Rückfrage erledigt.** Fehlen nur Spalten oder
     Zuordnungen und geht dabei nichts verloren, läuft der Umzug hier durch: Es
     gibt nichts zu warnen, und eine Bestätigung für nichts wäre bloß eine
@@ -281,6 +286,7 @@ def init_db(database_path: str) -> bool:
         connection.executescript(_SCHEMA)
         _migrate(connection)
         connection.executescript(_DETAIL_SCHEMA)
+        remove_orphaned_rows(connection)
         connection.execute(
             "INSERT OR IGNORE INTO meta(key,value) VALUES ('details_generation_id',?)",
             (str(uuid.uuid4()),),

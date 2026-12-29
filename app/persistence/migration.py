@@ -470,7 +470,16 @@ def _count_rows(
 # Tabellen-Neuaufbau weiter unten läuft mit abgeschalteten Fremdschlüsseln,
 # und eine Kaskade, die mal greift und mal nicht, ist keine Zusage. Gelöscht
 # wird ausdrücklich — und gezählt wird dabei auch.
-_CHILD_TABLES = ("quotes", "daily_closes", "daily_meta", "instrument_overrides")
+#
+# Ein Test vergleicht die Liste mit den Fremdschlüsseln des Schemas.
+CHILD_TABLES = (
+    "quotes",
+    "daily_closes",
+    "daily_meta",
+    "instrument_overrides",
+    "detail_values",
+    "detail_overrides",
+)
 
 
 def apply_migration(
@@ -566,18 +575,39 @@ def _record_rejection(
 def _delete_instrument(connection: sqlite3.Connection, instrument_id: int) -> None:
     """Entfernt ein Instrument samt allem, was daran hängt.
 
-    Ausdrücklich statt über die Kaskade — siehe `_CHILD_TABLES`.
+    Ausdrücklich statt über die Kaskade — siehe `CHILD_TABLES`.
 
     Args:
         connection: Offene Verbindung innerhalb der Transaktion.
         instrument_id: Die Zeile, die geht.
     """
-    for table in _CHILD_TABLES:
+    for table in CHILD_TABLES:
         if _table_exists(connection, table):
             connection.execute(
                 f"DELETE FROM {table} WHERE instrument_id = ?", (instrument_id,)
             )
     connection.execute("DELETE FROM instruments WHERE id = ?", (instrument_id,))
+
+
+def remove_orphaned_rows(connection: sqlite3.Connection) -> None:
+    """Entfernt Zeilen, deren Instrument es nicht mehr gibt.
+
+    Ein früherer Umzug ließ die Zusatzinfos abgelehnter Assets liegen (T-186).
+    Die Nummer eines gelöschten Instruments kann neu vergeben werden; das
+    nächste Asset zeigte dann die Werte des alten.
+
+    Args:
+        connection: Offene Verbindung mit vollständigem Schema.
+    """
+    removed: dict[str, int] = {}
+    for table in CHILD_TABLES:
+        count = connection.execute(
+            f"DELETE FROM {table} WHERE instrument_id NOT IN (SELECT id FROM instruments)"
+        ).rowcount
+        if count:
+            removed[table] = count
+    if removed:
+        logger.warning("orphaned_rows_removed", removed=removed)
 
 
 def _ensure_identity_columns(connection: sqlite3.Connection) -> None:
