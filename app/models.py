@@ -854,11 +854,13 @@ class SourceEntry(BaseModel):
     role: str = Field(description="resolvers, etf_meta, quotes, daily oder fx")
     position: int = Field(description="Rang in der Kette, 1-basiert")
     configured: bool = Field(description="Kann diese Quelle arbeiten?")
-    reason: str = Field(
-        default="",
+    reason: "ErrorDetail | None" = Field(
+        default=None,
         description=(
-            "Warum sie es nicht kann — leer, wenn sie arbeitet. Ohne diesen "
-            "Grund bliebe nur ein `false`, und der Betreiber müsste raten."
+            "Warum sie es nicht kann, als Kennung mit Werten; `null`, wenn sie "
+            "arbeitet. `source_not_ready` trägt in `params.message` den Satz, "
+            "den die Quelle für den Betreiber schreibt. Der Text einer Ausnahme "
+            "steht nur im Protokoll."
         ),
     )
     cost: str = Field(description="free | metered | paid — Anzeige, keine Sortierung")
@@ -944,9 +946,9 @@ class AnalyzeStage(BaseModel):
     source: str = Field(description="Name der Quelle aus `sources.yaml`")
     seconds: float
     status: str = Field(description="ok | empty | error | skipped")
-    #: Was die Kette gemeldet hat, oder das aufgelöste Symbol. **Freitext**,
-    #: möglicherweise in einer Sprache — der Analyzer legt hier nichts Eigenes
-    #: mehr hinein, weiter oben entstehender Text bleibt unangetastet.
+    #: Das aufgelöste Symbol, oder warum die Quelle nicht zuständig ist.
+    #: **Freitext**, möglicherweise in einer Sprache. Der Text eines Fehlers
+    #: steht nur im Protokoll.
     detail: str | None = None
     rows: int | None = Field(default=None, description="Zeilen einer Tagesreihe")
     instrument_type: str | None = Field(

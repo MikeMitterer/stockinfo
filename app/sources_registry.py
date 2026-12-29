@@ -29,6 +29,7 @@ from app.error_text import error_text
 from app.detail_models import DetailDefinition
 from app.details import definitions_for, merge_definitions
 from app.exchange_catalog import prepare_catalog, reset_catalog
+from app.models import ErrorDetail
 from app.plugin_adapters import (
     DailyAdapter,
     FxAdapter,
@@ -215,16 +216,17 @@ BUILTIN_SOURCES: tuple[SourceSpec, ...] = (
 # Antwort der App ändert, während sie läuft. Geladen wird beim Start, einmal.
 _LOADED: dict[str, SourceSpec] = {}
 
-NOT_BUILT = "noch nicht gebaut — die Quelle wurde nicht befragt"
-"""Der Zustand einer Rolle, die noch niemand gebaut hat.
+# Warum eine Quelle nicht arbeitet (`GET /sources`). Die Sätze dazu bildet das
+# Dashboard; der Text einer Ausnahme steht nur im Protokoll.
+REASON_SOURCE_UNKNOWN = "source_unknown"
+REASON_SOURCE_ROLE_UNSUPPORTED = "source_role_unsupported"
+REASON_SOURCE_FIELDS_INVALID = "source_fields_invalid"
+REASON_SOURCE_CONSTRUCTION_FAILED = "source_construction_failed"
 
-Im Normalfall kurzlebig: Der Start operationalisiert alle Rollen einmal. Er
-bleibt für den Fall, dass jemand vor dem Start liest — dann ist „ich weiß es
-nicht" die einzige ehrliche Antwort.
-"""
-
-_LAST_REASON: dict[str, str] = {}
-"""Der zuletzt gemeldete Grund je Quelle — damit `/sources` ihn nennen kann."""
+# Der Zustand einer Rolle, die noch niemand gebaut hat. Im Normalfall
+# kurzlebig: Der Start operationalisiert alle Rollen einmal. Wer vorher liest,
+# bekommt keine Behauptung, sondern diese Auskunft.
+REASON_SOURCE_NOT_BUILT = "source_not_built"
 
 _CHAINS: dict[
     str, tuple[object, list[object], list["ChainEntry"], list[tuple["ChainEntry", object | None]]]
@@ -265,7 +267,6 @@ def register_loaded(specs: tuple[SourceSpec, ...]) -> None:
     # Sie zeigte sonst Ketten aus Quellen, die es nicht mehr gibt — und das
     # wäre wieder die zweite Wahrheit, gegen die es sie gibt.
     _CHAINS.clear()
-    _LAST_REASON.clear()
 
 
 def specs_by_name() -> dict[str, SourceSpec]:
@@ -309,8 +310,8 @@ class ChainEntry:
     role_ok: bool
     configured: bool
     cost: str
-    reason: str = ""
-    """Warum diese Quelle **nicht** arbeitet — leer, wenn sie es tut.
+    reason: ErrorDetail | None = None
+    """Warum diese Quelle **nicht** arbeitet — ``None``, wenn sie es tut.
 
     Ohne ihn nennt `/sources` nur ein `false`, und der Betreiber rät: fehlender
     Schlüssel? falsche Rolle? Konstruktor kaputt? Die Dokumentation versprach
@@ -397,7 +398,11 @@ def describe_chain(
     # zurückhaltende. Deshalb heißt „noch nicht gebaut" hier ausdrücklich das
     # und nicht „arbeitet".
     return [
-        replace(entry, configured=False, reason=entry.reason or NOT_BUILT)
+        replace(
+            entry,
+            configured=False,
+            reason=entry.reason or ErrorDetail(code=REASON_SOURCE_NOT_BUILT),
+        )
         for entry, _ in _evaluate(role, config, None)
     ]
 
@@ -433,7 +438,7 @@ def _evaluate(
         spec = known.get(name)
         role_ok = spec is not None and role in spec.roles
         configured = spec is not None
-        reason = ""
+        reason: ErrorDetail | None = None
         if spec is None:
             # **Der Tippfehler bleibt laut — aber laut heißt Meldung, nicht
             # Prozessende.** Bis Runde 5 warf `build_chain` hier; ein Paket,
@@ -441,12 +446,12 @@ def _evaluate(
             # obwohl eine gesunde Ersatzquelle daneben stand. Die Auskunft, die
             # T-22 zugesagt hat — eigener Name **und** die bekannten daneben —,
             # steht jetzt im Grund und damit in `/sources`.
-            reason = (
-                f"{name!r} ist keine bekannte Quelle — bekannt sind: "
-                f"{', '.join(sorted(known))}"
+            reason = ErrorDetail(
+                code=REASON_SOURCE_UNKNOWN,
+                params={"name": name, "known": ", ".join(sorted(known))},
             )
         elif not role_ok:
-            reason = f"kennt die Rolle '{role}' nicht"
+            reason = ErrorDetail(code=REASON_SOURCE_ROLE_UNSUPPORTED)
 
         if name in exchange_problems:
             configured = False
@@ -454,13 +459,15 @@ def _evaluate(
 
         source = None
         if spec is not None and role_ok and configured and settings is not None:
-            source = _build_one(spec, role, config.config_for(name), settings)
-            if source is None:
+            outcome = _build_one(spec, role, config.config_for(name), settings)
+            if isinstance(outcome, ErrorDetail):
                 # Konstruktion gescheitert oder Selbstauskunft negativ. Beides
                 # heißt für den Betreiber dasselbe: Diese Quelle arbeitet
                 # nicht — und `/sources` sagt es jetzt auch, samt Grund.
                 configured = False
-                reason = _LAST_REASON.get(spec.name, "nicht einsatzbereit")
+                reason = outcome
+            else:
+                source = outcome
 
         result.append(
             (
@@ -560,20 +567,25 @@ DETAIL_SCHEMA_ROLE = "etf_meta"
 """Die Rolle, deren Quellen Felder für den Detailkatalog deklarieren."""
 
 
-def _register_detail_schema(name: str, declaration: object) -> bool:
-    """Validiert Feldzusagen unabhängig von der Betriebsfähigkeit der Quelle."""
+def _register_detail_schema(name: str, declaration: object) -> ErrorDetail | None:
+    """Validiert Feldzusagen unabhängig von der Betriebsfähigkeit der Quelle.
+
+    Returns:
+        Der Grund, wenn die Zusagen ungültig sind.
+    """
     try:
         declared = definitions_for(declaration)
         merge_definitions([*_DETAIL_SCHEMAS.values(), declared])
         _DETAIL_SCHEMAS[name] = declared
-        return True
+        return None
     except Exception as error:  # noqa: BLE001 — fremde Deklarationen dürfen den Start nicht abbrechen
-        _LAST_REASON[name] = str(error)
-        logger.warning("source_fields_invalid", source=name, error=str(error))
-        return False
+        logger.warning(REASON_SOURCE_FIELDS_INVALID, source=name, error=error_text(error))
+        return ErrorDetail(code=REASON_SOURCE_FIELDS_INVALID)
 
 
-def _build_one(spec: SourceSpec, role: str, config: dict, settings: Settings) -> object | None:
+def _build_one(
+    spec: SourceSpec, role: str, config: dict, settings: Settings
+) -> object | ErrorDetail:
     """Baut **eine** Quelle — gekapselt, adaptiert, und mit Diagnose geprüft.
 
     Die Reihenfolge ist der Punkt:
@@ -590,36 +602,32 @@ def _build_one(spec: SourceSpec, role: str, config: dict, settings: Settings) ->
        hat.
 
     Returns:
-        Die einsatzbereite Quelle, oder ``None`` — dann steht der Grund im
-        Protokoll und die Kette geht ohne sie weiter.
+        Die einsatzbereite Quelle, oder der Grund, warum die Kette ohne sie
+        weitergeht.
     """
     # Die Felder werden **vor** dem Bau angemeldet: Die Zusagen gelten auch
     # dann, wenn der Konstruktor gleich scheitert.
-    if (
-        role == DETAIL_SCHEMA_ROLE
-        and spec.declaration is not None
-        and not _register_detail_schema(spec.name, spec.declaration)
-    ):
-        return None
+    if role == DETAIL_SCHEMA_ROLE and spec.declaration is not None:
+        problem = _register_detail_schema(spec.name, spec.declaration)
+        if problem is not None:
+            return problem
     try:
         source = spec.build(role, config, settings)
     except Exception as error:  # noqa: BLE001 — fremder Code, jeder Fehler zählt
-        _LAST_REASON[spec.name] = f"Konstruktor: {error_text(error)}"
         logger.warning(
-            "source_construction_failed",
+            REASON_SOURCE_CONSTRUCTION_FAILED,
             source=spec.name,
             role=role,
             error=error_text(error),
         )
-        return None
+        return ErrorDetail(code=REASON_SOURCE_CONSTRUCTION_FAILED)
 
     problem = configuration_problem_of(source)
-    if problem:
-        _LAST_REASON[spec.name] = problem
-        logger.warning("source_not_operational", source=spec.name, reason=problem)
-        return None
-
-    _LAST_REASON.pop(spec.name, None)
+    if problem is not None:
+        logger.warning(
+            "source_not_operational", source=spec.name, reason=problem.code, **problem.params
+        )
+        return problem
 
     if spec.loaded:
         source = GuardedSource(source)
@@ -640,7 +648,7 @@ def _with_live_reason(entry: "ChainEntry", source: object | None) -> "ChainEntry
     if source is None or not entry.known or not entry.role_ok:
         return entry
     problem = configuration_problem_of(source)
-    if not problem:
+    if problem is None:
         return entry
     return replace(entry, configured=False, reason=problem)
 

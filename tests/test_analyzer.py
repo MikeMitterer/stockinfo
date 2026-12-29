@@ -310,7 +310,7 @@ def test_ein_fehler_beendet_die_uebrigen_rollen_nicht() -> None:
     stages = _stages(analyzer.analyze(isin="IE00B4L5Y983"))
 
     assert stages[("quotes", "online")].status == "error"
-    assert stages[("quotes", "online")].detail == "RuntimeError"
+    assert stages[("quotes", "online")].detail is None
     assert stages[("daily", "yaml-file")].status == "ok", "die Analyse brach ab"
 
 
@@ -357,15 +357,9 @@ def test_ein_nicht_gefundenes_papier_liefert_ein_teilergebnis() -> None:
         pytest.param(
             Unavailable(error="openfigi: 503"),
             "error",
-            "openfigi: 503",
             None,
-            id="Ausfall-ist-ein-Fehler-und-nennt-seinen-Grund",
-        ),
-        # Ohne Text der Quelle bleibt `detail` leer: `status` sagt bereits, dass
-        # nicht nachgesehen werden konnte, und ein Satz des Hosts stünde in der
-        # englischen Oberfläche deutsch da.
-        pytest.param(
-            Unavailable(), "error", None, None, id="Ausfall-ohne-Text-nennt-keinen"
+            None,
+            id="Ausfall-ist-ein-Fehler-und-sein-Text-bleibt-im-Protokoll",
         ),
         pytest.param(
             Unsupported(instrument_type="index"),
@@ -452,7 +446,7 @@ def test_eine_werfende_tagesquelle_haelt_die_kaskade_nicht_an() -> None:
     stages = _stages(analyzer.analyze(isin="IE00B4L5Y983"))
 
     assert stages[("daily", "online")].status == "error"
-    assert stages[("daily", "online")].detail == "RuntimeError"
+    assert stages[("daily", "online")].detail is None
     assert second.calls == 1, "die zweite Quelle wurde nach dem Fehler nicht gefragt"
     assert stages[("daily", "yaml-file")].status == "ok"
     assert stages[("daily", "yaml-file")].rows == 3

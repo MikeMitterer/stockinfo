@@ -66,6 +66,7 @@ from app.detail_models import DetailDefinition, DetailInput
 from app.details import CANONICAL, definitions_for, validate_input
 from app.error_text import error_text
 from app.exchanges import EXCHANGES, exchange_name, pair_symbol, provider_alias
+from app.models import ErrorDetail
 from app.providers.base import (
     INSTRUMENT_TYPES,
     EtfDetails,
@@ -77,6 +78,12 @@ from app.providers.base import (
 )
 
 logger = structlog.get_logger()
+
+# Die Quelle sagt selbst, was ihr fehlt; der Satz steht in `params.message`.
+REASON_SOURCE_NOT_READY = "source_not_ready"
+# Schon die Frage danach ist gescheitert.
+REASON_SOURCE_CHECK_FAILED = "source_check_failed"
+
 
 class _Adapter:
     """Was alle Adapter teilen: die gekapselte Quelle und ihr Lebenszyklus.
@@ -283,21 +290,31 @@ def supported_kinds(source: object) -> frozenset[str]:
     return getattr(unwrap(source), "SUPPORTED_KINDS", Source.SUPPORTED_KINDS)
 
 
-def configuration_problem_of(source: object) -> str:
-    """Was die Quelle **jetzt** über ihre Arbeitsfähigkeit sagt — leer heißt arbeitsfähig.
+def configuration_problem_of(source: object) -> ErrorDetail | None:
+    """Was die Quelle **jetzt** an ihrer Arbeit hindert — ``None`` heißt arbeitsfähig.
 
     Gefragt wird die Quelle unter Adapter und Kapsel: Die Auskunft gehört ihr,
     nicht der Übersetzungsschicht darüber. Auch das Fragen ist gekapselt: Eine
     Diagnose, die wirft, ist selbst ein Grund, die Quelle nicht zu nehmen —
     aber kein Grund, die App zu beenden.
+
+    Den Satz der Quelle gibt `/sources` weiter: Sie schreibt ihn für den
+    Betreiber. Der Text einer Ausnahme steht nur im Protokoll.
     """
-    ask = getattr(unwrap(source), "configuration_problem", None)
+    asked = unwrap(source)
+    ask = getattr(asked, "configuration_problem", None)
     if not callable(ask):
-        return ""
+        return None
     try:
-        return str(ask() or "")
+        message = str(ask() or "")
     except Exception as error:  # noqa: BLE001 — fremder Code, jeder Fehler zählt
-        return f"configuration_problem() wirft: {error_text(error)}"
+        logger.warning(
+            "source_check_raised",
+            source=getattr(asked, "name", type(asked).__name__),
+            error=error_text(error),
+        )
+        return ErrorDetail(code=REASON_SOURCE_CHECK_FAILED)
+    return ErrorDetail(code=REASON_SOURCE_NOT_READY, params={"message": message}) if message else None
 
 
 class QuoteAdapter(_Adapter):
@@ -333,8 +350,8 @@ class QuoteAdapter(_Adapter):
         Dann lässt sich nicht sagen, ob sie dieses Papier bedient hätte — ihre
         Auskunft hängt an dem, was gerade nicht lesbar ist.
         """
-        # Eine Diagnose, die wirft, liefert ihren Fehler als Text — also auch „gestört".
-        return bool(configuration_problem_of(self._source))
+        # Eine Diagnose, die wirft, zählt ebenfalls als „gestört".
+        return configuration_problem_of(self._source) is not None
 
     def cacheable_for(self, instrument: ResolvedInstrument) -> bool:
         """Darf eine Antwort zu diesem Papier zwischengespeichert werden?

@@ -182,7 +182,8 @@ export interface SourceEntry {
   role: string
   position: number
   configured: boolean
-  reason: string
+  /** Warum sie nicht arbeitet; den Satz bildet `errorDetailText`. */
+  reason: ErrorDetail | null
   cost: string
 }
 
@@ -311,7 +312,7 @@ export interface AnalyzeStage {
   source: string
   seconds: number
   status: string
-  /** Was die Kette gemeldet hat — Freitext, unübersetzt. */
+  /** Symbol oder warum die Quelle nicht zuständig ist — Freitext, unübersetzt. */
   detail: string | null
   /** Zeilen einer Tagesreihe; den Satz baut die Oberfläche. */
   rows: number | null

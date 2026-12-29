@@ -254,6 +254,10 @@ class GuardedSource:
                 return answer
             if isinstance(answer, Unavailable):
                 self._breaker.record_failure()
+                # Die API nennt diesen Text nicht; hier bleibt er auffindbar.
+                logger.warning(
+                    "source_unavailable", source=source_name, method=name, error=answer.error
+                )
             else:
                 self._breaker.record_success()
             return answer

@@ -6,7 +6,11 @@ import pytest
 from stockinfo_plugin import DailyCloseSource, ExchangeSpec, MicCoverage, QuoteSource
 
 from app.config import get_settings
-from app.exchange_catalog import catalog_annotations, prepare_catalog
+from app.exchange_catalog import (
+    REASON_EXCHANGE_CONFLICT,
+    catalog_annotations,
+    prepare_catalog,
+)
 from app.exchanges import EXCHANGES, identity_from_input
 from app.plugin_loader import spec_from_class
 from app.sources_config import ROLES, SourcesConfig
@@ -59,7 +63,7 @@ def test_widerspruch_verwirft_beide_quellen_unabhaengig_von_der_reihenfolge(reve
     config = configure(*reversed(sources) if reverse else sources)
     assert "XBUD" not in EXCHANGES
     assert all(
-        not entry.usable and "Conflicting" in entry.reason
+        not entry.usable and entry.reason.code == REASON_EXCHANGE_CONFLICT
         for entry in describe_chain("quotes", config)
     )
 
