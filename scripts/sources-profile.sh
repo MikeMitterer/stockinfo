@@ -84,8 +84,30 @@ else
     }
 fi
 
+# Meldet einen Abbruch: ✗ mit dem Grund, zuletzt der nächste Befehl.
+#
+# Pfade im Befehl gehören durch `quoted`, damit er kopierbar bleibt.
+#
+# Params:
+#   $1 - Grund
+#   $2 - Was der Befehl tut, z.B. "Schreibrechte prüfen"
+#   $3 - Nächster Befehl
+#   $4 - Meldung des gescheiterten Werkzeugs (optional)
+printFailure() {
+    printf '  %b✗%b %s\n' "${RED}" "${NC}" "$1" >&2
+    [[ -z "${4:-}" ]] || printf '      %s\n' "$4" >&2
+    printf '      %s: %b%s%b\n' "$2" "${GREEN}" "$3" "${NC}" >&2
+}
+
+quoted() {
+    printf '%q' "$1"
+}
+
 readonly APPNAME="${0##*/}"
-PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)" || exit 1
+PROJECT_ROOT="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)" || {
+    printFailure "Das Projektverzeichnis über $0 ist nicht lesbar" "Ansehen" "ls -ld $(quoted "$(dirname "$0")")"
+    exit 1
+}
 readonly PROJECT_ROOT
 
 # Wo die App im **Entwicklungsstand** ihre Quellen sucht: neben der Datenbank.
@@ -177,6 +199,43 @@ configFile() {
     echo "$(configDir)/sources.yaml"
 }
 
+# Der eigene Aufruf für dasselbe Ziel, zum Kopieren in einer Fehlermeldung.
+#
+# Params:
+#   $1 - Aktion: online, yaml oder show
+ownCommand() {
+    local _COMMAND
+    _COMMAND="$(quoted "$0") --$1"
+    [[ "${TARGET}" != "docker" ]] || _COMMAND+=" --target docker"
+    [[ -z "${DATA_DIR}" ]] || _COMMAND+=" --data-dir $(quoted "${DATA_DIR}")"
+    [[ -z "${VOLUME_OPTION}" ]] || _COMMAND+=" --volume $(quoted "${DOCKER_VOLUME}")"
+    echo "${_COMMAND}"
+}
+
+# Derselbe Wechsel mit einer umbenannten Kopie der eigenen Fachdatei.
+renamedAssetsCommand() {
+    local -r _COPY="$(dirname "${ASSETS_FILE}")/neu-$(basename "${ASSETS_FILE}")"
+    echo "cp $(quoted "${ASSETS_FILE}") $(quoted "${_COPY}") && $(ownCommand "${ACTION}") --assets $(quoted "${_COPY}")"
+}
+
+# Meldet einen gescheiterten Docker-Aufruf; der Befehl richtet sich nach der Ursache.
+#
+# Params:
+#   $1 - Grund
+#   $2 - Fehlerausgabe von Docker oder des Volume-Helfers
+printDockerFailure() {
+    case "$2" in
+        *asset_collision*)
+            printFailure "$1: Dort liegt schon eine andere Datei namens $(basename "${ASSETS_FILE}")" \
+                "Unter anderem Namen übernehmen" "$(renamedAssetsCommand)" ;;
+        *[Nn]"o such image"*)
+            printFailure "$1: Das Image ${DOCKER_IMAGE} fehlt auf diesem Rechner" \
+                "Holen" "docker pull $(quoted "${DOCKER_IMAGE}")" ;;
+        *)
+            printFailure "$1" "Prüfen, ob Docker läuft" "docker info" "$2" ;;
+    esac
+}
+
 showInfo() {
     echo
     logFileStatus "Projekt-Root: " "${PROJECT_ROOT}"
@@ -211,9 +270,18 @@ showInfo() {
 backupConfig() {
     local -r _FILE="$(configFile)"
     [[ -f "${_FILE}" ]] || return 0
-    local _BACKUP
-    _BACKUP="$(mktemp "${_FILE}.bak.XXXXXX")" || return 1
-    cp "${_FILE}" "${_BACKUP}" || return 1
+    local _BACKUP _ERROR
+    if ! _BACKUP="$(mktemp "${_FILE}.bak.XXXXXX" 2>&1)"; then
+        printFailure "Nicht umgeschaltet: sources.yaml ließ sich nicht sichern" \
+            "Schreibrechte prüfen" "ls -ld $(quoted "$(configDir)")" "${_BACKUP}"
+        return 1
+    fi
+    if ! _ERROR="$(cp "${_FILE}" "${_BACKUP}" 2>&1)"; then
+        rm -f "${_BACKUP}"
+        printFailure "Nicht umgeschaltet: sources.yaml ließ sich nicht sichern" \
+            "Rechte und Größe ansehen" "ls -l $(quoted "${_FILE}")" "${_ERROR}"
+        return 1
+    fi
     echo -e "  ${BLUE}ℹ${NC} bisherige Fassung gesichert → ${_BACKUP}"
     return 0
 }
@@ -234,7 +302,12 @@ seedDefaultAssets() {
     [[ "${ASSETS_IS_DEFAULT}" == true ]] || return 0
     [[ -f "${ASSETS_FILE}" ]] && return 0
 
-    cp "${SAMPLE_ASSETS}" "${ASSETS_FILE}" || return 1
+    local _ERROR
+    if ! _ERROR="$(cp "${SAMPLE_ASSETS}" "${ASSETS_FILE}" 2>&1)"; then
+        printFailure "Nicht umgeschaltet: Fachdaten konnten nicht angelegt werden: ${ASSETS_FILE}" \
+            "Rechte prüfen" "ls -ld $(quoted "${SAMPLE_ASSETS}") $(quoted "$(configDir)")" "${_ERROR}"
+        return 1
+    fi
     echo -e "  ${BLUE}ℹ${NC} Fachdaten angelegt aus ${BLUE}$(basename "${SAMPLE_ASSETS}")${NC} → ${ASSETS_FILE}"
     echo -e "      Ab jetzt deine Datei — sie wird nicht mehr überschrieben."
     return 0
@@ -247,14 +320,18 @@ seedDefaultAssets() {
 #   0 und den Dateinamen auf stdout, 1 bei Kopierfehler oder Kollision
 placeAssets() {
     local -r _TARGET_FILE="$(configDir)/$(basename "${ASSETS_FILE}")"
+    local _ERROR
     if [[ "${ASSETS_FILE}" != "${_TARGET_FILE}" ]]; then
         if [[ -e "${_TARGET_FILE}" ]]; then
             cmp -s "${ASSETS_FILE}" "${_TARGET_FILE}" || {
-                echo "Vorhandene Fachdatei wird nicht überschrieben: ${_TARGET_FILE}" >&2
+                printFailure "Nicht umgeschaltet: ${_TARGET_FILE} hat anderen Inhalt und wird nicht überschrieben" \
+                    "Unter anderem Namen übernehmen" "$(renamedAssetsCommand)"
                 return 1
             }
-        else
-            cp "${ASSETS_FILE}" "${_TARGET_FILE}" || return 1
+        elif ! _ERROR="$(cp "${ASSETS_FILE}" "${_TARGET_FILE}" 2>&1)"; then
+            printFailure "Nicht umgeschaltet: Fachdaten ließen sich nicht nach $(configDir) kopieren" \
+                "Rechte prüfen" "ls -ld $(quoted "${ASSETS_FILE}") $(quoted "$(configDir)")" "${_ERROR}"
+            return 1
         fi
     fi
     basename "${ASSETS_FILE}"
@@ -266,6 +343,9 @@ placeAssets() {
 #
 # Params:
 #   $1 - Pfad zu den Fachdaten, wie ihn die App sieht
+#
+# Returns:
+#   0 wenn geschrieben, 1 sonst; den Abbruch meldet der Aufrufer
 writeProfile() {
     local -r _ASSETS_PATH="$1"
     local _QUOTED_PATH _TEMP_FILE
@@ -277,12 +357,11 @@ writeProfile() {
             /^    path:/ { print "    path: " sprintf("%c", 39) ENVIRON["STOCKINFO_ASSET_PATH"] sprintf("%c", 39); next }
             { print }
         ' "${SAMPLE_SOURCES}"
-    } > "${_TEMP_FILE}"; then
-        mv "${_TEMP_FILE}" "$(configFile)"
-    else
-        unlink "${_TEMP_FILE}"
-        return 1
+    } > "${_TEMP_FILE}" && mv "${_TEMP_FILE}" "$(configFile)"; then
+        return 0
     fi
+    rm -f "${_TEMP_FILE}"
+    return 1
 }
 
 # Prüft, ob geschrieben werden kann. Meldet die Ursache, nicht nur ein Nein.
@@ -291,26 +370,33 @@ writeProfile() {
 #   0 wenn Verzeichnis und Fachdaten da sind, 1 sonst
 requireWritableTarget() {
     if [[ ! -d "$(configDir)" ]]; then
-        echo -e "\n  ${RED}✗${NC} ${BLUE}$(configDir)${NC} gibt es nicht." >&2
         if [[ "${TARGET}" == "docker" ]]; then
-            echo -e "      Das ist der Host-Pfad, der auf ${YELLOW}${CONTAINER_DATA_DIR}${NC} gemappt ist." >&2
-            echo -e "      Anderer Pfad: ${GREEN}${APPNAME} --target docker --data-dir <pfad>${NC}\n" >&2
+            printFailure "$(configDir) gibt es nicht; dieser Host-Pfad wird auf ${CONTAINER_DATA_DIR} gemappt" \
+                "Pfad des Containers ansehen" "docker inspect --format '{{json .Mounts}}' $(quoted "${CONTAINER_NAME}")"
+        elif [[ -n "${DATA_DIR}" ]]; then
+            printFailure "$(configDir) gibt es nicht" "Anlegen" "mkdir -p $(quoted "$(configDir)")"
         else
-            echo -e "      Die Kette gehört neben die Datenbank — erst ${GREEN}make dev-up${NC}, dann umschalten.\n" >&2
+            printFailure "$(configDir) gibt es nicht; dort liegt nach dem ersten Start auch die Datenbank" \
+                "Erst starten, dann umschalten" "make dev-up"
         fi
         return 1
     fi
-    seedDefaultAssets || {
-        echo -e "\n  ${RED}✗${NC} Fachdaten konnten nicht angelegt werden: ${BLUE}${ASSETS_FILE}${NC}" >&2
-        echo -e "      Schreibrechte prüfen: ${GREEN}ls -ld $(configDir)${NC}\n" >&2
-        return 1
-    }
+    seedDefaultAssets && requireAssetsFile
+}
+
+# Prüft, ob die Fachdaten da sind; ohne sie antwortet `yaml-file` auf nichts.
+# Hießen sie wie die Konfiguration, überschriebe der Wechsel sie sofort wieder.
+requireAssetsFile() {
     if [[ ! -f "${ASSETS_FILE}" ]]; then
-        echo -e "\n  ${RED}✗${NC} Fachdaten fehlen: ${BLUE}${ASSETS_FILE}${NC}" >&2
-        echo -e "      Ohne sie antwortet ${YELLOW}yaml-file${NC} auf nichts.\n" >&2
+        printFailure "Nicht umgeschaltet: Fachdaten fehlen: ${ASSETS_FILE}" \
+            "Mit der mitgelieferten Vorlage umschalten" "$(ownCommand "${ACTION}")"
         return 1
     fi
-    return 0
+    if [[ "$(basename "${ASSETS_FILE}")" == "sources.yaml" ]]; then
+        printFailure "Nicht umgeschaltet: sources.yaml ist der Name der Konfiguration, nicht der Fachdaten" \
+            "Unter anderem Namen übernehmen" "$(renamedAssetsCommand)"
+        return 1
+    fi
 }
 
 # Nennt den Neustart, der das Umschalten wirksam macht — je Ziel einen anderen.
@@ -340,19 +426,15 @@ switchTo() {
     fi
     requireWritableTarget || return 1
 
-    local _ASSETS_PATH
-    _ASSETS_PATH="$(placeAssets)" || {
-        echo -e "  ${RED}✗${NC} Fachdaten konnten nicht nach ${BLUE}$(configDir)${NC} kopiert werden" >&2
-        echo -e "      Ansehen, was dort liegt und wer schreiben darf: ${GREEN}ls -l $(configDir)${NC}" >&2
-        return 1
-    }
+    local _ASSETS_PATH _ERROR
+    _ASSETS_PATH="$(placeAssets)" || return 1
 
     backupConfig || return 1
-    writeProfile "${_ASSETS_PATH}" || {
-        echo -e "  ${RED}✗${NC} Schreiben fehlgeschlagen: ${BLUE}$(configFile)${NC}" >&2
-        echo -e "      Schreibrechte prüfen: ${GREEN}ls -ld $(configDir)${NC}" >&2
+    if ! _ERROR="$(writeProfile "${_ASSETS_PATH}" 2>&1)"; then
+        printFailure "Nicht umgeschaltet: Schreiben fehlgeschlagen: $(configFile)" \
+            "Schreibrechte prüfen" "ls -ld $(quoted "$(configDir)")" "${_ERROR}"
         return 1
-    }
+    fi
 
     echo
     echo -e "  ${GREEN}✓${NC} Profil ${YELLOW}${_PROFILE}${NC} geschrieben → ${BLUE}$(configFile)${NC}"
@@ -368,55 +450,51 @@ switchTo() {
 # Zugriff auf Docker-Desktops interne Volume-Pfade.
 switchNamedVolume() {
     local -r _PROFILE="$1"
-    local _STAGING_DIR _ASSET_NAME _ASSET_KIND _ORIGINAL_DIR
-    _STAGING_DIR="$(mktemp -d "${TMPDIR:-/tmp}/stockinfo-profile.XXXXXX")" || return 1
-    _ASSET_KIND="custom"
+    local _STAGING_DIR _ASSET_NAME _ASSET_KIND _ASSET_SOURCE _ERROR
     if [[ "${ASSETS_IS_DEFAULT}" == true ]]; then
         _ASSET_NAME="${ASSETS_NAME}"
         _ASSET_KIND="default"
-        if ! cp "${SAMPLE_ASSETS}" "${_STAGING_DIR}/${_ASSET_NAME}"; then
-            rm -f "${_STAGING_DIR}/${_ASSET_NAME}"
-            rmdir "${_STAGING_DIR}"
-            return 1
-        fi
+        _ASSET_SOURCE="${SAMPLE_ASSETS}"
     else
+        requireAssetsFile || return 1
         _ASSET_NAME="$(basename "${ASSETS_FILE}")"
-        if [[ ! -f "${ASSETS_FILE}" ]]; then
-            echo "Fachdaten fehlen: ${ASSETS_FILE}" >&2
-            rmdir "${_STAGING_DIR}"
-            return 1
-        fi
-        if ! cp "${ASSETS_FILE}" "${_STAGING_DIR}/${_ASSET_NAME}"; then
-            rm -f "${_STAGING_DIR}/${_ASSET_NAME}"
-            rmdir "${_STAGING_DIR}"
-            return 1
-        fi
+        _ASSET_KIND="custom"
+        _ASSET_SOURCE="${ASSETS_FILE}"
     fi
 
-    _ORIGINAL_DIR="${DOCKER_DATA_DIR}"
-    DOCKER_DATA_DIR="${_STAGING_DIR}"
-    if ! writeProfile "${_ASSET_NAME}"; then
-        DOCKER_DATA_DIR="${_ORIGINAL_DIR}"
-        echo "Quellenprofil konnte nicht vorbereitet werden" >&2
-        rm -f "${_STAGING_DIR}/${_ASSET_NAME}"
-        rmdir "${_STAGING_DIR}"
+    if ! _STAGING_DIR="$(mktemp -d "${TMPDIR:-/tmp}/stockinfo-profile.XXXXXX" 2>&1)"; then
+        printFailure "Nicht umgeschaltet: kein temporäres Verzeichnis" \
+            "Schreibrechte prüfen" "ls -ld $(quoted "${TMPDIR:-/tmp}")" "${_STAGING_DIR}"
         return 1
     fi
-    DOCKER_DATA_DIR="${_ORIGINAL_DIR}"
+    # Die Subshell begrenzt das vorübergehende Datenverzeichnis auf diesen Schritt.
+    if ! _ERROR="$( {
+        cp "${_ASSET_SOURCE}" "${_STAGING_DIR}/${_ASSET_NAME}" \
+            && DOCKER_DATA_DIR="${_STAGING_DIR}" && writeProfile "${_ASSET_NAME}"
+    } 2>&1)"; then
+        rm -f "${_STAGING_DIR}/${_ASSET_NAME}"
+        rmdir "${_STAGING_DIR}"
+        printFailure "Nicht umgeschaltet: Quellenprofil konnte nicht vorbereitet werden" \
+            "Rechte prüfen" "ls -ld $(quoted "${_ASSET_SOURCE}") $(quoted "${SAMPLE_SOURCES}")" "${_ERROR}"
+        return 1
+    fi
 
+    # Nur die Fehlerausgabe wird aufgefangen; was der Helfer meldet, bleibt sichtbar.
     local _RESULT=0
-    docker run --rm --pull=never \
+    { _ERROR="$(docker run --rm --pull=never \
         --mount "type=volume,src=${DOCKER_VOLUME},dst=${CONTAINER_DATA_DIR}" \
         --mount "type=bind,src=${_STAGING_DIR},dst=/input,readonly" \
         --mount "type=bind,src=${PROJECT_ROOT}/scripts/sources-profile-volume.py,dst=/profile-volume.py,readonly" \
         --entrypoint python "${DOCKER_IMAGE}" \
-        /profile-volume.py install /input "${CONTAINER_DATA_DIR}" "${_ASSET_NAME}" "${_ASSET_KIND}" || _RESULT=$?
+        /profile-volume.py install /input "${CONTAINER_DATA_DIR}" "${_ASSET_NAME}" "${_ASSET_KIND}" \
+        2>&1 >&3)" || _RESULT=$?; } 3>&1
     rm -f "${_STAGING_DIR}/sources.yaml" "${_STAGING_DIR}/${_ASSET_NAME}"
     rmdir "${_STAGING_DIR}"
     if [[ ${_RESULT} -ne 0 ]]; then
-        echo "Quellenprofil im Docker-Volume ${DOCKER_VOLUME} nicht geändert" >&2
+        printDockerFailure "Quellenprofil im Docker-Volume ${DOCKER_VOLUME} nicht geändert" "${_ERROR}"
         return "${_RESULT}"
     fi
+    [[ -z "${_ERROR}" ]] || printf '%s\n' "${_ERROR}" >&2
 
     echo
     echo -e "  ${GREEN}✓${NC} Profil ${YELLOW}${_PROFILE}${NC} geschrieben → ${BLUE}${DOCKER_VOLUME}:${CONTAINER_DATA_DIR}/sources.yaml${NC}"
@@ -508,37 +586,34 @@ showProfile() {
 showNamedVolumeFile() {
     local _INSPECT_ERROR
     if ! _INSPECT_ERROR="$(docker volume inspect "${DOCKER_VOLUME}" 2>&1)"; then
-        if [[ "${_INSPECT_ERROR}" == *"No such volume"* ]]; then
+        # Docker schreibt die Meldung je nach Fassung groß oder klein.
+        if [[ "${_INSPECT_ERROR}" == *[Nn]"o such volume"* ]]; then
             echo -e "      Datei:  ${YELLOW}kein Docker-Volume ${DOCKER_VOLUME} vorhanden${NC}"
             return 0
         fi
-        echo "Docker-Volume ${DOCKER_VOLUME} konnte nicht geprüft werden: ${_INSPECT_ERROR}" >&2
+        printDockerFailure "Docker-Volume ${DOCKER_VOLUME} konnte nicht geprüft werden" "${_INSPECT_ERROR}"
         return 1
     fi
-    local _TEMP_FILE _ERROR_FILE _RESULT
-    _TEMP_FILE="$(mktemp "${TMPDIR:-/tmp}/stockinfo-sources-show.XXXXXX")" || return 1
-    _ERROR_FILE="$(mktemp "${TMPDIR:-/tmp}/stockinfo-sources-error.XXXXXX")" || {
-        rm -f "${_TEMP_FILE}"
+    local _TEMP_FILE _ERROR _RESULT=0
+    if ! _TEMP_FILE="$(mktemp "${TMPDIR:-/tmp}/stockinfo-sources-show.XXXXXX" 2>&1)"; then
+        printFailure "Quellenprofil nicht gelesen: keine temporäre Datei" \
+            "Schreibrechte prüfen" "ls -ld $(quoted "${TMPDIR:-/tmp}")" "${_TEMP_FILE}"
         return 1
-    }
-    _RESULT=0
-    if docker run --rm --pull=never \
+    fi
+    _ERROR="$(docker run --rm --pull=never \
         --mount "type=volume,src=${DOCKER_VOLUME},dst=${CONTAINER_DATA_DIR},readonly" \
         --mount "type=bind,src=${PROJECT_ROOT}/scripts/sources-profile-volume.py,dst=/profile-volume.py,readonly" \
         --entrypoint python "${DOCKER_IMAGE}" \
-        /profile-volume.py read "${CONTAINER_DATA_DIR}" > "${_TEMP_FILE}" 2> "${_ERROR_FILE}"; then
+        /profile-volume.py read "${CONTAINER_DATA_DIR}" 2>&1 > "${_TEMP_FILE}")" || _RESULT=$?
+    if [[ ${_RESULT} -eq 0 ]]; then
         showFileProfile "${_TEMP_FILE}" "${DOCKER_VOLUME}:${CONTAINER_DATA_DIR}/sources.yaml"
+    elif [[ ${_RESULT} -eq 3 && "${_ERROR}" == config_missing ]]; then
+        echo -e "      Datei:  ${YELLOW}keine — die App läuft mit ihren Vorgaben${NC}"
+        _RESULT=0
     else
-        _RESULT=$?
-        if [[ ${_RESULT} -eq 3 && "$(cat "${_ERROR_FILE}")" == config_missing ]]; then
-            echo -e "      Datei:  ${YELLOW}keine — die App läuft mit ihren Vorgaben${NC}"
-            _RESULT=0
-        else
-            cat "${_ERROR_FILE}" >&2
-            echo -e "      Datei:  ${RED}Docker-Volume ${DOCKER_VOLUME} konnte nicht gelesen werden${NC}" >&2
-        fi
+        printDockerFailure "Docker-Volume ${DOCKER_VOLUME} konnte nicht gelesen werden" "${_ERROR}"
     fi
-    rm -f "${_TEMP_FILE}" "${_ERROR_FILE}"
+    rm -f "${_TEMP_FILE}"
     return "${_RESULT}"
 }
 
@@ -564,6 +639,18 @@ if [[ $# -eq 0 ]]; then
     exit 0
 fi
 
+# Bricht wegen eines falschen Aufrufs ab.
+#
+# Params:
+#   $1 - Grund
+#   $2 - Richtiger Aufruf ohne den Skriptnamen (Vorgabe: --help)
+exitOnUsage() {
+    local _HINT="Zum Beispiel"
+    [[ -n "${2:-}" ]] || _HINT="Optionen ansehen"
+    printFailure "$1" "${_HINT}" "$(quoted "$0") ${2:---help}"
+    exit 1
+}
+
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -o|--online) ACTION="online" ;;
@@ -573,49 +660,43 @@ while [[ $# -gt 0 ]]; do
         -h|--help)   usage; exit 0   ;;
         -t|--target)
             shift
-            [[ $# -gt 0 ]] || { echo -e "${RED}--target braucht local oder docker${NC}" >&2; exit 1; }
+            [[ $# -gt 0 ]] || exitOnUsage "--target braucht local oder docker" "--show --target docker"
             case "$1" in
                 local|docker) TARGET="$1" ;;
-                *) echo -e "${RED}Unbekanntes Ziel '$1' — erlaubt: local, docker${NC}" >&2; exit 1 ;;
+                *) exitOnUsage "Unbekanntes Ziel '$1', erlaubt sind local und docker" "--show --target docker" ;;
             esac
             ;;
         -a|--assets)
             shift
-            [[ $# -gt 0 ]] || { echo -e "${RED}--assets braucht eine Datei${NC}" >&2; exit 1; }
+            [[ $# -gt 0 ]] || exitOnUsage "--assets braucht eine Datei" "--yaml --assets examples/assets-standalone.yaml"
             ASSETS_FILE="$(absolutePath "$1")"
             ;;
         -d|--data-dir)
             shift
-            [[ $# -gt 0 ]] || { echo -e "${RED}--data-dir braucht ein Verzeichnis${NC}" >&2; exit 1; }
+            [[ $# -gt 0 ]] || exitOnUsage "--data-dir braucht ein Verzeichnis" "--show --target docker --data-dir ${DEFAULT_DOCKER_DATA_DIR}"
             DATA_DIR="$1"
             ;;
         -v|--volume)
             shift
-            [[ $# -gt 0 ]] || { echo -e "${RED}--volume braucht einen Namen${NC}" >&2; exit 1; }
+            [[ $# -gt 0 ]] || exitOnUsage "--volume braucht einen Namen" "--show --target docker --volume ${DEFAULT_DOCKER_VOLUME}"
             DOCKER_VOLUME="$1"
             VOLUME_OPTION="true"
             ;;
-        *)
-            echo -e "${RED}Unbekannte Option: $1${NC}" >&2
-            usage
-            exit 1
-            ;;
+        *) exitOnUsage "Unbekannte Option: $1" ;;
     esac
     shift
 done
 
 if [[ -n "${VOLUME_OPTION}" ]]; then
     if [[ "${TARGET}" != "docker" || -n "${DATA_DIR}" ]]; then
-        echo -e "  ${RED}✗${NC} --volume gilt nur für Docker ohne --data-dir" >&2
-        echo -e "      Zum Beispiel: ${GREEN}${APPNAME} --show --target docker --volume ${DOCKER_VOLUME}${NC}" >&2
-        exit 1
+        exitOnUsage "--volume gilt nur für Docker ohne --data-dir" "--show --target docker --volume $(quoted "${DOCKER_VOLUME}")"
     fi
 fi
 if [[ ! "${DOCKER_VOLUME}" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]]; then
-    echo -e "  ${RED}✗${NC} Ungültiger Docker-Volume-Name: ${DOCKER_VOLUME}" >&2
-    echo -e "      Erlaubt sind Buchstaben, Ziffern, _ . - — etwa: ${GREEN}${APPNAME} --show --target docker --volume stockinfo-data${NC}" >&2
-    exit 1
+    exitOnUsage "Ungültiger Docker-Volume-Name: ${DOCKER_VOLUME} (erlaubt: Buchstaben, Ziffern, _ . -)" \
+        "--show --target docker --volume ${DEFAULT_DOCKER_VOLUME}"
 fi
+[[ -n "${ACTION}" ]] || exitOnUsage "Es fehlt, was geschehen soll: --online, --yaml, --show oder --info"
 
 # **Die Vorgabe steht erst hier fest.** Sie liegt im Datenverzeichnis, und
 # welches das ist, entscheidet `--target` — das oben noch nicht geparst war.
@@ -659,5 +740,4 @@ case "${ACTION}" in
     online|yaml) switchTo "${ACTION}" || exit 1 ;;
     show)        showProfile ;;
     info)        showInfo ;;
-    *)           usage ;;
 esac
