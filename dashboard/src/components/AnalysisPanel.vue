@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NInput, NSelect } from 'naive-ui'
+import { NAlert, NButton, NInput, NSelect } from 'naive-ui'
 
 import { isIsin } from '../api/paths'
+import { errorDetailText } from '../api/reason'
 import { useAnalysis } from '../composables/useAnalysis'
+import { useSources } from '../composables/useSources'
 import { refOf } from '../types'
 import type { AnalyzeStage, InstrumentRef, InstrumentSummary } from '../types'
 import { instrumentTypeLabel } from '../utils/instrumentTypes'
@@ -14,6 +16,9 @@ const props = defineProps<{ instruments: InstrumentSummary[] }>()
 
 const { t, n } = useI18n()
 const { result, loading, error, analyze } = useAnalysis()
+const { sources, load: loadSources } = useSources()
+// Beim Öffnen der Seite, nicht nur beim Start: Eine Quelle kann zwischendurch ausfallen.
+onMounted(loadSources)
 
 /**
  * Die gewählte Zeile — **`null`, nicht `''`**.
@@ -42,6 +47,24 @@ const target = computed<InstrumentRef | null>(() => {
 async function run(): Promise<void> {
   if (target.value) await analyze(target.value)
 }
+
+/**
+ * Quellen aus `sources.yaml`, die nicht arbeiten. In der Messung fehlen sie,
+ * weil die Kette sie nicht fragt; ohne diese Liste sähe es aus, als wären sie
+ * gar nicht eingetragen. Gleicher Grund in mehreren Rollen: ein Eintrag.
+ */
+const unusableSources = computed(() => {
+  const found = new Map<string, { key: string; name: string; reason: string; roles: string[] }>()
+  for (const { name, role, configured, reason } of sources.value?.sources ?? []) {
+    if (configured || !reason) continue
+    const text = errorDetailText(reason)
+    const key = `${name}/${text}`
+    const entry = found.get(key) ?? { key, name, reason: text, roles: [] }
+    entry.roles.push(t(`analysis.role.${role}`))
+    found.set(key, entry)
+  }
+  return [...found.values()]
+})
 
 /**
  * Der Zusatz hinter dem Status — **hier** entsteht der Satz, nicht im Server.
@@ -131,6 +154,28 @@ const instrumentOptions = computed(() =>
       </tbody>
     </table>
     <p v-else class="hint">{{ t('analysis.empty') }}</p>
+    <!--
+      Den Text eines Fehlers nennt der Server nur im Protokoll, weil darin eine
+      Adresse samt Schlüssel stehen kann. Unter der Tabelle statt in der Zeile:
+      Dort zöge der Satz sie am Handy über den Rand.
+    -->
+    <p v-if="result?.stages.some((stage) => stage.status === 'error')" class="hint failed">
+      {{ t('analysis.failed') }}
+    </p>
+
+    <NAlert
+      v-if="unusableSources.length"
+      class="unusable"
+      type="warning"
+      :bordered="false"
+      :title="t('analysis.unusable')"
+    >
+      <ul>
+        <li v-for="entry in unusableSources" :key="entry.key">
+          <strong>{{ entry.name }}</strong> ({{ entry.roles.join(', ') }}): {{ entry.reason }}
+        </li>
+      </ul>
+    </NAlert>
   </section>
 </template>
 
@@ -143,5 +188,10 @@ const instrumentOptions = computed(() =>
   .num { text-align: right; }
   tr.error td { color: $color-danger; }
   tr.total td { font-weight: 700; border-top: 2px solid $color-border; }
+  .failed { margin: 0.75rem 0 0; }
+  .unusable { margin-top: 1rem; }
+  .unusable ul { margin: 0; padding-left: 1.1rem; }
+  // Ein Dateipfad im Satz einer Quelle hat keine Umbruchstelle.
+  .unusable li { overflow-wrap: anywhere; }
 }
 </style>

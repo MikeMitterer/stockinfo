@@ -323,9 +323,13 @@ def configuration_problem(self) -> str:
     return ""
 ```
 
-The sentence is read by someone who did not write your plugin, in
-`GET /sources`. "Not configured" tells them something is wrong and nothing
-about what to do. Name the setting and the way to supply it.
+The sentence is read by someone who did not write your plugin, on the
+**Analysis** page of the dashboard and in `GET /sources`. "Not configured"
+tells them something is wrong and nothing about what to do. Name the setting
+and the way to supply it, never its value.
+
+The text of an exception or of `Unavailable` never leaves the server. The
+dashboard points to the server log, which has the full text.
 
 ### Declare venues and coverage
 
@@ -602,9 +606,10 @@ the intake fails at resolution, long before anyone asks for a price.
 | Symptom | Cause | Check |
 |---|---|---|
 | Name missing from `GET /sources` | package not installed, or entry point not declared | `plugins_loaded` in the log lists what was found |
-| `'my-source' ist keine bekannte Quelle` in `GET /sources` | the name in the role line differs from the `name` attribute of your class | compare `sources.yaml` against the class; the entry-point name does not count |
+| `source_unknown` in `GET /sources` | the name in the role line differs from the `name` attribute of your class | compare `sources.yaml` against the class; the entry-point name does not count |
 | Loaded but skipped | wrong `api_version`, or it is not in its own class body | the loader logs the rejection with the reason |
-| `configured: false` | `configuration_problem()` spoke | the reason is in the `/sources` entry |
+| `source_not_ready` in `GET /sources` | `configuration_problem()` spoke | your sentence is in `reason.params.message` |
+| `source_construction_failed`, `source_check_failed`, `source_fields_invalid` or `source_exchanges_invalid` in `GET /sources` | your class raised or declares something invalid | the entry with the name of your source in the server log |
 | Pinned package refused | `>=`, a bare name or a git URL in `plugins.packages` | pin with `==` |
 | Installation fails | not available as a wheel, or the index cannot be reached | `plugin_env_install_failed` in the log carries pip's output |
 | Never asked for a paper | `SUPPORTED_KINDS` / `SUPPORTED_TYPES` do not cover it, or `handles` says no | both are pre-filters; `handles` is the decision |

@@ -2,16 +2,26 @@
 
 from collections import defaultdict
 
+import structlog
 from stockinfo_plugin.exchanges import validate_exchanges
 
+from app.error_text import error_text
 from app.exchanges import EXCHANGES, ExchangeDef
+from app.models import ErrorDetail
 from app.sources_config import ROLES
+
+logger = structlog.get_logger()
+
+# Warum eine Quelle wegen ihrer Börsenangaben ausfällt (`GET /sources`).
+REASON_EXCHANGES_INVALID = "source_exchanges_invalid"
+REASON_EXCHANGE_CONFLICT = "source_exchange_conflict"
+REASON_EXCHANGE_UNKNOWN = "source_exchange_unknown"
 
 _CORE = dict(EXCHANGES)
 _CONFIG = None
 _DECLARATIONS: dict[str, object] = {}
 _ORIGINS: dict[str, list[str]] = {}
-_PROBLEMS: dict[str, str] = {}
+_PROBLEMS: dict[str, ErrorDetail] = {}
 _SPECS: dict[str, object] = {}
 
 
@@ -27,7 +37,7 @@ def reset_catalog() -> None:
     EXCHANGES.update(_CORE)
 
 
-def prepare_catalog(specs: dict, config) -> dict[str, str]:
+def prepare_catalog(specs: dict, config) -> dict[str, ErrorDetail]:
     """Validiert alle konfigurierten Klassen vor dem ersten Quellenbau."""
     global _CONFIG
     if _CONFIG is config:
@@ -61,7 +71,8 @@ def _load_declarations(specs: dict, config) -> None:
             _DECLARATIONS[name] = declaration
             _SPECS[name] = spec
         except Exception as error:  # noqa: BLE001 — fremde Klassenmetadaten
-            _PROBLEMS[name] = f"Invalid exchange declaration: {error}"
+            logger.warning("source_exchanges_invalid", source=name, error=error_text(error))
+            _PROBLEMS[name] = ErrorDetail(code=REASON_EXCHANGES_INVALID)
 
 
 def _reject_conflicts(definitions: dict) -> None:
@@ -79,7 +90,7 @@ def _reject_conflicts(definitions: dict) -> None:
             )
         if conflict:
             for name, _ in entries:
-                _PROBLEMS[name] = f"Conflicting exchange declaration: {mic}"
+                _PROBLEMS[name] = ErrorDetail(code=REASON_EXCHANGE_CONFLICT, params={"mic": mic})
 
 
 def _reject_dangling_references(definitions: dict) -> None:
@@ -103,7 +114,7 @@ def _reject_dangling_references(definitions: dict) -> None:
         if not rejected:
             break
         for name in rejected:
-            _PROBLEMS[name] = "MIC_SUPPORT references an unknown exchange"
+            _PROBLEMS[name] = ErrorDetail(code=REASON_EXCHANGE_UNKNOWN)
 
 
 def _publish(definitions: dict) -> None:

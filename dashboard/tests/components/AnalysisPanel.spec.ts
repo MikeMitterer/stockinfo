@@ -27,6 +27,13 @@ vi.mock('../../src/composables/useAnalysis', () => ({
   }),
 }))
 
+/** Was `GET /sources` meldet — je Fall gesetzt. */
+const configured = vi.hoisted(() => ({ sources: [] as Record<string, unknown>[] }))
+
+vi.mock('../../src/composables/useSources', () => ({
+  useSources: () => ({ sources: ref({ sources: configured.sources }), load: vi.fn() }),
+}))
+
 import AnalysisPanel from '../../src/components/AnalysisPanel.vue'
 import { i18n } from '../../src/i18n'
 
@@ -37,6 +44,7 @@ const rendered = (): string =>
 describe('AnalysisPanel', () => {
   beforeEach(() => {
     measured.stages = [...DEFAULT_STAGES]
+    configured.sources = []
     i18n.global.locale.value = 'en'
   })
 
@@ -129,5 +137,35 @@ describe('AnalysisPanel', () => {
     ]
 
     expect(rendered()).toContain('openfigi führt EUNL.DE nicht')
+  })
+
+  it.each([
+    ['de', 'konnte die Quelle nicht antworten. Das Serverprotokoll nennt den Grund.'],
+    ['en', 'the source could not answer. The server log names the reason.'],
+  ] as const)('verweist nur bei einem Fehler auf das Protokoll (%s)', (locale, expected) => {
+    i18n.global.locale.value = locale
+    expect(rendered()).not.toContain(expected)
+    measured.stages = [{ ...DEFAULT_STAGES[0], status: 'error' }]
+
+    expect(rendered()).toContain(expected)
+  })
+
+  it('nennt Quellen, die nicht arbeiten, einmal je Grund mit ihren Rollen', () => {
+    const failed = { code: 'source_construction_failed', params: {} }
+    const missing = { code: 'source_not_ready', params: { message: 'api_key fehlt' } }
+    configured.sources = [
+      { name: 'yaml-file', role: 'quotes', configured: true, reason: null },
+      { name: 'broken', role: 'quotes', configured: false, reason: failed },
+      { name: 'broken', role: 'daily', configured: false, reason: failed },
+      { name: 'keyless', role: 'fx', configured: false, reason: missing },
+    ]
+
+    const entries = mount(AnalysisPanel, { global: { plugins: [i18n] }, props: { instruments: [] } })
+      .findAll('.unusable li').map((entry) => entry.text())
+
+    expect(entries).toEqual([
+      'broken (Quote, Daily series): The source could not be started. The server log names the reason.',
+      'keyless (FX): The source reports: api_key fehlt',
+    ])
   })
 })
