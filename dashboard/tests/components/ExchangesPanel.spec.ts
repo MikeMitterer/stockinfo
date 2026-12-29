@@ -48,7 +48,7 @@ describe('ExchangesPanel', () => {
     const cells = wrapper.find('.n-data-table-tbody tr').findAll('td')
     expect(cells[suffixColumn]!.text()).toBe('.XBUD')
     expect(cells[headings.indexOf(i18n.global.t('exchanges.colExchange'))]!.text()).not.toContain('.XBUD')
-    expect(wrapper.findAll('.hint strong').map(item => item.text())).toEqual(['SAP.DE', 'SAP.XETR'])
+    expect(wrapper.findAll('.exchanges__hint strong').map(item => item.text())).toEqual(['SAP.DE', 'SAP.XETR'])
     expect(headings).toEqual([
       i18n.global.t('exchanges.mic'), i18n.global.t('exchanges.colSuffix'),
       i18n.global.t('exchanges.colExchange'), i18n.global.t('exchanges.support'),

@@ -95,7 +95,7 @@ const columns = computed<DataTableColumns<ExchangeEntry>>(() => [
       <h2>{{ t('exchanges.title') }}</h2>
       <NButton :loading="loading" :disabled="loading" @click="$emit('reload')">{{ t('exchanges.reload') }}</NButton>
     </div>
-    <p class="hint">
+    <p class="hint exchanges__hint">
       <I18nT keypath="exchanges.hint" tag="span">
         <template #alias><strong>SAP.DE</strong></template>
         <template #mic><strong>SAP.XETR</strong></template>
