@@ -76,6 +76,13 @@ from app.services.quote_service import (
 )
 from app.sources_registry import close_all, register_loaded
 
+# **Tracebacks ohne lokale Variablen.** structlog druckt sie über `rich`, sobald
+# das Paket installiert ist, samt jeder lokalen Variable. Darunter können die
+# Einstellungen mit dem OpenFIGI-Schlüssel sein.
+structlog.dev.ConsoleRenderer.get_active().exception_formatter = (
+    structlog.dev.plain_traceback
+)
+
 logger = structlog.get_logger()
 
 

@@ -49,18 +49,9 @@ export default defineConfig({
   plugins: [vue(), requireApiTarget()],
 
   /*
-   * Das Fundament liegt als `file:`-Abhängigkeit vor — npm legt dafür einen
-   * Symlink, Vite sieht also einen Pfad außerhalb des Projekts. Zwei Angaben
-   * sind deshalb nötig:
-   *
    * `exclude` verhindert das Vorbündeln. Das Paket liefert Quellen aus, und
    * esbuild kann mit `.vue` nichts anfangen — ohne diese Zeile bricht der
    * Dev-Server beim ersten Import ab.
-   *
-   * `fs.allow` erlaubt dem Dev-Server, Dateien jenseits des Projektordners
-   * auszuliefern. Ohne sie antwortet er auf jede Datei des Pakets mit 403.
-   *
-   * Beides entfällt, sobald das Paket aus der Registry kommt.
    */
   optimizeDeps: {
     exclude: ['@mmit/ux-foundation'],
@@ -84,8 +75,6 @@ export default defineConfig({
     // Port des Dashboards, auch für `make dev-up`: Procfile.dev nennt keinen,
     // dev-ports (ProjectTools) liest ihn hier.
     port: 5173,
-    // Das Fundament liegt als Symlink daneben — ohne das 403 auf jede Datei.
-    fs: { allow: ['..', '../..'] },
     proxy: apiTarget
       ? Object.fromEntries(
           apiPrefixes.map((prefix) => [prefix, { target: apiTarget, changeOrigin: true }]),
