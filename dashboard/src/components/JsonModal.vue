@@ -63,6 +63,7 @@ function onUpdateShow(show: boolean): void {
 
     <template #footer>
       <div class="json__actions">
+        <span role="status" class="json__error">{{ outcome && !outcome.ok ? t('copy.failed') : '' }}</span>
         <NButton
           class="json__copy"
           type="primary"
@@ -124,7 +125,9 @@ function onUpdateShow(show: boolean): void {
 
   &__actions {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
   }
 }
 </style>

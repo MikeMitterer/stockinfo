@@ -34,6 +34,30 @@ describe('reasonOf', () => {
     expect(reason).not.toBe('instrument_not_found')
   })
 
+  it.each(['migration_pending', 'startup_running', 'startup_failed'])(
+    'übersetzt den Betriebszustand %s, der in `detail` steht',
+    (state) => {
+      const reason = reasonOf(new ApiError(503, JSON.stringify({ detail: state })))
+
+      expect(reason).toBe(i18n.global.t(`errors.reason.${state}`))
+    },
+  )
+
+  it.each([
+    ['de', 'unsupported_instrument_type', { symbol: 'GC=F', instrument_type: 'future' }, 'Terminkontrakt'],
+    ['en', 'unsupported_instrument_type', { symbol: 'GC=F', instrument_type: 'future' }, 'Future'],
+    ['de', 'detail_below_minimum', { field: 'TER', minimum: '0.5' }, 'Minimum 0,5.'],
+    ['de', 'detail_above_maximum', { field: 'Volumen', maximum: '2000000' }, 'Maximum 2.000.000.'],
+    ['en', 'detail_text_required', { field: 'Provider', max_length: '1000' }, '1,000 characters'],
+  ] as const)('schreibt Gattung und Grenzen in der Sprache der Oberfläche (%s, %s)', (locale, code, params, expected) => {
+    i18n.global.locale.value = locale
+    try {
+      expect(reasonOf(new ApiError(422, JSON.stringify({ code, params })))).toContain(expected)
+    } finally {
+      i18n.global.locale.value = 'de'
+    }
+  })
+
   it('nennt keine eingebaute Quelle beim Namen', () => {
     // Welche Quellen antworten, entscheidet `sources.yaml`. Mit einem
     // CSV-Profil waere „ueber OpenFIGI und Yahoo" schlicht falsch — und genau

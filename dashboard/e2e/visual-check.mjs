@@ -30,6 +30,8 @@ import { fileURLToPath } from 'node:url'
 
 import { chromium } from 'playwright-core'
 
+import { formatPrice } from '../src/utils/numberFormat.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const STAMP = new Date().toISOString().replace(/[:.]/g, '-')
 // `VISUAL_OUT` setzt `scripts/compare_database_versions.py` für W17: Bilder
@@ -569,7 +571,7 @@ function canonical(value) {
  * W17: Jedes erwartete Papier in API und Oberfläche.
  *
  * API: das ganze Papier gleich der Antwort des alten Stands — Kurs, Details,
- * manuelle Werte. Oberfläche: je Zeile Name und Kurs mit zwei Nachkommastellen,
+ * manuelle Werte. Oberfläche: je Zeile Name und Kurs in der Schreibweise der App,
  * bei Papieren mit Textdetails die Werte im aufgeklappten Detailbereich.
  */
 async function checkStoredAssets(ctx, expected, round) {
@@ -592,7 +594,7 @@ async function checkStoredAssets(ctx, expected, round) {
     const text = (await line.innerText()).replace(/\s+/g, ' ')
     const name = old.name.replace(/\s+/g, ' ')
     const shown = old.latest_price === null ? '-'
-      : old.latest_price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : formatPrice(old.latest_price, 'en-US')
     check(text.includes(name) && text.includes(shown), `${round}: Zeile ${old.symbol} zeigt nicht „${name}“ und ${shown}`)
     const texts = Object.values(old.details ?? {}).map((detail) => detail.value).filter((value) => typeof value === 'string')
     if (texts.length === 0) continue
@@ -1114,7 +1116,7 @@ try {
     await settle(page)
     const rejected = await page.locator('body').innerText()
     // „1000“ kommt als `params.max_length` aus dem Backend, nicht aus dem Katalog.
-    check(rejected.includes('Fund domicile: a non-empty text is required here (at most 1000 characters)'),
+    check(rejected.includes('Fund domicile: a non-empty text is required here (at most 1,000 characters)'),
       'abgelehnter Fondssitz nennt keinen übersetzten Grund mit Beschriftung')
     check(!rejected.includes('fund_domicile'), 'Meldung nennt den internen Feldnamen')
     check((await paper(fund))?.details?.fund_domicile?.manual_value == null, 'zu langer Fondssitz wurde gespeichert')
@@ -1197,7 +1199,9 @@ try {
     // Das Offline-Profil deckt nur XETR ab; erst mit den nicht abgedeckten
     // Börsen gibt es eine Liste, die der Filter verkleinern kann.
     check(await rows.count() === 1, `Offline-Profil sollte genau eine Börse abdecken (${await rows.count()})`)
-    check((await page.locator('main').innerText()).includes('Trading venues'), 'Überschrift fehlt')
+    const intro = await page.locator('main').innerText()
+    check(intro.includes('Trading venues'), 'Überschrift fehlt')
+    check(intro.includes('SAP.XETR. The YAML file only provides'), 'Satz zur YAML-Datei fehlt oder klebt am vorigen')
     await page.getByRole('switch', { name: 'Show exchanges not covered' }).click()
     await settle(page)
     const all = await rows.count()
@@ -1250,8 +1254,8 @@ try {
     await page.getByRole('button', { name: 'Convert' }).click()
     await settle(page)
     const text = await page.locator('main').innerText()
-    // Die Oberfläche zeigt drei Nachkommastellen; den genauen Wert sagt die API.
-    check(text.includes('1 CAD = 0.641 EUR'), 'CAD→EUR zeigt nicht 0,641')
+    // Unter eins bleiben vier gültige Ziffern stehen.
+    check(text.includes('1 CAD = 0.6412 EUR'), 'CAD→EUR zeigt nicht 0,6412')
     check(text.includes('yaml-file'), 'Quelle des Kurses fehlt')
     const rate = (await api(state.server, '/fx?base=CAD&quote=EUR')).body
     check(rate.rate === 0.6412, `API liefert ${rate.rate} statt 0,6412`)
@@ -1270,6 +1274,52 @@ try {
     // nicht der des Abrufs.
     check(rate.quote_time.startsWith('2026-08-27') && shownTime.includes('Aug 27, 2026'),
       `Kurszeitpunkt ist der Abruf (${rate.quote_time}), nicht as_of der Quelle — App-Fehler, Folgeticket`)
+  })
+
+  // Was der eigene Server hier nicht von sich aus zeigt, liefert die Route.
+  await way('W22', 'Meldungen und kleine Kurse', {
+    http: [{ status: 500, url: '/env' }],
+    console: [/useEnvironment|useCopy/],
+  }, async (ctx) => {
+    const page = await ctx.page('/')
+    await page.route('**/env', (route) => route.fulfill({ status: 500, json: {} }))
+    await page.route('**/sources', async (route) => {
+      const answer = await (await route.fetch()).json()
+      const params = { stamped: 'aaaaaaaaaaaa', running: 'bbbbbbbbbbbb' }
+      await route.fulfill({ json: { ...answer, provenance_warning: { code: 'provenance_mismatch', params } } })
+    })
+    await page.route('**/instruments', async (route) => {
+      const list = await (await route.fetch()).json()
+      await route.fulfill({ json: list.map((item, index) => (index ? item : { ...item, latest_price: 0.000014 })) })
+    })
+    await page.reload()
+    await settle(page)
+    check((await page.locator('.instrument-row').allInnerTexts()).some((text) => text.includes('0.000014')),
+      'Kurs 0,000014 steht nicht in der Übersicht')
+    await ctx.shot(page, 'small-price')
+
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+      document.execCommand = () => false
+    })
+    await page.locator('.instrument-action--json').first().click()
+    await settle(page)
+    await page.getByRole('button', { name: 'Copy URL' }).click()
+    const failed = page.getByRole('dialog').getByRole('status')
+    await failed.filter({ hasText: 'Copying did not work' }).waitFor({ timeout: 3000 })
+    await ctx.shot(page, 'copy-failed')
+    await page.keyboard.press('Escape')
+
+    for (const [tab, expected] of [
+      ['environment', 'Could not load environment'],
+      ['backups', 'created with other quote sources'],
+      ['links', `${state.server.base}/`],
+    ]) {
+      await page.goto(`${state.server.base}/#/settings?tab=${tab}`)
+      await settle(page)
+      check((await page.locator('main').innerText()).includes(expected), `Reiter ${tab} zeigt nicht „${expected}“`)
+      await ctx.shot(page, tab)
+    }
   })
 
   await way('W12', 'Einstellungen', {}, async (ctx) => {
@@ -1450,7 +1500,7 @@ try {
 
   await way('W14', 'Migration', {
     // Solange der Umzug aussteht, ist die App absichtlich nicht bereit.
-    http: [{ status: 503, url: '/ready' }],
+    http: [{ status: 503, url: '/ready' }, { status: 503, url: '/migration/confirm' }],
   }, async (ctx) => {
     const legacyDir = offlineDataDir()
     const made = spawnSync(join(ROOT, '.venv', 'bin', 'python'),
@@ -1471,6 +1521,17 @@ try {
       await page.getByRole('button', { name: 'Create backup now' }).click()
       await settle(page)
       check((await api(legacy, '/backups')).body.backups.length === 1, 'Sicherung aus dem Hinweis fehlt')
+      // Ein gescheiterter Betriebsstart, mit dem Rumpf aus `docs/rest-core-contract.md`.
+      await page.route('**/migration/confirm', (route) => route.fulfill({ status: 503, json: { detail: 'startup_failed' } }))
+      await page.getByRole('button', { name: 'Run the migration now' }).click()
+      await page.getByRole('button', { name: 'Start the service again' }).click()
+      await settle(page)
+      check((await page.locator('body').innerText()).includes('The server log names the reason'),
+        'gescheiterter Wiederanlauf nennt keinen Grund')
+      await ctx.shot(page, 'startup-failed')
+      await page.unroute('**/migration/confirm')
+      await page.reload()
+      await settle(page)
       await page.getByRole('button', { name: 'Run the migration now' }).click()
       await page.waitForTimeout(1500)
       await settle(page)

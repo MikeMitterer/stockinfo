@@ -58,6 +58,8 @@ export const en = {
     crypto: 'Crypto',
     bond: 'Bond',
     index: 'Index',
+    future: 'Future',
+    option: 'Option',
   },
   instrumentGroups: {
     stock: 'Stocks',
@@ -164,7 +166,8 @@ export const en = {
     pluginHint: 'Plugins can add further trading venues and MICs. See the {guide} to learn how.',
     pluginGuide: 'plugin author guide',
     title: 'Trading venues',
-    hint: 'Use the ticker and app suffix, e.g. {alias}. You can also use the MIC: {mic}. The YAML file only provides quotes for stored securities.',
+    hint: 'Use the ticker and app suffix, e.g. {alias}. You can also use the MIC: {mic}.',
+    yamlHint: 'The YAML file only provides quotes for stored securities.',
     colSuffix: 'App suffix',
     colExchange: 'Trading venue',
     default: 'Default',
@@ -177,10 +180,10 @@ export const en = {
     unspecified: 'Unspecified',
     noSupport: 'Not covered by the current profile',
     unspecifiedHint: 'Exchange coverage is unknown for these quote sources.',
-    yamlRefreshInfo: 'After adding quotes for more trading venues to the YAML file, click “Reload”. The newly covered MICs will then appear.',
+    yamlRefreshInfo: 'After adding quotes for more trading venues to the YAML file, click “Reload”. The newly covered MICs will then appear. The YAML-only profile makes no online requests.',
     sourceInfo: 'About the quote sources',
     marketInfo: 'This source offers quotes for the assigned trading venues. Quotes may be missing for individual securities.',
-    inventoryInfo: 'This source only supplies stored prices or the latest recorded closing price. This does not imply general exchange coverage. The YAML-only profile makes no online requests.',
+    inventoryInfo: 'This source only supplies stored prices or the latest recorded closing price. This does not imply general exchange coverage.',
     showUnavailable: 'Show exchanges not covered',
     regions: {
       germany: 'Germany',
@@ -382,7 +385,7 @@ export const en = {
   copy: {
     label: 'Copy {text}',
     done: 'copied ✓',
-    failed: 'Copying did not work. Select the symbol and copy it by hand.',
+    failed: 'Copying did not work. Select the text and copy it by hand.',
   },
   indexHelp: {
     title: 'Help: Indices',
@@ -459,8 +462,8 @@ export const en = {
       instrument_not_found:
         'None of the configured sources found a security for {identifier}.',
       unsupported_instrument_type:
-        '{symbol} is a {instrument_type} — StockInfo does not currently ' +
-        'accept this instrument type.',
+        '{symbol} has the instrument type {instrument_type}. StockInfo does ' +
+        'not currently accept it.',
       quote_currency_mismatch:
         '{symbol} is quoted in {expected} but the source delivered ' +
         '{delivered} — that is a different instrument.',
@@ -533,7 +536,9 @@ export const en = {
         '{name} comes from a newer StockInfo version and cannot be restored here.',
       restore_failed: '{name} could not be restored at startup. The server log names the reason.',
       provenance_mismatch:
-        'The data comes from source setup {stamped}; this instance runs under {running}.',
+        'This data was created with other quote sources than the ones set up now. ' +
+        'If you only added sources, there is nothing to do. After restoring a backup ' +
+        'from elsewhere, some securities may not receive new quotes.',
       /* Fallback for a code this UI does not know — from a newer backend or a plugin. */
       unknown: 'The source reports an error this interface does not know: {code}.',
     },

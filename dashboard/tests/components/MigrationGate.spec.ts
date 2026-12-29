@@ -151,6 +151,12 @@ describe('MigrationGate · nach dem Umzug', () => {
     expect(gate.emitted('retry')).toHaveLength(1)
   })
 
+  it('zeigt, warum der Wiederanlauf scheiterte', () => {
+    const gate = mountGate({ phase: 'startupFailed', preview: null, error: 'Der Port ist belegt.' })
+
+    expect(gate.text()).toContain('Der Port ist belegt.')
+  })
+
   /*
    * **Der Hoch-Befund aus Runde 35, an der Oberfläche gemessen.** Während der
    * Wiederholung darf weder die Vorschau noch die Backup-Warnung erscheinen —

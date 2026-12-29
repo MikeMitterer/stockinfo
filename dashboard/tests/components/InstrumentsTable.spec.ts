@@ -504,6 +504,12 @@ describe('InstrumentsTable · Identitätsformen', () => {
     expect(wrapper.find('.badge.type').text()).toBe(i18n.global.t('instrumentTypes.crypto'))
   })
 
+  it('zeigt einen sehr kleinen Kurs nicht als null', () => {
+    stubMatchMedia(false)
+
+    expect(mountTable([makeInstrument({ latest_price: 0.000014 })]).text()).toContain('0,000014')
+  })
+
   it.each([
     ['de', 'stock', 'Aktie'],
     ['en', 'stock', 'Stock'],

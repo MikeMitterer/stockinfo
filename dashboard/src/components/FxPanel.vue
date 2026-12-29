@@ -5,7 +5,7 @@ import { NButton, NInputNumber, NSelect } from 'naive-ui'
 
 import { useFx } from '../composables/useFx'
 import { formatDateTime } from '../utils/datetime'
-import { formatTwoDecimals } from '../utils/numberFormat'
+import { formatPrice } from '../utils/numberFormat'
 
 const props = defineProps<{ currencies: string[] }>()
 
@@ -27,18 +27,13 @@ const amountNum = computed<number>(() => {
   return value !== null && Number.isFinite(value) && value >= 0 ? value : 1
 })
 
-/** Geldbetrag lokalisiert mit 2 Nachkommastellen. */
-function formatMoney(value: number): string {
-  return formatTwoDecimals(value, locale.value)
-}
-
 const amountText = computed(() =>
   amountNum.value.toLocaleString(locale.value, { maximumFractionDigits: 4 }),
 )
 // Umgerechneter Betrag = Betrag × Rate (reaktiv, ohne erneuten Abruf).
 const convertedText = computed(() => {
   const r = result.value
-  return r ? formatMoney(amountNum.value * r.rate) : ''
+  return r ? formatPrice(amountNum.value * r.rate, locale.value) : ''
 })
 
 function swap(): void {
@@ -49,11 +44,6 @@ async function run(): Promise<void> {
   const b = base.value.trim().toUpperCase()
   const q = quote.value.trim().toUpperCase()
   if (b.length === 3 && q.length === 3) await convert(b, q)
-}
-
-/** Rate lokalisiert mit höchstens 3 Nachkommastellen. */
-function formatRate(rate: number): string {
-  return rate.toLocaleString(locale.value, { maximumFractionDigits: 3 })
 }
 
 /** Währungen als Auswahlliste — Kennung ist zugleich Beschriftung. */
@@ -111,7 +101,7 @@ const currencyOptions = computed(() =>
         {{ amountText }} {{ result.base }} = {{ convertedText }} {{ result.quote }}
       </p>
       <p class="rate mono" :title="String(result.rate)">
-        1 {{ result.base }} = {{ formatRate(result.rate) }} {{ result.quote }}
+        1 {{ result.base }} = {{ formatPrice(result.rate, locale) }} {{ result.quote }}
       </p>
       <dl>
         <div><dt>{{ t('fx.quoteTime') }}</dt>

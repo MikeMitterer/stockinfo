@@ -1,4 +1,5 @@
 import { i18n } from '../i18n'
+import { instrumentTypeLabel } from '../utils/instrumentTypes'
 
 import { ApiError } from './client'
 
@@ -34,9 +35,26 @@ export function reasonText(
     // `te` fragt, ob der Katalog die Kennung kennt. Ohne diese Frage lieferte
     // vue-i18n den Schlüssel selbst zurück — der Benutzer läse dann
     // `errors.reason.instrument_not_found`, was schlimmer ist als nichts.
-    if (i18n.global.te(key)) return i18n.global.t(key, params)
+    if (i18n.global.te(key)) return i18n.global.t(key, readableParams(params))
   }
   return i18n.global.t(unknownKey, { code })
+}
+
+/** Werte, die das Backend als Zahl in Textform schickt (`app/details.py`). */
+const NUMERIC_PARAMS = ['minimum', 'maximum', 'max_length']
+
+/** Gattung und Grenzen so, wie sie in einem Satz der Oberfläche stehen. */
+function readableParams(params: Record<string, unknown>): Record<string, unknown> {
+  const readable = { ...params }
+  if (typeof params.instrument_type === 'string') {
+    readable.instrument_type = instrumentTypeLabel(params.instrument_type)
+  }
+  for (const name of NUMERIC_PARAMS) {
+    if (name in params) {
+      readable[name] = Number(params[name]).toLocaleString(i18n.global.locale.value, { maximumFractionDigits: 12 })
+    }
+  }
+  return readable
 }
 
 /**
@@ -63,6 +81,13 @@ export function reasonOf(error: unknown, fieldLabels?: Record<string, string>): 
     const label = typeof params.field === 'string' ? fieldLabels?.[params.field] : undefined
     if (label) params.field = label
     return errorDetailText({ code: body.code, params })
+  }
+
+  // Das `503` während Umzug und Start trägt seine Kennung in `detail`
+  // (`docs/rest-core-contract.md`). Andere Antworten haben dort freien Text,
+  // deshalb zählt nur, was der Katalog kennt.
+  if (typeof body.detail === 'string' && i18n.global.te(`errors.reason.${body.detail}`)) {
+    return errorDetailText({ code: body.detail, params: {} })
   }
 
   return null

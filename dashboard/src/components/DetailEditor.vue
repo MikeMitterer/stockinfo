@@ -12,11 +12,16 @@ const { t, locale, n } = useI18n()
 const label = computed(() => localizedLabel(props.definition, locale.value))
 const editable = computed(() => props.definition.overridable && props.value.origin !== 'provider')
 const numeric = computed(() => typeof props.value.manual_value === 'number' ? props.value.manual_value : null)
-const display = computed(() => {
-  const value = props.value.value
+/** Ein Wert ohne Einheit, in der Sprache der Oberfläche. */
+function valueText(value: DetailInput['value']): string {
   if (value === null) return t('common.noValue')
   if (typeof value === 'boolean') return t(value ? 'table.yes' : 'table.no')
-  const text = typeof value === 'number' ? n(value) : value
+  return typeof value === 'number' ? n(value) : value
+}
+const display = computed(() => {
+  const value = props.value.value
+  const text = valueText(value)
+  if (value === null || typeof value === 'boolean') return text
   // Beim Bearbeiten steht die Währung in der eigenen Auswahl daneben.
   const currency = editable.value ? '' : props.value.currency || ''
   if (props.definition.unit === 'millions') return t('details.amountMillions', { amount: text, currency }).trim()
@@ -60,7 +65,7 @@ function toggle(): void {
     <span v-else>{{ display }}</span>
     <NButton v-if="definition.overridable && value.manual_value !== null" size="tiny" quaternary type="error"
       :disabled="busy" :title="t('overrides.removeOwn')" @click="commit(null)">✕</NButton>
-    <small v-if="value.shadowed">{{ t('details.shadowed', { value: value.manual_value }) }}</small>
+    <small v-if="value.shadowed">{{ t('details.shadowed', { value: valueText(value.manual_value) }) }}</small>
   </div>
 </template>
 

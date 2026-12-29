@@ -63,7 +63,8 @@ export const de = {
    */
   common: { noValue: '-', percent: '{value} %', loading: 'Daten werden geladen' },
   // Gattungen des Core (`app/providers/base.py`, INSTRUMENT_TYPES); eine
-  // Gattung, die nur ein Plugin kennt, erscheint unverändert.
+  // Gattung, die nur ein Plugin kennt, erscheint unverändert. `future` und
+  // `option` führt StockInfo nicht, nennt sie aber in der Ablehnung.
   instrumentTypes: {
     stock: 'Aktie',
     etf: 'ETF',
@@ -72,6 +73,8 @@ export const de = {
     crypto: 'Krypto',
     bond: 'Anleihe',
     index: 'Index',
+    future: 'Terminkontrakt',
+    option: 'Option',
   },
   // Dieselben Gattungen als Name einer Gruppe in der Übersicht.
   instrumentGroups: {
@@ -184,7 +187,8 @@ export const de = {
     pluginHint: 'Plugins können weitere Handelsplätze und MICs ergänzen. Wie das geht, erklärt die {guide}.',
     pluginGuide: 'Anleitung für Plugin-Autoren',
     title: 'Handelsplätze',
-    hint: 'Verwende Ticker und App-Suffix, z. B. {alias}. Alternativ ist der MIC möglich: {mic}. Die YAML-Datei liefert nur Kurse für hinterlegte Wertpapiere.',
+    hint: 'Verwende Ticker und App-Suffix, z. B. {alias}. Alternativ ist der MIC möglich: {mic}.',
+    yamlHint: 'Die YAML-Datei liefert nur Kurse für hinterlegte Wertpapiere.',
     colSuffix: 'App-Suffix',
     colExchange: 'Handelsplatz',
     default: 'Standard',
@@ -197,10 +201,10 @@ export const de = {
     unspecified: 'Nicht angegeben',
     noSupport: 'Im aktuellen Profil nicht abgedeckt',
     unspecifiedHint: 'Für diese Kursquellen ist die Börsenabdeckung unbekannt.',
-    yamlRefreshInfo: 'Wenn du in der YAML-Datei Kurse für weitere Handelsplätze einträgst, klicke auf „Neu laden“. Danach erscheinen die zusätzlich abgedeckten MICs.',
+    yamlRefreshInfo: 'Wenn du in der YAML-Datei Kurse für weitere Handelsplätze einträgst, klicke auf „Neu laden“. Danach erscheinen die zusätzlich abgedeckten MICs. Im reinen YAML-Profil gibt es keine Online-Abfrage.',
     sourceInfo: 'Über die Kursquellen',
     marketInfo: 'Die Quelle bietet Kurse für die zugeordneten Handelsplätze an. Für einzelne Wertpapiere können Kurse fehlen.',
-    inventoryInfo: 'Die Quelle liefert ausschließlich hinterlegte Kurse oder den jüngsten gepflegten Schlusskurs. Das bedeutet keine allgemeine Abdeckung der Börse. Im reinen YAML-Profil gibt es keine Online-Abfrage.',
+    inventoryInfo: 'Die Quelle liefert ausschließlich hinterlegte Kurse oder den jüngsten gepflegten Schlusskurs. Das bedeutet keine allgemeine Abdeckung der Börse.',
     showUnavailable: 'Nicht abgedeckte Börsen anzeigen',
     regions: {
       germany: 'Deutschland',
@@ -422,7 +426,7 @@ export const de = {
   copy: {
     label: '{text} kopieren',
     done: 'kopiert ✓',
-    failed: 'Kopieren hat nicht geklappt. Markiere das Kürzel und kopiere es von Hand.',
+    failed: 'Kopieren hat nicht geklappt. Markiere den Text und kopiere ihn von Hand.',
   },
   indexHelp: {
     title: 'Hilfe: Indizes',
@@ -522,7 +526,7 @@ export const de = {
         'Zu {identifier} hat keine der eingerichteten Quellen ein Wertpapier ' +
         'gefunden.',
       unsupported_instrument_type:
-        '{symbol} ist ein {instrument_type} — diese Gattung nimmt StockInfo ' +
+        '{symbol} hat die Gattung {instrument_type}. Diese nimmt StockInfo ' +
         'derzeit nicht auf.',
       quote_currency_mismatch:
         '{symbol} notiert in {expected}, die Quelle lieferte {delivered} — ' +
@@ -618,7 +622,9 @@ export const de = {
         '{name} stammt aus einer neueren StockInfo-Version und lässt sich hier nicht einspielen.',
       restore_failed: '{name} ließ sich beim Start nicht einspielen. Das Serverprotokoll nennt den Grund.',
       provenance_mismatch:
-        'Der Bestand stammt aus der Quellenlage {stamped}, die Instanz läuft unter {running}.',
+        'Der Bestand ist mit anderen Kursquellen entstanden, als jetzt eingerichtet sind. ' +
+        'Hast du die Quellen nur ergänzt, ist nichts zu tun. Nach dem Einspielen eines ' +
+        'fremden Backups können einzelne Papiere ohne neue Kurse bleiben.',
       /*
        * Der Rückfall für eine Kennung, die diese Oberfläche nicht kennt —
        * etwa aus einem neueren Backend oder einem Plugin. Vorher stand die

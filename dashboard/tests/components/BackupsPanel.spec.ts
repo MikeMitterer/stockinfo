@@ -88,6 +88,21 @@ describe('BackupsPanel', () => {
     expect(wrapper.text()).toContain('Es bleiben 7 Backups liegen')
   })
 
+  it.each(['de', 'en'] as const)('meldet einen Bestand aus einer anderen Quellenkonfiguration (%s)', async (locale) => {
+    i18n.global.locale.value = locale
+    vi.spyOn(apiClient, 'get').mockResolvedValue(listing())
+    const wrapper = mountPanel()
+    await flushPromises()
+    const sentence = i18n.global.t('errors.reason.provenance_mismatch')
+    expect(wrapper.text()).not.toContain(sentence)
+
+    await wrapper.setProps({
+      provenanceWarning: { code: 'provenance_mismatch', params: { stamped: 'aaaaaaaaaaaa', running: 'bbbbbbbbbbbb' } },
+    })
+
+    expect(wrapper.text()).toContain(sentence)
+  })
+
   it('zeigt auch die unpassende Sicherung — mit ihrem Grund', async () => {
     // **`#11`.** Eine auszublenden hieße, jemanden nach einer Datei suchen zu
     // lassen, die er im Verzeichnis liegen sieht.

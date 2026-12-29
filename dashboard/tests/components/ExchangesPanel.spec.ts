@@ -121,6 +121,20 @@ it.each(['de', 'en'] as const)('trennt Online und reines Dateiprofil in %s', asy
   expect(wrapper.find('.exchanges__venues').text()).toContain(i18n.global.t('exchanges.yamlFile'))
   expect(wrapper.find('.exchanges__source-info').text()).toContain(i18n.global.t('exchanges.yamlRefreshInfo'))
   expect(wrapper.find('.exchanges__source-info').text()).not.toContain(i18n.global.t('exchanges.marketInfo'))
+  expect(wrapper.find('.exchanges__hint').text()).toContain('YAML')
+  wrapper.unmount()
+})
+
+it.each(['de', 'en'] as const)('erwähnt ohne YAML-Quelle keine YAML-Datei in %s', async (locale) => {
+  const wrapper = render(locale)
+  const row = wrapper.props('data')!.catalog[0]!
+  if (row.kind !== 'exchange') throw new Error('Expected exchange fixture')
+  await wrapper.setProps({ data: { ...wrapper.props('data')!, catalog: [{ ...row, support: [
+    { source: 'archive', role: 'quotes', scope: 'inventory', usable: true },
+  ] }] } })
+
+  expect(wrapper.find('.exchanges__source-info').text()).toContain('archive')
+  expect(wrapper.text()).not.toContain('YAML')
   wrapper.unmount()
 })
 

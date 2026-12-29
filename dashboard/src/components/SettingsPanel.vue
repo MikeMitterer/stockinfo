@@ -14,7 +14,7 @@ import { FINANCIAL_CONTENT_URL, LICENSING_URL, MANGOLILA_URL } from '../config'
 import { LOCALES, setLanguage, type LocaleKey } from '../i18n'
 import { localeSettings } from '../i18n/locales'
 import { SETTINGS_TABS } from '../composables/useHashTab'
-import type { EnvInfo, SettingsTab } from '../types'
+import type { EnvInfo, ErrorDetail, SettingsTab } from '../types'
 import BackupsPanel from './BackupsPanel.vue'
 import EnvironmentPanel from './EnvironmentPanel.vue'
 import LinksPanel from './LinksPanel.vue'
@@ -29,7 +29,12 @@ import ThemesPanel from './ThemesPanel.vue'
  * in der App auf die zugehörige Einstellung verweisen, statt "steht irgendwo
  * in den Einstellungen" zu sagen.
  */
-defineProps<{ tab: SettingsTab; env: EnvInfo | null }>()
+defineProps<{
+  tab: SettingsTab
+  env: EnvInfo | null
+  envError?: string | null
+  provenanceWarning?: ErrorDetail | null
+}>()
 
 const emit = defineEmits<{
   (event: 'update:tab', tab: SettingsTab): void
@@ -89,11 +94,11 @@ const languages = computed(() => LOCALES.map((value) => ({ value, label: t(`lang
       </template>
 
       <template #backups>
-        <BackupsPanel />
+        <BackupsPanel :provenance-warning="provenanceWarning" />
       </template>
 
       <template #environment>
-        <EnvironmentPanel :env="env" />
+        <EnvironmentPanel :env="env" :error="envError" />
       </template>
 
       <template #links>
