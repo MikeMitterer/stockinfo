@@ -630,6 +630,14 @@ export const de = {
       migration_pending: 'Ein Datenumzug wartet auf Bestätigung; bis dahin ist StockInfo gesperrt.',
       startup_failed: 'StockInfo konnte nicht starten. Das Serverprotokoll nennt den Grund.',
       startup_running: 'StockInfo startet noch. Versuch es gleich noch einmal.',
+      // Beide Sätze stehen auch in `app/access_guard.py`, für die Seite ohne Dashboard.
+      host_not_allowed:
+        'StockInfo kennt den Hostnamen {host} nicht. Trag ihn in die Einstellung ' +
+        'ALLOWED_HOSTS ein und starte StockInfo neu, oder öffne StockInfo über die IP-Adresse.',
+      foreign_origin:
+        'StockInfo hat die Anfrage abgelehnt, weil sie von einer anderen Webseite kommt. ' +
+        'Vertraust du ihr, trag ihre Adresse in die Einstellung CORS_ORIGINS ein und starte ' +
+        'StockInfo neu.',
       identity_conflict:
         'Zwei gespeicherte Papiere beanspruchen dieselbe Identität — ' +
         'sie müssen erst zusammengeführt werden.',

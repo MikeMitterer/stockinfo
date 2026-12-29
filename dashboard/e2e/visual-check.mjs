@@ -22,6 +22,7 @@
 // `.tmp/visual-check/<Zeitstempel>/`. Exit-Code 0 nur, wenn alle Wege grün sind.
 import { spawn, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -48,6 +49,8 @@ if (process.env.DB_COPY && HEADLESS) {
 }
 const WINDOW_X = 100
 const VIEWPORT = { width: 1512, height: 860 }
+// Die fremde Webseite in W23; Chrome löst den Namen auf 127.0.0.1 auf.
+const FOREIGN_HOST = 'evil.example'
 
 class CheckFailed extends Error {}
 
@@ -193,10 +196,11 @@ async function way(id, title, expect, body) {
   // Fensterbreite lassen sich je Seite wählen (W15, W16).
   const newContext = async ({ locale = 'en-US', viewport = VIEWPORT, hasTouch = false } = {}) => {
     const created = await browser.newContext({ viewport, colorScheme: 'dark', locale, hasTouch })
-    // Ohne Netz zugesagt: Jede Anfrage an etwas anderes als 127.0.0.1 ist ein Fehler.
+    // Ohne Netz zugesagt: Jede Anfrage an etwas anderes als diesen Rechner ist ein Fehler.
     created.on('request', (request) => {
       const url = request.url()
-      if (/^https?:/.test(url) && !url.startsWith('http://127.0.0.1:')) externalRequests.push(url)
+      const local = ['127.0.0.1', FOREIGN_HOST].some((host) => url.startsWith(`http://${host}:`))
+      if (/^https?:/.test(url) && !local) externalRequests.push(url)
     })
     created.on('response', (response) => {
       if (response.status() >= 400) httpErrors.push({ status: response.status(), url: response.url() })
@@ -214,6 +218,7 @@ async function way(id, title, expect, body) {
   const shots = []
   const ctx = {
     context,
+    browserContext: newContext,
     async page(path = '/', options = null) {
       const page = await (options ? await newContext(options) : context).newPage()
       await page.goto(state.server.base + path)
@@ -646,7 +651,8 @@ try {
     // Sichtbare Läufe auf dem Hauptmonitor (Mike, 2026-10-02): Unter macOS
     // liegt dessen Ursprung bei (0,0); 100 px Abstand links lassen das Dock
     // frei. `ctx.page` prüft die Lage je Seite.
-    args: ['--no-first-run', ...(HEADLESS ? [] : [`--window-position=${WINDOW_X},0`])],
+    // Der fremde Hostname aus W23 zeigt auf diesen Rechner, nicht ins Netz.
+    args: ['--no-first-run', `--host-resolver-rules=MAP ${FOREIGN_HOST} 127.0.0.1`, ...(HEADLESS ? [] : [`--window-position=${WINDOW_X},0`])],
   })
 
   await way('W1', 'Start', {}, async (ctx) => {
@@ -1769,6 +1775,45 @@ try {
     await input.focus()
     await page.keyboard.press('ControlOrMeta+V')
     check(await input.inputValue() === '^GDAXI', 'Einfügen ins Eingabefeld klappt nicht')
+  })
+
+  // Eine echte zweite Webseite im selben Browser: Nur Chrome setzt `Origin`,
+  // `Sec-Fetch-Site` und `Referer` so, wie sie draußen ankommen.
+  await way('W23', 'Fremde Webseite', {
+    http: [{ status: 403, url: '/backups' }, { status: 403, url: `${FOREIGN_HOST}:` }],
+    console: [/frame-ancestors/],
+  }, async (ctx) => {
+    const target = state.server.base
+    const backups = async () => (await api(state.server, '/backups')).body.backups.length
+    const before = await backups()
+    const foreign = createHttpServer((_request, response) => {
+      response.setHeader('Content-Type', 'text/html')
+      response.end(`<h1>Fremde Webseite</h1><a href="${target}/">StockInfo</a>
+        <img src="${target}/quote?symbol=FREMD.DE"><iframe src="${target}/"></iframe>
+        <script>fetch('${target}/backups', { method: 'POST', mode: 'no-cors' })</script>`)
+    })
+    await new Promise((done) => foreign.listen(0, '127.0.0.1', done))
+    try {
+      const page = await ctx.context.newPage()
+      await page.goto(`http://${FOREIGN_HOST}:${foreign.address().port}/`)
+      await settle(page)
+      check(await backups() === before, 'fremde Webseite hat eine Sicherung angelegt')
+      // Die Antwort auf das Bild gibt Chrome nicht heraus; der Server nennt sie.
+      const refused = state.server.lines.join('').split('\n').filter((line) => line.includes('foreign_origin'))
+      check(refused.some((line) => line.includes('/quote')), 'GET /quote der fremden Webseite wurde nicht abgewiesen')
+      await page.getByRole('link', { name: 'StockInfo' }).click()
+      await settle(page)
+      check(await page.locator('.instrument-row').count() > 0, 'Link von außen öffnet das Dashboard nicht')
+    } finally {
+      foreign.close()
+    }
+
+    // DNS-Rebinding: derselbe fremde Name, jetzt mit der Adresse von StockInfo.
+    const rebound = await (await ctx.browserContext({ locale: 'de-AT' })).newPage()
+    await rebound.goto(target.replace('127.0.0.1', FOREIGN_HOST))
+    const text = await rebound.locator('body').innerText()
+    check(text.includes(FOREIGN_HOST) && text.includes('ALLOWED_HOSTS'), `Ablehnung nennt Name und Einstellung nicht: ${text}`)
+    await ctx.shot(rebound, 'unknown-host')
   })
 
   await way('W19', 'Ausfall', {

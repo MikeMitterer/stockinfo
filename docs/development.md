@@ -174,6 +174,7 @@ from `.env.example`:
 | `EXTRAETF_ETF_URL` / `EXTRAETF_STOCK_URL` | profile link templates (placeholder `{isin}`) | extraetf.com/… |
 | `YAHOO_URL` | Yahoo link template (placeholder `{symbol}`) | de.finance.yahoo.com/… |
 | `CORS_ORIGINS` | web pages on another address that may call the API, as a JSON list | `["http://localhost:5173"]` |
+| `ALLOWED_HOSTS` | further [hostnames](../docker/README.md#hostnames) StockInfo answers to, as a JSON list | `[]` |
 
 By default `make dev-up` listens on `127.0.0.1`, so only your own computer
 reaches it. `HOST=0.0.0.0` makes it reachable from your network, for example

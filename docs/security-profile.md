@@ -129,7 +129,17 @@ dort keine Zusage.
   `0.0.0.0:8000` (`ENV` und `CMD` in `docker/Dockerfile`); wer ihn erreicht,
   entscheidet die Port-Freigabe von `docker run`. `host` in `app/config.py`
   bindet nichts, es erscheint nur in `GET /env`.
-- CORS erlaubt per Vorgabe nur `http://localhost:5173` (`cors_origins`).
+- **Fremde Webseiten:** `rejection` in `app/access_guard.py` weist jede Anfrage
+  ab, die ein Browser für eine andere Webseite schickt. Ausgenommen sind die
+  Ursprünge aus `CORS_ORIGINS` (Vorgabe nur `http://localhost:5173`) und das
+  Öffnen von Dashboard und `/docs`. Beide lassen sich nicht in einen fremden
+  Rahmen einbetten (`FRAME_POLICY`).
+- **Hostnamen:** Dieselbe Funktion weist unbekannte Hostnamen ab (Schutz vor
+  DNS-Rebinding). Erlaubt sind IP-Adressen, private Namen und `ALLOWED_HOSTS`.
+- **Restlücke:** Über `http://` an eine Adresse außer `localhost` schickt der
+  Browser kein `Sec-Fetch-Site`. Unterdrückt die fremde Seite auch den
+  `Referer`, ist ihr `GET` nicht von `curl` zu unterscheiden. `GET /quote` kann
+  so ein Instrument anlegen; lesen kann die Seite die Antwort nicht.
 - **Offen:** Die App setzt heute ein vertrauenswürdiges Heimnetz mit einem
   Betreiber voraus. Ob das die Grundsatzentscheidung ist oder eine Anmeldung
   kommen soll, ist nicht entschieden.

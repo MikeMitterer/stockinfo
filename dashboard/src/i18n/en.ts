@@ -543,6 +543,12 @@ export const en = {
       migration_pending: 'A data migration awaits confirmation; until then StockInfo is locked.',
       startup_failed: 'StockInfo could not start. The server log names the reason.',
       startup_running: 'StockInfo is still starting. Please try again in a moment.',
+      host_not_allowed:
+        'StockInfo does not know the hostname {host}. Add it to the setting ALLOWED_HOSTS ' +
+        'and restart StockInfo, or open StockInfo by its IP address.',
+      foreign_origin:
+        'StockInfo rejected the request because it comes from another website. If you trust ' +
+        'it, add its address to the setting CORS_ORIGINS and restart StockInfo.',
       identity_conflict:
         'Two stored instruments claim the same identity — they have to be ' +
         'merged first.',
