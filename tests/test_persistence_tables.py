@@ -13,34 +13,13 @@ from pathlib import Path
 import pytest
 
 from app.persistence.db import init_db, run_migration
-from app.persistence.tables import (
-    DailyCloseRecord,
-    DailyMetaRecord,
-    DetailOverrideRecord,
-    DetailValueRecord,
-    FxRateRecord,
-    FxSeriesRecord,
-    InstrumentOverrideRecord,
-    InstrumentRecord,
-    MetaRecord,
-    MigrationRejectionRecord,
-    QuoteRecord,
-)
+from app.persistence import tables
+from app.persistence.tables import MigrationRejectionRecord
 from tests.legacy_schema import LEGACY_FIRST_SEEN, create_legacy_tables
 
-RECORDS = [
-    InstrumentRecord,
-    QuoteRecord,
-    DailyCloseRecord,
-    DetailValueRecord,
-    DetailOverrideRecord,
-    DailyMetaRecord,
-    FxRateRecord,
-    FxSeriesRecord,
-    MetaRecord,
-    InstrumentOverrideRecord,
-    MigrationRejectionRecord,
-]
+# Gelesen statt aufgezählt: Ein neues Tabellenmodell ist damit von selbst geprüft.
+RECORDS = [record for record in vars(tables).values() if hasattr(record, "__table__")]
+assert MigrationRejectionRecord in RECORDS, "die Sammlung findet die Modelle nicht"
 
 
 def _fresh(tmp_path: Path) -> Path:

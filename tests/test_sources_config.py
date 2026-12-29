@@ -332,6 +332,20 @@ def test_ein_verweis_findet_den_wert_aus_den_einstellungen(tmp_path: Path) -> No
     assert config.config_for("openfigi") == {"api_key": "aus-den-einstellungen"}
 
 
+def test_eine_echte_umgebungsvariable_gewinnt_gegen_die_einstellungen(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Dieselbe Rangfolge wie in `Settings`: Umgebung vor Projektdatei."""
+    monkeypatch.setenv("OPENFIGI_API_KEY", "aus-der-umgebung")
+
+    config = load_sources_config(
+        _write(tmp_path, {"providers": {"openfigi": {"api_key": "${OPENFIGI_API_KEY}"}}}),
+        Settings(openfigi_api_key="aus-den-einstellungen"),
+    )
+
+    assert config.config_for("openfigi") == {"api_key": "aus-der-umgebung"}
+
+
 def test_die_verdrahtung_liest_die_konfiguration(tmp_path: Path, monkeypatch) -> None:
     """Die Gegenprobe zur Kaskade: `_chain` folgt der Datei.
 

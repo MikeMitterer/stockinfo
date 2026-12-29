@@ -81,11 +81,13 @@ describe('MigrationGate · Phase 1', () => {
   })
 
   it('zeigt die Bilanz, damit die Liste als vollständig lesbar ist', () => {
-    const text = mountGate().text()
+    const items = mountGate().findAll('.gate__balance-item')
 
-    expect(text).toContain('5')
-    expect(text).toContain(i18n.global.t('migration.balanceMigrating'))
-    expect(text).toContain(i18n.global.t('migration.balanceRejected'))
+    expect(items.map((item) => [item.get('dt').text(), item.get('dd').text()])).toEqual([
+      [i18n.global.t('migration.balanceMigrating'), '5'],
+      [i18n.global.t('migration.balanceUnchanged'), '1'],
+      [i18n.global.t('migration.balanceRejected'), '1'],
+    ])
   })
 
   it('warnt vor dem Knopf zum Sichern', () => {
@@ -104,9 +106,11 @@ describe('MigrationGate · Phase 1', () => {
     expect(gate.emitted('confirm')).toHaveLength(1)
   })
 
-  it('sperrt den Knopf, solange der Umzug läuft', () => {
+  it('sperrt Umzug und Sicherung, solange der Umzug läuft', () => {
     const gate = mountGate({ phase: 'confirming' })
+
     expect(gate.text()).toContain(i18n.global.t('migration.confirming'))
+    expect(gate.findAll('button').map((button) => button.attributes('disabled'))).toEqual(['', ''])
   })
 })
 

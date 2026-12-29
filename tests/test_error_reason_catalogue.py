@@ -33,17 +33,18 @@ _MIN_SENTENCE_LENGTH = 15
 # Wo `reason.ts` nach dem Satz zu einer Kennung sucht, in dieser Reihenfolge.
 _SCOPES = ("  errors: {", "  migration: {")
 
-# Konstruktoren einer Fehlerantwort und die Stelle ihres Codes: Position oder
-# Schlüsselwort. `ApiError(status, code, …)` trägt ihn an zweiter Stelle.
+# Konstruktoren einer Fehlerantwort und die Stelle ihrer Kennung: Schlüsselwort
+# und Position. `ApiError(status, code, …)` trägt sie an zweiter Stelle.
 _CODE_CARRIERS = {
-    "ApiError": 1,
-    "BackupError": 0,
-    "DetailValueError": 0,
-    "IntakeRejected": 0,
-    "ErrorDetail": None,
-    "BackupErrorDetail": None,
-    "BackupReason": None,
-    "AmbiguousSymbolDetail": None,
+    "HTTPException": ("detail", 1),
+    "ApiError": ("code", 1),
+    "BackupError": ("code", 0),
+    "DetailValueError": ("code", 0),
+    "IntakeRejected": ("code", 0),
+    "ErrorDetail": ("code", None),
+    "BackupErrorDetail": ("code", None),
+    "BackupReason": ("code", None),
+    "AmbiguousSymbolDetail": ("code", None),
 }
 
 
@@ -60,22 +61,33 @@ def _string_constant(node: ast.AST) -> str | None:
     return None
 
 
-def _backend_codes() -> dict[str, str]:
+def _assigned_text(node: ast.AST) -> tuple[str, str] | None:
+    """Name und Text einer Zuweisung, mit oder ohne Typangabe (`X = …`, `X: str = …`)."""
+    if isinstance(node, ast.Assign) and len(node.targets) == 1:
+        target = node.targets[0]
+    elif isinstance(node, ast.AnnAssign) and node.value is not None:
+        target = node.target
+    else:
+        return None
+    text = _string_constant(node.value)
+    return (target.id, text) if isinstance(target, ast.Name) and text else None
+
+
+def _codes_in(path: Path, tree: ast.Module) -> dict[str, str]:
     """Kennung → Fundstelle, für jede `REASON_*`-Konstante und jeden `BackupError`-Code."""
     codes: dict[str, str] = {}
-    for path, tree in _modules():
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ClassDef) and node.name == "BackupError":
-                for statement in node.body:
-                    if isinstance(statement, ast.Assign) and (value := _string_constant(statement.value)):
-                        codes[value] = f"{path}:{statement.lineno}"
-            if not isinstance(node, ast.Assign) or len(node.targets) != 1:
-                continue
-            target = node.targets[0]
-            value = _string_constant(node.value)
-            if isinstance(target, ast.Name) and target.id.startswith("REASON_") and value:
-                codes[value] = f"{path}:{node.lineno}"
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and node.name == "BackupError":
+            for statement in node.body:
+                if assigned := _assigned_text(statement):
+                    codes[assigned[1]] = f"{path}:{statement.lineno}"
+        elif (assigned := _assigned_text(node)) and assigned[0].startswith("REASON_"):
+            codes[assigned[1]] = f"{path}:{node.lineno}"
     return codes
+
+
+def _backend_codes() -> dict[str, str]:
+    return {code: where for path, tree in _modules() for code, where in _codes_in(path, tree).items()}
 
 
 def _misfit_codes() -> set[str]:
@@ -99,6 +111,19 @@ def test_das_inventar_findet_die_kennungen() -> None:
     codes = _backend_codes()
 
     assert {"quote_unavailable", "instrument_not_stored", "detail_not_editable", "backup_not_found"} <= set(codes)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'REASON_X = "probe"',
+        'REASON_X: str = "probe"',
+        'class BackupError:\n    code = "probe"',
+        'class BackupError:\n    code: str = "probe"',
+    ],
+)
+def test_die_sammlung_kennt_jede_schreibweise_einer_kennung(source: str) -> None:
+    assert _codes_in(Path("probe.py"), ast.parse(source)) == {"probe": f"probe.py:{source.count(chr(10)) + 1}"}
 
 
 @pytest.mark.parametrize("catalogue", _CATALOGUES, ids=lambda path: path.name)
@@ -146,6 +171,25 @@ def test_die_textgrenze_kommt_aus_dem_backend(catalogue: Path) -> None:
     assert rejected.value.params == {"field": "fund_domicile", "max_length": str(TEXT_MAX_LENGTH)}
 
 
+def _literals_in(path: Path, tree: ast.Module) -> list[str]:
+    """Fehlerkonstruktoren, deren Code oder Text als Literal oder f-String dasteht."""
+    findings: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
+        if name not in _CODE_CARRIERS:
+            continue
+        keyword_name, position = _CODE_CARRIERS[name]
+        candidates = [keyword.value for keyword in node.keywords if keyword.arg == keyword_name]
+        if position is not None and len(node.args) > position:
+            candidates.append(node.args[position])
+        if any(isinstance(candidate, (ast.Constant, ast.JoinedStr)) for candidate in candidates):
+            findings.append(f"{path}:{node.lineno} {name} mit Literal in `{keyword_name}`")
+    return findings
+
+
 def test_keine_fehlerantwort_traegt_einen_satz_oder_ein_codeliteral() -> None:
     """Der Riegel hinter dem Inventar.
 
@@ -154,28 +198,25 @@ def test_keine_fehlerantwort_traegt_einen_satz_oder_ein_codeliteral() -> None:
 
     * ein Code als Literal in einem Fehlerkonstruktor, etwa
       ``ApiError(404, "irgendwas")`` statt einer `REASON_*`-Konstante;
-    * ein Text in ``HTTPException(detail=…)`` als Literal oder f-String — die
-      Form, die T-139 abgelöst hat.
+    * ein Text in ``HTTPException(…)`` als Literal oder f-String — die Form,
+      die T-139 abgelöst hat.
     """
-    findings: list[str] = []
-    for path, tree in _modules():
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            func = node.func
-            name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
-            if name == "HTTPException":
-                for keyword in node.keywords:
-                    if keyword.arg == "detail" and isinstance(keyword.value, (ast.Constant, ast.JoinedStr)):
-                        findings.append(f"{path}:{node.lineno} HTTPException mit Text")
-            if name not in _CODE_CARRIERS:
-                continue
-            position = _CODE_CARRIERS[name]
-            candidates = [keyword.value for keyword in node.keywords if keyword.arg == "code"]
-            if position is not None and len(node.args) > position:
-                candidates.append(node.args[position])
-            for candidate in candidates:
-                if isinstance(candidate, (ast.Constant, ast.JoinedStr)):
-                    findings.append(f"{path}:{node.lineno} {name} mit Code-Literal")
+    findings = [finding for path, tree in _modules() for finding in _literals_in(path, tree)]
 
     assert not findings, "\n".join(findings)
+
+
+@pytest.mark.parametrize(
+    ("source", "forbidden"),
+    [
+        ('HTTPException(status_code=404, detail="Nicht da")', True),
+        ('HTTPException(404, "Nicht da")', True),
+        ('HTTPException(404, f"{isin} ist nicht da")', True),
+        ("HTTPException(503, REASON_STARTUP_FAILED)", False),
+        ('ApiError(404, "irgendwas")', True),
+        ('errors.ApiError(404, code="irgendwas")', True),
+        ("ApiError(404, REASON_X)", False),
+    ],
+)
+def test_der_riegel_erkennt_jede_aufrufform(source: str, forbidden: bool) -> None:
+    assert bool(_literals_in(Path("probe.py"), ast.parse(source))) is forbidden

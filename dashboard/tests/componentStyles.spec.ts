@@ -16,8 +16,11 @@
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
+import { compileString } from 'sass'
 import { describe, expect, it } from 'vitest'
+import { parse, type SFCStyleBlock } from 'vue/compiler-sfc'
 
 const SRC = resolve(process.cwd(), 'src')
 
@@ -52,21 +55,57 @@ interface StyleOverride {
   properties: string[]
 }
 
+const SHARED_STYLES = resolve(process.cwd(), 'node_modules/@mmit/ux-foundation/src/styles/_shared.scss')
+
+/**
+ * Das fertige CSS einer Komponente.
+ *
+ * Übersetzt statt im Quelltext gesucht: `&__alert {` und ein Mixin nennen die
+ * Klasse oder die Eigenschaft nicht, das Ergebnis schon.
+ */
+function compiledStyles(styles: SFCStyleBlock[], path: string): string {
+  return styles
+    .map((style) =>
+      compileString(`@use "@mmit/ux-foundation/styles/shared" as *;\n${style.content}`, {
+        url: pathToFileURL(path),
+        importers: [{
+          findFileUrl: (url) =>
+            url === '@mmit/ux-foundation/styles/shared' ? pathToFileURL(SHARED_STYLES) : null,
+        }],
+      }).css.replace(/\/\*.*?\*\//gs, ''),
+    )
+    .join('\n')
+}
+
+/** Was der Wächter vom Syntaxbaum des Templates braucht; `:class` heißt dort `bind`. */
+interface TemplateNode {
+  tag?: string
+  props?: { name: string; value?: { content: string } }[]
+  children?: TemplateNode[]
+}
+
+/** Feste Klassennamen an `N…`-Elementen. */
+function naiveClassNames({ tag = '', props = [], children = [] }: TemplateNode): string[] {
+  const own = /^N[A-Z]/.test(tag) ? props.filter((prop) => prop.name === 'class') : []
+  return [
+    ...own.flatMap((prop) => prop.value?.content.split(/\s+/) ?? []),
+    ...children.flatMap(naiveClassNames),
+  ]
+}
+
 /** Sucht Klassen, die an einer Naive-Komponente hängen und eigenes CSS tragen. */
 function findOverrides(source: string, file: string): StyleOverride[] {
-  const template = source.split('<template>')[1]?.split('<style')[0] ?? ''
-  const style = source.split('<style')[1] ?? ''
-
-  const classNames = new Set<string>()
-  for (const match of template.matchAll(/<N[A-Za-z]+\b[^>]*?\sclass="([^"]+)"/gs)) {
-    for (const name of (match[1] ?? '').split(/\s+/)) classNames.add(name)
-  }
+  const { template, styles } = parse(source).descriptor
+  const classNames = new Set(template?.ast ? naiveClassNames(template.ast as TemplateNode) : [])
+  if (classNames.size === 0) return []
+  const rules = [...compiledStyles(styles, resolve(process.cwd(), file)).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
 
   const findings: StyleOverride[] = []
   for (const className of classNames) {
-    const rule = new RegExp(`\\.${className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{((?:[^{}]|\\{[^{}]*\\})*)\\}`, 'g')
-    for (const match of style.matchAll(rule)) {
-      const block = match[1] ?? ''
+    // Der letzte Teil des Selektors ist das Element, für das die Regel gilt.
+    const target = new RegExp(`\\.${className}(?![\\w-])[^\\s>+~]*$`)
+    for (const [, selectors = '', block = ''] of rules) {
+      if (!selectors.split(',').some((selector) => target.test(selector.trim()))) continue
       const properties = COMPONENT_PROPERTIES.filter((name) => {
         const declarations = block.matchAll(new RegExp(`(?<![\\w-])${name}\\s*:\\s*([^;}]+)`, 'g'))
         // Null erlaubt einem Flex-Element zu schrumpfen; feste Mindestbreiten bleiben verboten.
@@ -86,6 +125,21 @@ describe('Layout-Ausnahme für schrumpfende Flex-Elemente', () => {
     ['padding: 0;', true],
   ])('%s bleibt korrekt eingeordnet', (declaration, forbidden) => {
     const source = `<template><NSelect class="probe" /></template><style>.probe { ${declaration} }</style>`
+    expect(findOverrides(source, 'probe.vue').length > 0).toBe(forbidden)
+  })
+})
+
+describe('Schreibweisen, die der Wächter kennt', () => {
+  it.each([
+    ['BEM-Kurzform', '<NAlert class="gate__alert" />', '.gate { &__alert { margin: 1rem; } }', true],
+    ['Mixin', '<NAlert class="alert" />', '@mixin tight { padding: 0; } .alert { @include tight; }', true],
+    ['Zustand', '<NButton class="save" />', '.save:hover { color: red; }', true],
+    ['Pfeil vor der Klasse', '<NButton @click="() => save()" class="save" />', '.save { height: 3rem; }', true],
+    ['Klasse am eigenen Element', '<div class="box"><NAlert /></div>', '.box { margin: 1rem; }', false],
+    ['Element darin', '<NCard class="card"><p /></NCard>', '.card p { margin: 0; }', false],
+    ['Layout', '<NButton class="save" />', '.save { flex: 1; width: 100%; }', false],
+  ])('%s', (_, template, style, forbidden) => {
+    const source = `<template>${template}</template><style lang="scss">${style}</style>`
     expect(findOverrides(source, 'probe.vue').length > 0).toBe(forbidden)
   })
 })

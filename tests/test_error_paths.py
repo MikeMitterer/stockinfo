@@ -238,11 +238,8 @@ def test_eine_gestoerte_devisenquelle_neben_einem_nichttreffer_bleibt_502(
 # ─── Die Kennung an der Eingangstür ───────────────────────────────────────────
 
 
-# **Ein Inventar, keine Ableitung.** Der erste Anlauf filterte auf `"{isin}"`
-# im Pfad und fand damit fünf von sieben Wegen: `GET /analyze?isin=…` und
-# `PUT /instruments/by-symbol/{symbol}/isin` rufen die Prüfung direkt auf und
-# tragen die ISIN nicht im Pfadnamen. Eine Liste, die man aus einer Zeichenkette
-# errät, behauptet Vollständigkeit und hat sie nicht.
+# Jeder Weg, der eine ISIN annimmt, mit einer Anfrage, die eine unbrauchbare
+# schickt. Dass keiner fehlt, prüft `test_jeder_weg_mit_einer_isin_steht_im_inventar`.
 #
 # Je Weg steht hier, **welche 422-Formen dort wirklich vorkommen** — gemessen,
 # nicht angenommen. `ErrorDetail` an jedem, weil die gemeinsame Prüfung überall
@@ -250,18 +247,41 @@ def test_eine_gestoerte_devisenquelle_neben_einem_nichttreffer_bleibt_502(
 # Fließtext-Form `DetailText` gibt es seit T-139 nicht mehr: Zeitfenster,
 # Symbolformat und fehlende Kennung antworten ebenfalls als `ErrorDetail`.
 ISIN_ROUTES = [
-    ("/quote/{isin}", "get", {"ErrorDetail"}),
-    ("/quote/{isin}/daily", "get", {"ErrorDetail", "HTTPValidationError"}),
-    ("/quote/{isin}/history", "get", {"ErrorDetail", "HTTPValidationError"}),
-    ("/refresh/{isin}", "post", {"ErrorDetail"}),
-    ("/instruments/{isin}", "delete", {"ErrorDetail"}),
-    ("/analyze", "get", {"ErrorDetail"}),
+    ("/quote/{isin}", "get", {"ErrorDetail"}, {}),
+    ("/quote/{isin}/daily", "get", {"ErrorDetail", "HTTPValidationError"}, {}),
+    ("/quote/{isin}/history", "get", {"ErrorDetail", "HTTPValidationError"}, {}),
+    ("/refresh/{isin}", "post", {"ErrorDetail"}, {}),
+    ("/instruments/{isin}", "delete", {"ErrorDetail"}, {}),
+    ("/analyze", "get", {"ErrorDetail"}, {"params": {"isin": "BTC-EUR"}}),
     (
         "/instruments/by-symbol/{symbol}/isin",
         "put",
         {"ErrorDetail", "HTTPValidationError"},
+        {"json": {"isin": "BTC-EUR"}},
     ),
 ]
+
+
+def _takes_isin(schema: dict, operation: dict) -> bool:
+    """Nimmt der Weg eine ISIN an — im Pfad, als Parameter oder im Rumpf?"""
+    if any(parameter["name"] == "isin" for parameter in operation.get("parameters", [])):
+        return True
+    content = operation.get("requestBody", {}).get("content", {})
+    reference = content.get("application/json", {}).get("schema", {}).get("$ref", "")
+    model = schema["components"]["schemas"].get(reference.rsplit("/", 1)[-1], {})
+    return "isin" in model.get("properties", {})
+
+
+def test_jeder_weg_mit_einer_isin_steht_im_inventar(client: TestClient) -> None:
+    schema = client.get("/openapi.json").json()
+
+    accepting = {
+        (path, method)
+        for path, operations in schema["paths"].items()
+        for method, operation in operations.items()
+        if _takes_isin(schema, operation)
+    }
+    assert accepting == {(path, method) for path, method, *_ in ISIN_ROUTES}
 
 
 def _declared_422_forms(schema: dict, path: str, method: str) -> set[str]:
@@ -292,8 +312,7 @@ def test_der_vertrag_nennt_je_route_alle_moeglichen_422_formen(
     """
     schema = client.get("/openapi.json").json()
 
-    for path, method, expected in ISIN_ROUTES:
-        assert path in schema["paths"], f"{path} fehlt im Vertrag"
+    for path, method, expected, _ in ISIN_ROUTES:
         assert _declared_422_forms(schema, path, method) == expected, (
             f"{method.upper()} {path}"
         )
@@ -302,7 +321,7 @@ def test_der_vertrag_nennt_je_route_alle_moeglichen_422_formen(
 def test_jeder_isin_weg_liefert_zur_laufzeit_die_zugesagte_kennung(
     client: TestClient,
 ) -> None:
-    """Alle sieben Wege, mit derselben unbrauchbaren ISIN.
+    """Alle Wege des Inventars, mit derselben unbrauchbaren ISIN.
 
     Die Gegenprobe zur Vertragsprüfung darüber: Dort steht, was zugesagt ist,
     hier, was ankommt. Beides getrennt zu prüfen ist der Punkt — ein Vertrag,
@@ -311,22 +330,9 @@ def test_jeder_isin_weg_liefert_zur_laufzeit_die_zugesagte_kennung(
     Geprüft wird der **exakte** Rumpf: `["code"]` allein wäre auch bei
     `{"detail": {...}, "code": …}` grün.
     """
-    requests = [
-        ("get", "/quote/BTC-EUR", None),
-        ("get", "/quote/BTC-EUR/daily", None),
-        ("get", "/quote/BTC-EUR/history", None),
-        ("post", "/refresh/BTC-EUR", None),
-        ("delete", "/instruments/BTC-EUR", None),
-        ("get", "/analyze?isin=BTC-EUR", None),
-        ("put", "/instruments/by-symbol/EUNL.DE/isin", {"isin": "BTC-EUR"}),
-    ]
-
-    for method, url, payload in requests:
-        response = (
-            client.request(method, url, json=payload)
-            if payload is not None
-            else client.request(method, url)
-        )
+    for path, method, _, options in ISIN_ROUTES:
+        url = path.format(isin="BTC-EUR", symbol="EUNL.DE")
+        response = client.request(method, url, **options)
         assert response.status_code == 422, f"{method.upper()} {url}: {response.text}"
         assert response.json() == {
             "code": "invalid_isin_format",
