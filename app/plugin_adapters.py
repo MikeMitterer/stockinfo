@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from dataclasses import fields
 from datetime import date
+from typing import Any
 
 import structlog
 from stockinfo_plugin.invariants import (
@@ -67,6 +68,7 @@ from app.details import CANONICAL, definitions_for, validate_input
 from app.error_text import error_text
 from app.exchanges import EXCHANGES, exchange_name, pair_symbol, provider_alias
 from app.models import ErrorDetail
+from app.plugin_guard import GuardedSource
 from app.providers.base import (
     INSTRUMENT_TYPES,
     EtfDetails,
@@ -123,6 +125,17 @@ class _Adapter:
         close = getattr(self._source, "close", None)
         if callable(close):
             close()
+
+    def _is_outage(self, answer: object) -> bool:
+        """Konnte die Quelle nicht nachsehen? Der Grund steht dann im Protokoll.
+
+        Bei einer gekapselten Quelle hat ihn die Kapsel schon geschrieben.
+        """
+        if not isinstance(answer, Unavailable):
+            return False
+        if not isinstance(self._source, GuardedSource):
+            logger.warning("source_unavailable", source=self.name, error=answer.error)
+        return True
 
     def _serves(self, identity: Identity, instrument_type: str | None) -> bool:
         """Bedient die Quelle diese Identitätsform und diese Gattung?
@@ -362,14 +375,16 @@ class QuoteAdapter(_Adapter):
         return bool(getattr(unwrap(self._source), "cacheable", True))
 
     def fetch_quote(self, instrument: ResolvedInstrument) -> RawQuote | None:
+        """Der Kurs für den Core. **`None` heißt dort „kein Kurs"**, warum auch immer."""
+        return self.answer_quote(instrument).value
+
+    def answer_quote(self, instrument: ResolvedInstrument) -> SourceAnswer[RawQuote]:
         """Holt den Kurs zu einer aufgelösten Identität.
 
         Returns:
-            `RawQuote`, oder ``None`` wenn es keinen gibt. **`None` heißt für
-            den Core „kein Kurs"** — die feinere Unterscheidung des Vertrags
-            zwischen `NotFound` und `Unavailable` steht im Protokoll, damit sie
-            nicht verlorengeht, aber der Core kennt an dieser Stelle nur zwei
-            Ausgänge.
+            `RawQuote` als Wert, oder keiner, wenn es ihn nicht gibt. Dann sagt
+            `disturbed`, ob die Quelle ausgefallen ist; die Analyse zeigt den
+            Unterschied.
 
             Gattung und Börse setzt der Adapter **nicht**: Sie sind
             Eigenschaften des Papiers und kommen aus der Auflösung. Den Namen
@@ -380,26 +395,28 @@ class QuoteAdapter(_Adapter):
         identity = instrument.identity()
         if identity is None:
             logger.info("quote_without_identity", symbol=instrument.symbol)
-            return None
+            return SourceAnswer()
 
         # **Der Vorfilter — hier, nach der Auflösung.** Erst jetzt sind Form
         # und Gattung bekannt; vor dem Resolver wären sie es nicht gewesen. Eine
         # Quelle, die diese Form gar nicht bedient, kostet damit keine Anfrage
         # und kein Kontingent.
         if not self._serves(identity, instrument.type):
-            return None
+            return SourceAnswer()
 
         answer = self._source.fetch_quote(QuoteRequest(identity=identity))
 
         if isinstance(answer, Quote):
-            return RawQuote(
-                symbol=instrument.symbol,
-                price=answer.price,
-                quote_time=answer.as_of.isoformat(),
-                currency=answer.currency,
-                volume=answer.volume,
-                name=(answer.name or "").strip() or None,
-                isin=instrument.isin,
+            return SourceAnswer(
+                RawQuote(
+                    symbol=instrument.symbol,
+                    price=answer.price,
+                    quote_time=answer.as_of.isoformat(),
+                    currency=answer.currency,
+                    volume=answer.volume,
+                    name=(answer.name or "").strip() or None,
+                    isin=instrument.isin,
+                )
             )
 
         logger.info(
@@ -408,7 +425,7 @@ class QuoteAdapter(_Adapter):
             symbol=instrument.symbol,
             outcome=type(answer).__name__,
         )
-        return None
+        return SourceAnswer(disturbed=self._is_outage(answer))
 
 
 class DailyAdapter(_Adapter):
@@ -483,7 +500,7 @@ class DailyAdapter(_Adapter):
         # ist dabei eine Störung** — `NotFound` und `NotResponsible` sind
         # vollständige Antworten, nur negative. Alle drei gleich zu melden
         # machte aus jedem Nichttreffer einen Ausfall.
-        return SourceAnswer(disturbed=isinstance(answer, Unavailable))
+        return SourceAnswer(disturbed=self._is_outage(answer))
 
 
 class FxAdapter(_Adapter):
@@ -502,7 +519,7 @@ class FxAdapter(_Adapter):
         answer = self._source.fetch_rate(FxRequest(base=base, quote=quote))
         if isinstance(answer, FxRate):
             return SourceAnswer(FxQuote(rate=answer.rate, quote_time=answer.as_of.isoformat()))
-        return SourceAnswer(disturbed=isinstance(answer, Unavailable))
+        return SourceAnswer(disturbed=self._is_outage(answer))
 
     def fetch_fx_history(self, base: str, quote: str) -> SourceAnswer[FxSeries]:
         """Alle früheren Kurse eines Paars.
@@ -521,7 +538,7 @@ class FxAdapter(_Adapter):
                 "fx_history_invalid", source=self.name, base=base, quote=quote, problem=problem
             )
             return SourceAnswer(disturbed=True)
-        return SourceAnswer(disturbed=isinstance(answer, Unavailable))
+        return SourceAnswer(disturbed=self._is_outage(answer))
 
 
 class MetadataAdapter(_Adapter):
@@ -575,7 +592,19 @@ class MetadataAdapter(_Adapter):
             isin=isin, symbol=symbol, preferred_mic=mic, currency=currency
         )
 
-    def fetch_etf(  # noqa: C901 - Prüfen, Umrechnen und Plausibilität je Messwert sind eine Kette; getrennt ginge die Reihenfolge verloren
+    def fetch_etf(
+        self, isin: str | None, symbol: str | None = None, **context: Any
+    ) -> EtfDetails | None:
+        """Die Messwerte für den Core, der einen Ausfall nicht unterscheidet.
+
+        Args:
+            isin: ISIN des Papiers, sofern bekannt.
+            symbol: Das Anbieter-Symbol.
+            **context: Die übrigen Angaben von `answer_etf`.
+        """
+        return self.answer_etf(isin, symbol, **context).value
+
+    def answer_etf(  # noqa: C901 - Prüfen, Umrechnen und Plausibilität je Messwert sind eine Kette; getrennt ginge die Reihenfolge verloren
         self,
         isin: str | None,
         symbol: str | None = None,
@@ -584,7 +613,7 @@ class MetadataAdapter(_Adapter):
         currency: str | None = None,
         identity: Identity | None = None,
         instrument_type: str | None = None,
-    ) -> EtfDetails | None:
+    ) -> SourceAnswer[EtfDetails]:
         """Die Messwerte als Datensatz — **mit Umrechnung und Herkunft**.
 
         **`identity` und `instrument_type` seit T-31** (Codex `#4`, Runde 5).
@@ -605,27 +634,33 @@ class MetadataAdapter(_Adapter):
 
         Returns:
             `EtfDetails` mit den Feldern, die die App kennt, in **ihren**
-            Einheiten. ``None``, wenn die Quelle nichts liefert oder nicht
-            zuständig ist — der Core unterscheidet hier nicht.
+            Einheiten. Ohne Wert, wenn die Quelle nichts liefert oder nicht
+            zuständig ist.
 
             Ein Wert, dessen Einheit sich nicht umrechnen lässt (ein Betrag in
             Prozent), wird **nicht still übernommen**: Er fehlt, und der Grund
             steht im Protokoll. Eine falsche Zahl ist schlimmer als keine.
 
             Neue deklarierte Felder bleiben mit Namespace und Quelle erhalten.
+
+            `disturbed` nur bei einem gemeldeten Ausfall. ``None`` von der
+            Quelle zählt nicht dazu: Die eingebauten Quellen antworten so auch
+            auf ein Papier, das sie nicht kennen.
         """
         # **Der Vorfilter, jetzt auch hier** (Codex `#4`). Eine Quelle, die
         # diese Gattung nicht deklariert hat, wird gar nicht erst gefragt —
         # keine Anfrage, kein Kontingent, keine TER-Frage an eine Anleihe.
         if identity is not None and not self._serves(identity, instrument_type):
-            return None
+            return SourceAnswer()
 
         request = self._request(isin, symbol, exchange, currency)
         if not self._source.handles(request):
-            return None
+            return SourceAnswer()
         readings = self._source.fetch(request)
-        if readings is None:
-            return None
+        # Der Vertrag kennt hier kein `Unavailable`, die Kapsel macht es aber
+        # aus jeder Ausnahme.
+        if readings is None or self._is_outage(readings):
+            return SourceAnswer(disturbed=readings is not None)
         definitions = {
             definition.name.split(".")[-1]: definition
             for definition in definitions_for(self._source)
@@ -650,7 +685,7 @@ class MetadataAdapter(_Adapter):
                 values[definition.name] = entry.value
         values["source"] = self.name
         values["detail_readings"] = {self.name: normalized}
-        return EtfDetails(**values)
+        return SourceAnswer(EtfDetails(**values))
 
 
 _METRIC_FIELDS = frozenset(CANONICAL) & {field.name for field in fields(EtfDetails)}

@@ -27,8 +27,10 @@ from pathlib import Path
 import pytest
 import structlog
 from fastapi.testclient import TestClient
+from stockinfo_plugin import Unavailable
 
 from app.container import get_sources_config
+from app.plugin_adapters import FxAdapter
 from tests.app_client import app_on_volume, clear_service_caches
 
 SAMPLE = Path(__file__).resolve().parent / "_resources" / "assets.yaml"
@@ -488,6 +490,84 @@ def test_analyze_nennt_den_ausfall_ohne_seinen_text(
     assert (stage["source"], stage["status"], stage["detail"]) == ("leaky", "error", None)
     assert _SECRET not in response.text
     assert any(_SECRET in str(line.get("error")) for line in logs), "der Text fehlt im Protokoll"
+
+
+# Kurs- und Fondsdatenquelle mit derselben Antwort in beiden Rollen.
+_ANSWERING = '''
+from stockinfo_plugin import MetadataSource, NotFound, QuoteSource, Unavailable
+
+
+class Answering(QuoteSource, MetadataSource):
+    name = "answering"
+    api_version = 2
+    SUPPORTED_KINDS = frozenset({"listed"})
+    SUPPORTED_TYPES = frozenset({"etf"})
+
+    def handles(self, request) -> bool:
+        return True
+
+    def fetch_quote(self, request):
+        %s
+
+    def fetch(self, request):
+        %s
+
+
+SOURCES = [Answering]
+'''
+_FUND = "IE00B4L5Y983"
+
+
+@pytest.mark.parametrize(
+    ("quote", "readings", "status"),
+    [
+        ('raise RuntimeError("Netz weg")', 'raise RuntimeError("Netz weg")', "error"),
+        ('return Unavailable("Netz weg")', 'return Unavailable("Netz weg")', "error"),
+        ("return NotFound()", "return None", "empty"),
+    ],
+    ids=["wirft", "meldet-ausfall", "kennt-das-papier-nicht"],
+)
+def test_ein_ausfall_ist_in_der_analyse_kein_nichts_und_haelt_den_kurs_nicht_auf(
+    volume: Path, monkeypatch: pytest.MonkeyPatch, quote: str, readings: str, status: str
+) -> None:
+    """T-196: Eine werfende Fondsdatenquelle ließ sogar die Kursabfrage mit 500 scheitern."""
+    (volume / "plugins" / "answering.py").write_text(
+        _ANSWERING % (quote, readings), encoding="utf-8"
+    )
+    (volume / "sources.yaml").write_text(
+        "resolvers: [yaml-file]\nquotes: [answering, yaml-file]\ndaily: [yaml-file]\nfx: []\n"
+        f"etf_meta: [answering]\nproviders:\n  yaml-file:\n    path: {SAMPLE}\n",
+        encoding="utf-8",
+    )
+
+    with app_on_volume(volume, monkeypatch) as opened:
+        stages = opened.get("/analyze", params={"isin": _FUND}).json()["stages"]
+        answer = opened.get(f"/quote/{_FUND}")
+
+    found = {(stage["role"], stage["source"]): stage["status"] for stage in stages}
+    assert found[("quotes", "answering")] == status
+    assert found[("etf_meta", "answering")] == status
+    assert found[("quotes", "yaml-file")] == "ok", "die Ersatzquelle kam nicht dran"
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["price"] is not None
+
+
+def test_auch_eine_quelle_ohne_kapsel_nennt_ihren_ausfall_im_protokoll() -> None:
+    """Die eingebauten Quellen sind nicht gekapselt; das Dashboard verweist trotzdem aufs Protokoll."""
+
+    class Builtin:
+        name = "builtin"
+
+        def fetch_rate(self, request: object) -> Unavailable:
+            return Unavailable("Kurs ohne Währung")
+
+    with structlog.testing.capture_logs() as logs:
+        answer = FxAdapter(Builtin(), "XETR").fetch_fx_rate("EUR", "USD")
+
+    assert answer.disturbed
+    assert [(line["event"], line["source"], line["error"]) for line in logs] == [
+        ("source_unavailable", "builtin", "Kurs ohne Währung")
+    ]
 
 
 def test_ein_unbrauchbarer_waehrungscode_wird_mit_kennung_abgelehnt(
