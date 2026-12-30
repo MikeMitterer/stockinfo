@@ -240,14 +240,14 @@ StockInfo is built for its author's own use and shared free of charge. Issues an
 - [Source code and full documentation](https://github.com/MikeMitterer/stockinfo/blob/master/README.md)
 - [Release notes](https://github.com/MikeMitterer/stockinfo/blob/master/docs/release-notes.md)
 - [Changelog by release tag](https://github.com/MikeMitterer/stockinfo/blob/master/CHANGELOG.md)
-- [License: EUPL 1.2 only](https://github.com/MikeMitterer/stockinfo/blob/master/LICENSE)
+- [License: GNU AGPL 3.0, version 3 only](https://github.com/MikeMitterer/stockinfo/blob/master/LICENSE)
 
 Copyright © 2026 Michael Mitterer. **MangoLila GmbH** is the provider and licensor.
 
-StockInfo is licensed under the **[EUPL 1.2](https://github.com/MikeMitterer/stockinfo/blob/master/LICENSE)**, version 1.2 only. What it permits and requires, the consumer declaration and the contact are in the [License section of the README](https://github.com/MikeMitterer/stockinfo/blob/master/README.md#license).
+StockInfo is licensed under the **[GNU AGPL 3.0](https://github.com/MikeMitterer/stockinfo/blob/master/LICENSE)**, version 3 only. What it permits and requires, the consumer declaration and the contact are in the [License section of the README](https://github.com/MikeMitterer/stockinfo/blob/master/README.md#license).
 
-In the dashboard, **Settings → About** links to the EUPL in the selected UI language and to the consumer declaration.
+**Source code of the running version:** The image contains it at `/app/web/stockinfo-source.tgz`. In the dashboard, **Settings → About** offers it as a download, next to the license and the consumer declaration.
 
-The image includes `/app/LICENSE`, `/app/LICENSE.de.txt`, `/app/LICENSING.md`, the [third-party notices](https://github.com/MikeMitterer/stockinfo/blob/master/THIRD_PARTY_NOTICES.md) at `/app/THIRD_PARTY_NOTICES.md`, and the MIT licenses of the plugin API at `/app/plugin_api/LICENSE` and `/app/plugin_api/examples/us-example/LICENSE`. Image tags identify the source commit in the [source repository](https://github.com/MikeMitterer/stockinfo).
+The image also includes `/app/LICENSE`, `/app/LICENSING.md`, the [third-party notices](https://github.com/MikeMitterer/stockinfo/blob/master/THIRD_PARTY_NOTICES.md) at `/app/THIRD_PARTY_NOTICES.md`, the licenses of the packages in the dashboard at `/app/web/third-party-licenses.txt`, and the MIT licenses of the plugin API at `/app/plugin_api/LICENSE` and `/app/plugin_api/examples/us-example/LICENSE`.
 
 [↑ Contents](#contents)

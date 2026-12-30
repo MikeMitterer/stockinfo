@@ -1,8 +1,15 @@
 # Third-party notices
 
 StockInfo ships the following material by other authors in its dashboard and
-Docker image. Each item keeps its own license. Dependencies installed as
-packages carry their own license files and are not listed here.
+Docker image. Each item keeps its own license.
+
+Two groups are not listed here, because they bring their notices with them:
+
+- **Packages in the dashboard bundle:** their licenses are in
+  `third-party-licenses.txt` next to the dashboard, in the image at
+  `/app/web/third-party-licenses.txt`.
+- **Installed Python packages:** each has its license files in its own package
+  folder.
 
 ## Feather Icons
 

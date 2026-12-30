@@ -41,7 +41,7 @@ Curated summaries of selected releases. Every tagged change is in the
 
 - Version 1.0.0 introduced AGPL-3.0-or-later for the application and offered
   separate commercial terms. This is historical; the current license is
-  [EUPL 1.2 only](../LICENSING.md). The independent plugin API remains
+  [AGPL 3.0, version 3 only](../LICENSING.md). The independent plugin API remains
   under [MIT](../plugin_api/LICENSE).
 - `make build` includes and checks the license texts in the Docker image.
   `make push` accepts only the checked image from the current source commit.

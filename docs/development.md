@@ -55,9 +55,11 @@ installs BashLib and CLITheme; `help`, `info`, `hints`, `quality`, `audit`,
 `dev-up`, `dev-down`, `up`, `down`, `build`, `build-check`, `push` and
 `tag-*` need both and run `make setup` first when one of them is missing or
 too old. To build the
-image without these tools, run this instead of `make build`:
+image without these tools, run this instead of `make build`. The first command
+packs the committed source, which the image must contain:
 
 ```bash
+git archive --format=tgz --prefix=stockinfo/ -o stockinfo-source.tgz HEAD
 docker build -f docker/Dockerfile -t mangolila/stockinfo:latest .
 ```
 
@@ -385,18 +387,27 @@ TARGET=ghcr make build       # alternatively build for GitHub Container Registry
 TARGET=ghcr make push        # push to the same target used for the build
 ```
 
-`make build` copies the [EUPL license](../LICENSE), its [German text](../LICENSE.de.txt),
+`make build` copies the [AGPL license](../LICENSE), the
 [licensing and provider declaration](../LICENSING.md), the
 [third-party notices](../THIRD_PARTY_NOTICES.md), the
 [`plugin_api` MIT license](../plugin_api/LICENSE), and the example plugin's MIT
-license into the image. It checks the files, their SHA-256 hashes, the target
+license into the image.
+
+It also packs the source of the build commit into `stockinfo-source.tgz` with
+`git archive`. The dashboard offers this file under **Settings → About**, so
+everyone who uses an instance can get the source of exactly that version, as
+the AGPL requires. Uncommitted files never end up in it.
+
+The build checks these files, their SHA-256 hashes, the target
 architecture, and the OCI license and source labels before recording a build as
-ready to push. No manual license-copy step is needed. A failed build clears the
+ready to push. No manual copy step is needed. A failed build clears the
 previous push marker; `make push` also rejects an image from a different source
 commit or registry target.
 
-The versioned image tag contains the source commit hash. Publish that commit
-before publishing the image so recipients can obtain the corresponding source.
+The npm build of the dashboard writes `third-party-licenses.txt` with the
+license texts of all packages in the bundle.
+
+The versioned image tag contains the source commit hash.
 `make push` checks that the release tag of the build commit is in `origin`
 and stops otherwise; publish it first with `git push --follow-tags`.
 

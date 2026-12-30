@@ -48,12 +48,15 @@ readonly WARN_DAYS=7
 # docker/Dockerfile kopiert und prüft dieselben Dateien.
 readonly LICENSE_FILES=(
     LICENSE
-    LICENSE.de.txt
     LICENSING.md
     THIRD_PARTY_NOTICES.md
     plugin_api/LICENSE
     plugin_api/examples/us-example/LICENSE
 )
+
+# Quellcode des gebauten Commits. Das Dockerfile legt ihn neben das Dashboard;
+# „About“ verlinkt ihn, denn die AGPL verlangt den Quellcode genau dieser Version.
+readonly SOURCE_ARCHIVE="stockinfo-source.tgz"
 
 #------------------------------------------------------------------------------
 # Einbinden der globalen Build-Lib
@@ -253,8 +256,9 @@ verifySourceTree() {
     fi
 }
 
-# prepareConfig — Build-Eingaben prüfen. Das Dockerfile kopiert die Lizenzen
-# direkt aus dem Repository; es gibt keinen manuellen Vorbereitungsschritt.
+# prepareConfig — Build-Eingaben prüfen und das Quellarchiv erzeugen. Das
+# Dockerfile kopiert die Lizenzen direkt aus dem Repository. `git archive`
+# nimmt nur committete Dateien; lokale Konfiguration kann nicht hineingeraten.
 #
 prepareConfig() {
     local FILE
@@ -268,14 +272,37 @@ prepareConfig() {
             return 1
         fi
     done
+    git -C .. archive --format=tgz --prefix=stockinfo/ -o "${SOURCE_ARCHIVE}" "${BUILD_SOURCE_COMMIT}" || {
+        echo -e "${RED}✗ Build abgebrochen:${NC} Quellarchiv ${SOURCE_ARCHIVE} nicht erzeugt." >&2
+        echo -e "${YELLOW}Prüfen:${NC} git archive --format=tgz -o ${SOURCE_ARCHIVE} HEAD" >&2
+        return 1
+    }
 }
 
-# verifyBuiltImage — Den tatsächlich gebauten Tag und die kopierten Lizenzen
-# prüfen. Erst danach darf der Tag als pushbar gespeichert werden.
+# verifyImageFile — Datei im Image ist bytegleich mit der im Repository
+#
+#   Params:
+#     $1 - Image
+#     $2 - Datei ab Projekt-Root
+#     $3 - Pfad im Image
+#
+verifyImageFile() {
+    local -r CHECKED_IMAGE="${1:?}" FILE="${2:?}" IMAGE_PATH="${3:?}"
+    local EXPECTED ACTUAL
+    EXPECTED=$(shasum -a 256 "../${FILE}") || return 1
+    ACTUAL=$(docker run --rm --platform "${PLATFORM}" --entrypoint sha256sum "${CHECKED_IMAGE}" "${IMAGE_PATH}") || return 1
+    if [[ "${EXPECTED%% *}" != "${ACTUAL%% *}" ]]; then
+        echo -e "${RED}✗ Build-Prüfung fehlgeschlagen:${NC} Datei im Image weicht ab: ${FILE}" >&2
+        echo -e "${YELLOW}Neu bauen:${NC} make build" >&2
+        return 1
+    fi
+}
+
+# verifyBuiltImage — Den tatsächlich gebauten Tag, die kopierten Lizenzen und
+# das Quellarchiv prüfen. Erst danach darf der Tag als pushbar gespeichert werden.
 verifyBuiltImage() {
     local -r LOCAL_IMAGE="${NAMESPACE}/${NAME}:${TAG}"
-    local IMAGE_ID LATEST_ID REGISTRY_ID REGISTRY_LATEST_ID ARCH
-    local LICENSE EXPECTED ACTUAL
+    local IMAGE_ID LATEST_ID REGISTRY_ID REGISTRY_LATEST_ID ARCH LICENSE
 
     IMAGE_ID=$(docker image inspect "${LOCAL_IMAGE}" --format '{{.Id}}') || return 1
     LATEST_ID=$(docker image inspect "${NAMESPACE}/${NAME}:latest" --format '{{.Id}}') || return 1
@@ -296,7 +323,7 @@ verifyBuiltImage() {
         return 1
     fi
 
-    if [[ "$(docker image inspect "${LOCAL_IMAGE}" --format '{{index .Config.Labels "org.opencontainers.image.licenses"}}')" != "EUPL-1.2" \
+    if [[ "$(docker image inspect "${LOCAL_IMAGE}" --format '{{index .Config.Labels "org.opencontainers.image.licenses"}}')" != "AGPL-3.0-only" \
        || "$(docker image inspect "${LOCAL_IMAGE}" --format '{{index .Config.Labels "org.opencontainers.image.source"}}')" != "https://github.com/MikeMitterer/stockinfo" ]]; then
         echo -e "${RED}✗ Build-Prüfung fehlgeschlagen:${NC} Lizenz- oder Quelllabel fehlt." >&2
         echo -e "${YELLOW}Labels im Dockerfile prüfen:${NC} grep -n 'org.opencontainers' docker/Dockerfile" >&2
@@ -304,18 +331,11 @@ verifyBuiltImage() {
     fi
 
     for LICENSE in "${LICENSE_FILES[@]}"; do
-        EXPECTED=$(shasum -a 256 "../${LICENSE}") || return 1
-        EXPECTED=${EXPECTED%% *}
-        ACTUAL=$(docker run --rm --platform "${PLATFORM}" --entrypoint sha256sum "${LOCAL_IMAGE}" "/app/${LICENSE}") || return 1
-        ACTUAL=${ACTUAL%% *}
-        if [[ "${EXPECTED}" != "${ACTUAL}" ]]; then
-            echo -e "${RED}✗ Build-Prüfung fehlgeschlagen:${NC} Lizenz weicht ab: ${LICENSE}" >&2
-            echo -e "${YELLOW}Neu bauen:${NC} make build" >&2
-            return 1
-        fi
+        verifyImageFile "${LOCAL_IMAGE}" "${LICENSE}" "/app/${LICENSE}" || return 1
     done
+    verifyImageFile "${LOCAL_IMAGE}" "${SOURCE_ARCHIVE}" "/app/web/${SOURCE_ARCHIVE}" || return 1
 
-    echo -e "${GREEN}Build geprüft:${NC} ${LOCAL_IMAGE} (${ARCH}, ${IMAGE_ID}); ${#LICENSE_FILES[@]} Lizenzdokumente und OCI-Labels stimmen."
+    echo -e "${GREEN}Build geprüft:${NC} ${LOCAL_IMAGE} (${ARCH}, ${IMAGE_ID}); ${#LICENSE_FILES[@]} Lizenzdokumente, Quellarchiv und OCI-Labels stimmen."
 }
 
 # pushImage — Delegiert an die Registry-spezifische Lib-Push-Funktion (nach TARGET)

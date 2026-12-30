@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import vue from '@vitejs/plugin-vue'
+import license from 'rollup-plugin-license'
 import { defineConfig, type Plugin } from 'vite'
 
 // Die Liste steht in `api-prefixes.ts` — sie hat zwei Verbraucher, und der
@@ -45,8 +46,37 @@ function requireApiTarget(): Plugin {
   }
 }
 
+/**
+ * Legt `third-party-licenses.txt` neben das Bündel, in jeden Ausgabeordner.
+ *
+ * Die Pakete stehen dort ohne ihre Lizenztexte, die sie aber mitzugeben
+ * verlangen. Die Datei entsteht bei jedem Build aus dem, was wirklich
+ * darin ist; eine von Hand gepflegte Liste veraltete.
+ */
+function bundledLicenses(): Plugin[] {
+  let notices = ''
+  return [
+    license({
+      thirdParty: (dependencies) => {
+        notices = dependencies.map((dependency) => dependency.text()).join('\n\n---\n\n')
+      },
+    }) as Plugin,
+    {
+      name: 'emit-bundled-licenses',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'third-party-licenses.txt', source: notices })
+      },
+    },
+  ]
+}
+
 export default defineConfig({
-  plugins: [vue(), requireApiTarget()],
+  plugins: [
+    vue(),
+    requireApiTarget(),
+    bundledLicenses(),
+  ],
 
   /*
    * `exclude` verhindert das Vorbündeln. Das Paket liefert Quellen aus, und
