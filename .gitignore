@@ -27,3 +27,6 @@ dist/
 *.egg-info/
 /_tickets/
 /.worktrees/
+
+# Quellarchiv des ausgecheckten Stands, das docker/build.sh ins Image legt.
+/stockinfo-source.tgz

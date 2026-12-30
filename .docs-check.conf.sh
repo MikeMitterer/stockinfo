@@ -85,8 +85,8 @@ FORBIDDEN=(
     # Ticketnummern und Verweise ins Ticket-Board
     "/\bT-\d+[a-z]?\b/|interne Ticketgeschichte, gehört nicht in Nutzerdoku"
     "_tickets/|Ticket-Board ist intern, gehört nicht in Nutzerdoku"
-    # Alte Fassungen der EUPL-Pflichten ohne Bedingung (Mike, 2026-10-15)
-    "/if you change or redistribute|wer \S+ ändert oder weitergibt|preserve the required notices/i|EUPL-Pflichten ohne Bedingung: Satz aus dem Lizenz-Baustein verwenden"
+    # Alte Fassungen der Lizenzpflichten ohne Bedingung (Mike, 2026-10-15)
+    "/if you change or redistribute|wer \S+ ändert oder weitergibt|preserve the required notices/i|Lizenzpflichten ohne Bedingung: Satz aus dem Lizenz-Baustein verwenden"
 )
 
 # Höchstens zwei farbige Hinweisboxen je Dokument; mehr nehmen jeder
@@ -134,6 +134,8 @@ CODE_VARIABLES=(
 # wenn die App nicht neben contract/ liegt.
 INTERNAL_VARIABLES=(
     "STATIC_DIR|Ort des gebauten Dashboards im Image (/app/web); Vorgabe und docker/Dockerfile setzen denselben Wert, kein Betreiber stellt ihn ein"
+    "BASE_URL|setzt Vite beim Build selbst (import.meta.env)"
+    "DEV|setzt Vite beim Build selbst (import.meta.env)"
 )
 
 # ─── Dateien, die es geben muss ────────────────────────────────────────────────
@@ -161,8 +163,7 @@ REQUIRED=(
     "docs/README.template.md|Vorlage für den Skill docs-conventions"
 
     # Lizenz
-    "./LICENSE|EUPL 1.2, englischer Lizenztext"
-    "./LICENSE.de.txt|EUPL 1.2, amtlicher deutscher Lizenztext"
+    "./LICENSE|AGPL 3.0, amtlicher Lizenztext (nur englisch)"
     "./LICENSING.md|Anbieter- und Verbrauchererklärung"
     "./THIRD_PARTY_NOTICES.md|Hinweise zu Fremdkomponenten, liegt im Image unter /app"
 

@@ -93,13 +93,14 @@ describe('SettingsPanel', () => {
     expect(wrapper.findComponent(NTabs).props('value')).toBe('language')
   })
 
-  it('zeigt im deutschen About-Reiter Datenhinweis und deutsche Lizenz', () => {
+  it('zeigt im deutschen About-Reiter Datenhinweis, Lizenz und Quellcode', () => {
     const wrapper = mountPanel('about')
 
     expect(wrapper.find('.n-tabs-nav').text()).toContain('About')
     expect(wrapper.find('.n-tabs-nav').text()).not.toContain('Über')
     expect(wrapper.text()).toContain('Angaben können fehlen, veraltet oder fehlerhaft sein')
-    expect(wrapper.find('a[href$="/LICENSE.de.txt"]').exists()).toBe(true)
+    expect(wrapper.get('a[href$="/LICENSE"]').text()).toContain('AGPL 3.0')
+    expect(wrapper.text()).toContain('Quellcode dieser Version')
     expect(wrapper.find('a[href$="/LICENSING.md"]').exists()).toBe(true)
     expect(wrapper.find('a[href="https://www.mangolila.at/impressum/haftungsausschluss-disclaimer-finanzinhalte/"]').exists()).toBe(true)
     const address = wrapper.get('address')
@@ -123,15 +124,14 @@ describe('SettingsPanel', () => {
     })
   })
 
-  it('wechselt im offenen About-Reiter Text und Lizenzziel auf Englisch', async () => {
+  it('wechselt im offenen About-Reiter den Text auf Englisch', async () => {
     const wrapper = mountPanel('about')
 
     i18n.global.locale.value = 'en'
     await wrapper.vm.$nextTick()
 
     expect(wrapper.text()).toContain('Data may be missing, outdated or incorrect')
-    expect(wrapper.find('a[href$="/LICENSE"]').exists()).toBe(true)
-    expect(wrapper.find('a[href$="/LICENSE.de.txt"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Source code of this version')
     expect(wrapper.get('address').text()).toContain('Austria')
   })
 })

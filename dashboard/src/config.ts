@@ -14,10 +14,14 @@ export function absoluteApiUrl(path: string): string {
 /** Projekt und Anleitung für zusätzliche Plugin-Handelsplätze. */
 export const REPOSITORY_URL = 'https://github.com/MikeMitterer/stockinfo'
 export const PLUGIN_AUTHORS_URL = `${REPOSITORY_URL}/blob/master/docs/plugin-authors.md`
-export const LICENSE_URLS = {
-  de: `${REPOSITORY_URL}/blob/master/LICENSE.de.txt`,
-  en: `${REPOSITORY_URL}/blob/master/LICENSE`,
-} as const
+export const LICENSE_URL = `${REPOSITORY_URL}/blob/master/LICENSE`
+/**
+ * Quellcode genau der laufenden Version: das Archiv, das der Image-Build neben
+ * das Dashboard legt. Der Dev-Server hat keines, dort führt der Verweis zum Repo.
+ */
+export const SOURCE_URL = import.meta.env.DEV
+  ? REPOSITORY_URL
+  : `${import.meta.env.BASE_URL}stockinfo-source.tgz`
 export const LICENSING_URL = `${REPOSITORY_URL}/blob/master/LICENSING.md`
 export const FINANCIAL_CONTENT_URL = 'https://www.mangolila.at/impressum/haftungsausschluss-disclaimer-finanzinhalte/'
 export const MANGOLILA_URL = 'https://www.mangolila.at/'

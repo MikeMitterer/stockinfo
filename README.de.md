@@ -243,20 +243,26 @@ werden gelesen, ohne Zusage auf Antwort, Fehlerbehebung oder neue Funktion.
 Copyright © 2026 Michael Mitterer. **MangoLila GmbH** ist Anbieterin und
 Lizenzgeberin.
 
-StockInfo steht unter der **[EUPL 1.2](LICENSE)**, nur Version 1.2. Sie
+StockInfo steht unter der **[GNU AGPL 3.0](LICENSE)**, nur Version 3. Sie
 erlaubt private und gewerbliche Nutzung, Änderungen, Weitergabe, Verkauf und
-Hosting ohne kostenpflichtige Lizenz.
+Hosting ohne kostenpflichtige Lizenz. Wer StockInfo unverändert auf dem
+eigenen Server betreibt, hat keine Pflichten.
 
-Wer StockInfo oder eine geänderte Fassung weitergibt oder als Netzwerkdienst
-anbietet, muss die Urheber- und Lizenzhinweise erhalten, Änderungen
-kennzeichnen und den zugehörigen Quelltext nach den Copyleft-Regeln der
-Lizenz bereitstellen.
+Wer StockInfo oder eine geänderte Fassung weitergibt, muss die Urheber- und
+Lizenzhinweise erhalten, Änderungen kennzeichnen und den zugehörigen
+Quellcode unter derselben Lizenz bereitstellen. Nutzen andere eine geänderte
+Fassung über ein Netz, muss ihnen auch deren Quellcode angeboten werden.
 
-Die Gewährleistungs- und Haftungsausschlüsse der EUPL-Artikel 7 und 8 gelten
-auch gegenüber Verbrauchern, soweit das Gesetz es zulässt. Zwingende Rechte
-bleiben unberührt, darunter die Haftung für Vorsatz, grobe Fahrlässigkeit,
-Personenschäden und nach dem Produkthaftungsgesetz. Eine zusätzliche Garantie
-wird nicht übernommen.
+Eine kommerzielle Lizenz ohne diese Pflichten gibt es auf Anfrage.
+
+Die Gewährleistungs- und Haftungsausschlüsse der Abschnitte 15 und 16 der
+Lizenz gelten auch gegenüber Verbrauchern, soweit das Gesetz es zulässt.
+Zwingende Rechte bleiben unberührt, darunter die Haftung für Vorsatz, grobe
+Fahrlässigkeit, Personenschäden und nach dem Produkthaftungsgesetz. Eine
+zusätzliche Garantie wird nicht übernommen.
+
+Versionen vor 1.12.0 stehen weiter unter
+[ihrer früheren Lizenz](LICENSING.md#earlier-versions).
 
 Das unabhängige Paket [`plugin_api/`](plugin_api/) steht weiter unter
 [MIT](plugin_api/LICENSE). Komponenten Dritter behalten ihre eigenen
@@ -264,8 +270,8 @@ Lizenzen.
 
 Kontakt: **office@MangoLila.at**.
 
-Details: [LICENSE](LICENSE) · [Deutscher Lizenztext](LICENSE.de.txt) ·
-[Anbieter- und Verbrauchererklärung](LICENSING.md) · [Hinweise zu
+Details: [LICENSE](LICENSE) · [Anbieter- und
+Verbrauchererklärung](LICENSING.md) · [Hinweise zu
 Fremdkomponenten](THIRD_PARTY_NOTICES.md)
 
 [↑ Übersicht](#übersicht)

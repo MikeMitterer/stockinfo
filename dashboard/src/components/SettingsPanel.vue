@@ -10,9 +10,8 @@ import {
   type SettingsTabItem,
 } from '@mmit/ux-foundation'
 
-import { FINANCIAL_CONTENT_URL, LICENSING_URL, MANGOLILA_URL } from '../config'
+import { FINANCIAL_CONTENT_URL, LICENSE_URL, LICENSING_URL, MANGOLILA_URL, SOURCE_URL } from '../config'
 import { LOCALES, setLanguage, type LocaleKey } from '../i18n'
-import { localeSettings } from '../i18n/locales'
 import { SETTINGS_TABS } from '../composables/useHashTab'
 import type { EnvInfo, ErrorDetail, SettingsTab } from '../types'
 import BackupsPanel from './BackupsPanel.vue'
@@ -48,7 +47,8 @@ const tabs = computed<SettingsTabItem<SettingsTab>[]>(() => SETTINGS_TABS.map((k
 
 const aboutParagraphs = computed(() => [t('about.intro'), t('about.data'), t('about.use'), t('about.legal')])
 const aboutLinks = computed<AboutLink[]>(() => [
-  { label: t('about.licenseLink'), href: localeSettings(locale.value).licenseUrl },
+  { label: t('about.licenseLink'), href: LICENSE_URL },
+  { label: t('about.sourceLink'), href: SOURCE_URL },
   { label: t('about.licensingLink'), href: LICENSING_URL },
   { label: t('about.financialContentLink'), href: FINANCIAL_CONTENT_URL },
 ])

@@ -235,18 +235,25 @@ are read, but there is no promise of a reply, a fix or a new feature.
 Copyright © 2026 Michael Mitterer. **MangoLila GmbH** is the provider and
 licensor.
 
-StockInfo is licensed under the **[EUPL 1.2](LICENSE)**, version 1.2 only.
+StockInfo is licensed under the **[GNU AGPL 3.0](LICENSE)**, version 3 only.
 It permits personal and commercial use, changes, redistribution, sale and
-hosting without a paid license.
+hosting without a paid license. Running StockInfo unchanged on your own server
+creates no obligations.
 
-If you redistribute StockInfo or a changed version, or offer it as a network
-service, keep the copyright and license notices, mark your changes and
-provide the corresponding source under the license's copyleft rules.
+If you redistribute StockInfo or a changed version, keep the copyright and
+license notices, mark your changes and provide the corresponding source under
+the same license. If others use your changed version over a network, offer
+them its source as well.
 
-The warranty and liability exclusions in EUPL Articles 7 and 8 also apply to
-consumers, as far as the law permits. Mandatory rights remain unaffected,
-including liability for intent, gross negligence, personal injury and product
-liability. No additional guarantee is given.
+A commercial license without these obligations is available on request.
+
+The warranty and liability exclusions in Sections 15 and 16 of the license
+also apply to consumers, as far as the law permits. Mandatory rights remain
+unaffected, including liability for intent, gross negligence, personal injury
+and product liability. No additional guarantee is given.
+
+Versions before 1.12.0 remain under
+[their earlier license](LICENSING.md#earlier-versions).
 
 The independent [`plugin_api/`](plugin_api/) package remains under
 [MIT](plugin_api/LICENSE). Third-party components retain their own
@@ -254,8 +261,8 @@ licenses.
 
 Contact: **office@MangoLila.at**.
 
-Details: [LICENSE](LICENSE) · [German license text](LICENSE.de.txt) ·
-[Provider and consumer declaration](LICENSING.md) · [Third-party
+Details: [LICENSE](LICENSE) · [Provider and consumer
+declaration](LICENSING.md) · [Third-party
 notices](THIRD_PARTY_NOTICES.md)
 
 [↑ Contents](#contents)

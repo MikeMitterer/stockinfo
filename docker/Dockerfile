@@ -23,7 +23,7 @@ RUN npm run build
 FROM python:3.14-slim
 
 LABEL org.opencontainers.image.source="https://github.com/MikeMitterer/stockinfo" \
-    org.opencontainers.image.licenses="EUPL-1.2"
+    org.opencontainers.image.licenses="AGPL-3.0-only"
 
 # git für die justetf-scraping-Abhängigkeit (git+https), curl für den Healthcheck.
 RUN apt-get update \
@@ -43,13 +43,12 @@ RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 # pyproject.toml ist die Versions-Quelle — app/__init__.py liest sie zur Laufzeit.
 # Die Lizenz begleitet auch das ausgelieferte Image.
 COPY pyproject.toml .
-COPY LICENSE LICENSE.de.txt LICENSING.md THIRD_PARTY_NOTICES.md ./
+COPY LICENSE LICENSING.md THIRD_PARTY_NOTICES.md ./
 COPY app ./app
 
 # Alle im Repository mitgelieferten Lizenztexte müssen im fertigen Image liegen.
 # Fehlt einer im Build-Kontext, schlägt der Build an dieser Stelle fehl.
 RUN test -s /app/LICENSE \
-    && test -s /app/LICENSE.de.txt \
     && test -s /app/LICENSING.md \
     && test -s /app/THIRD_PARTY_NOTICES.md \
     && test -s /app/plugin_api/LICENSE \
@@ -62,6 +61,11 @@ COPY contract ./contract
 
 # Gebautes Dashboard aus Stage 1 — FastAPI serviert es an / (siehe STATIC_DIR).
 COPY --from=dashboard /dashboard/dist ./web
+
+# Quellcode genau dieser Version, im Dashboard unter „About“ verlinkt. Fehlt das
+# Archiv, bricht der Build hier ab: Ohne Quellcode darf das Image nicht hinaus.
+# docker/build.sh erzeugt es; ohne das Skript steht der Befehl in docs/development.md.
+COPY stockinfo-source.tgz ./web/
 
 # Swagger UI für /docs, am selben Ort wie im Repository (siehe app/docs.py),
 # samt der Lizenztexte, die das Paket mitzugeben verlangt.

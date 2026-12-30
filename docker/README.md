@@ -324,22 +324,23 @@ or a new feature.
 - [Source code and full documentation](../README.md)
 - [Release notes](../docs/release-notes.md)
 - [Changelog by release tag](../CHANGELOG.md)
-- [License: EUPL 1.2 only](../LICENSE)
+- [License: GNU AGPL 3.0, version 3 only](../LICENSE)
 
 Copyright © 2026 Michael Mitterer. **MangoLila GmbH** is the provider and licensor.
 
-StockInfo is licensed under the **[EUPL 1.2](../LICENSE)**, version 1.2
+StockInfo is licensed under the **[GNU AGPL 3.0](../LICENSE)**, version 3
 only. What it permits and requires, the consumer declaration and the contact
 are in the [License section of the README](../README.md#license).
 
-In the dashboard, **Settings → About** links to the EUPL in the selected UI
-language and to the consumer declaration.
+**Source code of the running version:** The image contains it at
+`/app/web/stockinfo-source.tgz`. In the dashboard, **Settings → About** offers
+it as a download, next to the license and the consumer declaration.
 
-The image includes `/app/LICENSE`, `/app/LICENSE.de.txt`, `/app/LICENSING.md`,
-the [third-party notices](../THIRD_PARTY_NOTICES.md) at
-`/app/THIRD_PARTY_NOTICES.md`, and the MIT licenses of the plugin API at
-`/app/plugin_api/LICENSE` and
-`/app/plugin_api/examples/us-example/LICENSE`. Image tags identify the source
-commit in the [source repository](https://github.com/MikeMitterer/stockinfo).
+The image also includes `/app/LICENSE`, `/app/LICENSING.md`, the
+[third-party notices](../THIRD_PARTY_NOTICES.md) at
+`/app/THIRD_PARTY_NOTICES.md`, the licenses of the packages in the dashboard
+at `/app/web/third-party-licenses.txt`, and the MIT licenses of the plugin API
+at `/app/plugin_api/LICENSE` and
+`/app/plugin_api/examples/us-example/LICENSE`.
 
 [↑ Contents](#contents)

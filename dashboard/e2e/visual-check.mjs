@@ -106,6 +106,9 @@ function buildDashboard() {
     stdio: 'inherit',
   })
   check(result.status === 0, 'Dashboard-Build gescheitert')
+  // Wie docker/build.sh und das Dockerfile: Das Quellarchiv liegt neben dem Dashboard.
+  const archive = spawnSync('git', ['archive', '--format=tgz', '--prefix=stockinfo/', '-o', join(dist, 'stockinfo-source.tgz'), 'HEAD'], { cwd: ROOT, stdio: 'inherit' })
+  check(archive.status === 0, 'Quellarchiv nicht erzeugt')
   return dist
 }
 
@@ -1482,8 +1485,20 @@ try {
     await ctx.shot(page, 'about')
     const about = page.locator('.ux-about')
     const targets = await about.getByRole('link').evaluateAll((links) => links.map((link) => link.href))
-    for (const [index, ending] of ['/LICENSE', '/LICENSING.md', '/haftungsausschluss-disclaimer-finanzinhalte/', 'www.mangolila.at/'].entries()) {
+    for (const [index, ending] of ['/LICENSE', `${state.server.base}/stockinfo-source.tgz`, '/LICENSING.md', '/haftungsausschluss-disclaimer-finanzinhalte/', 'www.mangolila.at/'].entries()) {
       check(targets[index]?.endsWith(ending), `„About“: Verweis ${index + 1} führt nach ${targets[index]} statt auf ${ending}`)
+    }
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      about.getByRole('link', { name: 'Source code of this version' }).click(),
+    ])
+    const listing = spawnSync('tar', ['-tzf', await download.path()], { encoding: 'utf-8' }).stdout.split('\n')
+    for (const file of ['LICENSE', 'pyproject.toml', 'app/main.py', 'dashboard/package.json', 'docker/Dockerfile']) {
+      check(listing.includes(`stockinfo/${file}`), `Quellarchiv enthält ${file} nicht`)
+    }
+    const bundled = await (await fetch(`${state.server.base}/third-party-licenses.txt`)).text()
+    for (const name of ['@vue/runtime-core', 'naive-ui', 'chart.js', '@mmit/ux-foundation']) {
+      check(new RegExp(`^Name: ${name}$`, 'm').test(bundled), `Lizenzhinweise des Bündels nennen ${name} nicht`)
     }
     check((await about.locator('address').innerText()).includes('6363 Westendorf'), '„About“ nennt die Anschrift nicht')
     // Geladen und passend zum Theme: Ein falscher Pfad zeigte nur eine leere Fläche.

@@ -1,16 +1,13 @@
 import { dateDeDE, dateEnUS, deDE, enUS, type NDateLocale, type NLocale } from 'naive-ui'
 
-import { LICENSE_URLS } from '../config'
 import { FALLBACK_LOCALE, type LocaleKey } from './index'
 
-/** Was eine Sprache außer ihrem Katalog braucht: Locales der Bibliotheken und Verweise. */
+/** Was eine Sprache außer ihrem Katalog braucht: die Locales der Bibliotheken. */
 export interface LocaleSettings {
   /** Eingebaute Beschriftungen von Naive UI („Bestätigen“, „Abbrechen“). */
   naive: NLocale
   /** Datums- und Kalenderbeschriftungen von Naive UI. */
   naiveDate: NDateLocale
-  /** Lizenztext in dieser Sprache. */
-  licenseUrl: string
 }
 
 /**
@@ -21,8 +18,8 @@ export interface LocaleSettings {
  * hier; `satisfies` lässt keinen fehlen.
  */
 const SETTINGS = {
-  de: { naive: deDE, naiveDate: dateDeDE, licenseUrl: LICENSE_URLS.de },
-  en: { naive: enUS, naiveDate: dateEnUS, licenseUrl: LICENSE_URLS.en },
+  de: { naive: deDE, naiveDate: dateDeDE },
+  en: { naive: enUS, naiveDate: dateEnUS },
 } satisfies Record<LocaleKey, LocaleSettings>
 
 /**
