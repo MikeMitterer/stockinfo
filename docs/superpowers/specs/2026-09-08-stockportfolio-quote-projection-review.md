@@ -40,10 +40,10 @@ untersuchten API-Client nicht vorhanden.
 
 ## Was StockInfo schon auflöst
 
-[QuoteResponse](../app/models.py) führt die bekannten Kennzahlen weiterhin
-auf oberster Ebene. [CachedQuoteService](../app/services/quote_cache.py)
+[QuoteResponse](../../../app/models.py) führt die bekannten Kennzahlen weiterhin
+auf oberster Ebene. [CachedQuoteService](../../../app/services/quote_cache.py)
 übernimmt wirksame Werte und die dynamischen `details` aus dem Speicher.
-[merge_value](../app/details.py) entscheidet bereits: Quellenwert vor manueller
+[merge_value](../../../app/details.py) entscheidet bereits: Quellenwert vor manueller
 Eingabe; `0` und `false` sind echte Werte, keine Lücken.
 
 Ein Detail enthält mit `value` deshalb bereits den ausgewählten Wert.

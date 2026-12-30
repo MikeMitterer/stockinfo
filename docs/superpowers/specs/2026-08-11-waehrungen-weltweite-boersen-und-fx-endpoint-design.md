@@ -7,7 +7,7 @@
 
 StockInfo für Konsumenten außerhalb des Euroraums brauchbar machen, ohne das
 Datenmodell zu verkomplizieren. Zwei unabhängige Stufen (aus der Konsumenten-Anfrage
-`docs/stockinfo-currency-request.md`, Rebalancing-App *StockPortfolio*):
+[Währungen](2026-08-11-stockinfo-currency-request.md), Rebalancing-App *StockPortfolio*):
 
 - **Stufe 1 — weltweite, konfigurierbare Default-Börse.** Jede StockInfo-Instanz wird
   auf ihre Region konfiguriert (Xetra/EUR, TSX/CAD, NYSE/USD, Tokio/JPY …). Die
