@@ -38,10 +38,8 @@ LINKS_ONLY=(
     "AGENTS.md"
     "CLAUDE.md"
 )
-# Die Arbeitsdokumente unter docs/ (stockinfo-currency-request.md,
-# stockportfolio-quote-projection-review.md, markdown-styles/) stehen
-# bewusst nicht hier: Der Ordner "docs" in DOCS geht vor, und sie bestehen
-# die volle Prüfung.
+# docs/markdown-styles/ steht bewusst nicht hier: Der Ordner "docs" in DOCS
+# geht vor, und die Dateien bestehen die volle Prüfung.
 
 # Datierte Entwürfe und Pläne dürfen interne Angaben enthalten und
 # beschreiben teils verworfene Stände. Die erzeugte Docker-Hub-Vorschau ist

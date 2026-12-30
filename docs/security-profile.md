@@ -35,12 +35,11 @@ dort keine Zusage.
   verdrängt die älteste (`app/services/backup.py`, `app/routers/backups.py`).
 - **Quellenkonfiguration:** `sources.yaml` im Daten-Volume, mit Ketten,
   Reihenfolgen und je Quelle einem Abschnitt unter `providers`. Ein Wert dort
-  wird im Klartext angenommen: `_resolve` ersetzt nur einen Wert der Form
-  `${NAME}` und gibt jeden anderen Text unverändert weiter
-  (`app/sources_config.py:146-161`). Dass Schlüssel nur als Verweis wie
-  `${OPENFIGI_API_KEY}` dort stehen, damit man die Datei weitergeben kann, ist
-  eine Konvention aus dem Modulkopf (`app/sources_config.py:12-15`), keine
-  Prüfung.
+  wird im Klartext angenommen: `_resolve` in `app/sources_config.py` ersetzt
+  nur einen Wert der Form `${NAME}` und gibt jeden anderen Text unverändert
+  weiter. Dass Schlüssel nur als Verweis wie `${OPENFIGI_API_KEY}` dort
+  stehen, damit man die Datei weitergeben kann, ist eine Konvention aus dem
+  Docstring dieses Moduls, keine Prüfung.
 - **Offen:** ob ein Schlüssel im Klartext in `sources.yaml` abgewiesen werden
   soll.
 - **Plugin-Pakete:** `data/plugin-env/<hash>/` (`app/plugin_env.py`).
@@ -64,17 +63,22 @@ dort keine Zusage.
   ihren Abschnitt (`source_overview` in `app/services/diagnostics.py`, `SourceEntry` in
   `app/models.py`).
 - **Logs:** Kein Log-Aufruf der App übergibt Header, Schlüssel oder den
-  Inhalt eines `providers`-Abschnitts direkt. Aus der
-  Konfiguration erscheinen nur `database_path`, `strict_exchange` und die
-  Namen von Rollen und Abschnitten (`sources_config_loaded`,
-  `app/sources_config.py:265`). Der OpenFIGI-Schlüssel geht im Header
-  `X-OPENFIGI-APIKEY` hinaus, nicht in der URL
-  (`app/providers/openfigi_provider.py:148-150`). Tracebacks enthalten keine
-  lokalen Variablen: structlog läuft unkonfiguriert, `rich` ist nicht
-  installiert.
+  Inhalt eines `providers`-Abschnitts direkt. Aus der Konfiguration
+  erscheinen `database_path`, `strict_exchange` und aus `sources.yaml` der
+  Pfad der Datei, der Profilname, die Namen von Rollen und Abschnitten
+  (`load_sources_config` in `app/sources_config.py`) sowie abgewiesene
+  Einträge unter `plugins.packages` im Wortlaut (`_packages_from`). Steht in
+  einem solchen Eintrag eine URL mit Zugangsdaten, landen sie im Log.
+- **OpenFIGI-Schlüssel unterwegs:** Er geht im Header `X-OPENFIGI-APIKEY`
+  hinaus, nicht in der URL (`map_isin` in
+  `app/providers/openfigi_provider.py`).
+- **Tracebacks** enthalten keine lokalen Variablen. `app/main.py` stellt
+  structlog dafür auf `plain_traceback` ein. Ohne diese Zeile würde structlog
+  sie über `rich` ausgeben, sobald das Paket installiert ist; in der
+  Entwicklungsumgebung bringt `pip-audit` es mit.
 - **Lücke bei den Logs:** Mehrere Aufrufe übernehmen den Text einer Ausnahme
-  wörtlich (`error=str(exc)` und ähnliche), darunter `source_raised` im
-  Plugin-Guard (`app/plugin_guard.py:240-244`). Schreibt eine Quelle oder ein
+  wörtlich (`error=str(exc)`, `error_text`), darunter `source_raised` in
+  `GuardedSource` (`app/plugin_guard.py`). Schreibt eine Quelle oder ein
   Plugin seinen Schlüssel in eine Ausnahme, steht er im Log.
 - **Offen:** ob Logs Schlüssel aktiv herausfiltern sollen, statt sich darauf
   zu verlassen, dass keiner hineingeschrieben wird.
@@ -87,13 +91,12 @@ dort keine Zusage.
   Rate-Limit.
 - **Welcher Wert welche Quelle erreicht:** Jede Quelle bekommt nur ihren
   eigenen Abschnitt unter `providers`, nicht die Einstellungen der App und
-  nicht die Abschnitte der anderen (`config_for`,
-  `app/sources_config.py:93-111`). Ein `${NAME}` darin löst gegen alle
+  nicht die Abschnitte der anderen (`config_for` in
+  `app/sources_config.py`). Ein `${NAME}` darin löst gegen alle
   Text-Einstellungen aus `Settings` und gegen die gesamte Prozessumgebung auf;
-  ein echter Umgebungseintrag gewinnt (`environment_from`,
-  `app/sources_config.py:114-143`). Die eingebaute OpenFIGI-Quelle nimmt
-  ohne eigenen `api_key` den Schlüssel aus den Einstellungen
-  (`app/sources_registry.py:135-138`).
+  ein echter Umgebungseintrag gewinnt (`environment_from` im selben Modul). Die
+  eingebaute OpenFIGI-Quelle nimmt ohne eigenen `api_key` den Schlüssel aus den
+  Einstellungen (`_openfigi` in `app/sources_registry.py`).
 - **Folge:** Eine `sources.yaml`, die jemand übernimmt, etwa aus einem Issue,
   kann über `${NAME}` jede Umgebungsvariable des Prozesses in den Abschnitt
   einer Quelle oder eines Plugins leiten.
@@ -161,8 +164,8 @@ dort keine Zusage.
   App vertraut dem Inhalt. `${NAME}` ist die einzige Ersetzung, keine
   Vorlagensprache, darf aber jede Umgebungsvariable nennen (siehe
   [Geheimnisse](#geheimnisse)). Paketnamen unter `plugins.packages` müssen die
-  Form `name==version` haben (`_PIN`, `app/sources_config.py:190`), sonst
-  werden sie abgewiesen.
+  Form `name==version` haben (`_packages_from` in `app/sources_config.py`),
+  sonst werden sie abgewiesen.
 - **`GET /quote` legt an:** Ein unbekanntes Instrument, das eine Quelle
   auflösen kann, wird dabei gespeichert.
 - **Seite `/docs`:** Skript, Stil und Symbol liefert StockInfo selbst aus
