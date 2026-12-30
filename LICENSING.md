@@ -19,6 +19,7 @@ The independent [plugin API](plugin_api/LICENSE) and its
 - [License text and source](#license-text-and-source)
 - [Earlier versions](#earlier-versions)
 - [Use, changes and redistribution](#use-changes-and-redistribution)
+- [Plugins](#plugins)
 - [Commercial license](#commercial-license)
 - [Contributions](#contributions)
 - [Third-party components](#third-party-components)
@@ -71,6 +72,22 @@ image, so the link in the dashboard covers your changes too.
 
 The license grants no rights to names or trademarks. The full license text
 governs.
+
+[↑ Contents](#contents)
+
+## Plugins
+
+**A plugin may have any license,** including a closed-source one, if it uses
+StockInfo only through the [plugin API](plugin_api/).
+
+This is an additional permission under Section 7 of the AGPL 3.0: You may
+combine StockInfo with such plugins, run the combination, offer it over a
+network and redistribute it. The AGPL then does not require you to license the
+plugins under the AGPL or to provide their source.
+
+The permission covers the plugins only. StockInfo itself, changed or
+unchanged, remains under the AGPL 3.0. A plugin that contains or imports code
+from StockInfo outside the plugin API is not covered.
 
 [↑ Contents](#contents)
 

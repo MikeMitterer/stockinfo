@@ -17,6 +17,10 @@ A complete, installable example accompanies this text:
 short enough to read in one sitting and is built, installed and exercised the
 way this guide describes.
 
+**You choose the license of your plugin.** StockInfo is under the AGPL, but it
+[permits plugins under any license](../LICENSING.md#plugins) that use it only
+through the plugin API.
+
 ## Contents
 
 - [1. The mental model](#1-the-mental-model)

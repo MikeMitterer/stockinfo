@@ -236,6 +236,9 @@ Ab hier ist die Anleitung **englisch** und steht in
 Pflichtfelder, die vier Arten „nein" zu sagen, das kleinste installierbare
 Paket, das geerbte Testkit und die Stolperstellen.
 
+Die Lizenz eines Plugins bestimmt sein Autor, solange es StockInfo nur über die
+Plugin-API nutzt ([Lizenzerklärung](../LICENSING.md#plugins)).
+
 Sie ist englisch, weil ihre Leser es sind — ein Plugin für den brasilianischen
 oder japanischen Markt schreibt niemand, der dieses Repository auf Deutsch
 liest. Und sie steht **einmal**: Zwei Anleitungen zu derselben Sache laufen
