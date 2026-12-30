@@ -256,7 +256,7 @@ Versions before 1.12.0 remain under
 [their earlier license](LICENSING.md#earlier-versions).
 
 The independent [`plugin_api/`](plugin_api/) package remains under
-[MIT](plugin_api/LICENSE). Third-party components retain their own
+[Apache 2.0](plugin_api/LICENSE). Third-party components retain their own
 licenses.
 
 Contact: **office@MangoLila.at**.
