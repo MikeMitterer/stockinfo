@@ -101,9 +101,9 @@ example to ship StockInfo as part of a closed-source product. Write to
 
 ## Contributions
 
-Code from others is accepted only after a written agreement about the rights to
-it. Without that agreement, a commercial license could no longer be offered for
-the whole of StockInfo.
+Contributions from others are accepted only after a written agreement with
+MangoLila GmbH. The agreement allows publishing the contribution under the
+AGPL 3.0 and under a commercial license. Contributors keep their copyright.
 
 Reports of problems and suggestions need no agreement.
 
