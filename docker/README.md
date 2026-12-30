@@ -339,8 +339,8 @@ it as a download, next to the license and the consumer declaration.
 The image also includes `/app/LICENSE`, `/app/LICENSING.md`, the
 [third-party notices](../THIRD_PARTY_NOTICES.md) at
 `/app/THIRD_PARTY_NOTICES.md`, the licenses of the packages in the dashboard
-at `/app/web/third-party-licenses.txt`, and the MIT licenses of the plugin API
-at `/app/plugin_api/LICENSE` and
+at `/app/web/third-party-licenses.txt`, and the Apache 2.0
+licenses of the plugin API and its example at `/app/plugin_api/LICENSE` and
 `/app/plugin_api/examples/us-example/LICENSE`.
 
 [↑ Contents](#contents)

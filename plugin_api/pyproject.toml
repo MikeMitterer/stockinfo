@@ -9,7 +9,7 @@ name = "stockinfo-plugin-api"
 # Stabilitätszusage für externe Autoren hat sich noch nicht bewährt.
 version = "0.6.0"
 description = "Vertrag für StockInfo-Datenquellen-Plugins"
-license = "MIT"
+license = "Apache-2.0"
 requires-python = ">=3.14"
 # PyYAML traegt das Beispiel-Plugin `yaml-file`. Ein Paket, das eine
 # Bibliothek benutzt und nicht nennt, ist bei einer Fremdinstallation

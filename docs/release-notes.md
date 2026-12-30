@@ -40,9 +40,8 @@ Curated summaries of selected releases. Every tagged change is in the
 ## What's new in 1.0.0
 
 - Version 1.0.0 introduced AGPL-3.0-or-later for the application and offered
-  separate commercial terms. This is historical; the current license is
-  [AGPL 3.0, version 3 only](../LICENSING.md). The independent plugin API remains
-  under [MIT](../plugin_api/LICENSE).
+  separate commercial terms; the independent plugin API was under MIT. This is
+  historical; [LICENSING.md](../LICENSING.md) names the current licenses.
 - `make build` includes and checks the license texts in the Docker image.
   `make push` accepts only the checked image from the current source commit.
 - The Docker source-profile command writes to the named volume used by

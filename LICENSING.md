@@ -12,7 +12,8 @@ MangoLila GmbH licenses StockInfo's own application code and accompanying
 materials under the AGPL 3.0. Michael Mitterer retains authorship and copyright.
 
 The independent [plugin API](plugin_api/LICENSE) and its
-[example plugin](plugin_api/examples/us-example/LICENSE) remain under MIT.
+[example plugin](plugin_api/examples/us-example/LICENSE) are licensed under the
+**Apache License 2.0** (SPDX: `Apache-2.0`).
 
 ## Contents
 
@@ -52,6 +53,9 @@ published remain under the license they were published with:
 | 1.2.0 to 1.11.0 | European Union Public Licence 1.2 (`EUPL-1.2`) |
 | 1.0.0 and 1.1.0 | GNU AGPL 3.0 or later (`AGPL-3.0-or-later`) |
 | 0.6.0 | MIT |
+
+The plugin API and its example plugin were under MIT up to StockInfo 1.11.0
+(plugin API 0.4.0). These versions remain under MIT.
 
 [↑ Contents](#contents)
 

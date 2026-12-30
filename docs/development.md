@@ -390,8 +390,8 @@ TARGET=ghcr make push        # push to the same target used for the build
 `make build` copies the [AGPL license](../LICENSE), the
 [licensing and provider declaration](../LICENSING.md), the
 [third-party notices](../THIRD_PARTY_NOTICES.md), the
-[`plugin_api` MIT license](../plugin_api/LICENSE), and the example plugin's MIT
-license into the image.
+[Apache license of `plugin_api`](../plugin_api/LICENSE), and the example
+plugin's Apache license into the image.
 
 It also packs the source of the build commit into `stockinfo-source.tgz` with
 `git archive`. The dashboard offers this file under **Settings → About**, so
