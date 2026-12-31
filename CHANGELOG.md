@@ -2,6 +2,69 @@
 
 Generated from release tags and Conventional Commits.
 
+## v1.12.0+261231.1024.6368b — 2026-12-31
+
+StockInfo is now licensed under AGPL 3.0, the plugin API under Apache 2.0; indices such as MSCI World and a help page to build their symbols; country and sector weights of ETFs; assets grouped by type with price history and details below each asset; past exchange rates via GET /fx/history; requests from foreign websites and unknown hostnames are rejected
+
+### Features
+
+- Indizes wie MSCI World und MSCI ACWI aufnehmen (T-173) (`38a4e16`)
+- Länder- und Sektorgewichtung von ETFs (T-98) (`6002a1c`)
+- Hilfeseite für Indizes mit Kürzel-Baukasten (T-175) (`dbfc85a`)
+- Hilfeseite zeigt zuerst Indizes mit langer Kursreihe (T-178) (`d7ad3fe`)
+- Einstellungen ohne Seitenüberschrift (T-179) (`cc6dbec`)
+- Assets nach Typ gruppiert, Gruppen einklappbar (T-180) (`2b780e8`)
+- frühere Wechselkurse über GET /fx/history (T-181) (`9d11e36`)
+- Kursverlauf und Zusatzinfos als Reiter unter dem Asset (T-182) (`3713598`)
+- Kursverlauf mit gerader Linie und markiertem letztem Kurs (T-183) (`3c6651c`)
+- StockInfo steht unter der AGPL 3.0 (T-197) (`ff28309`)
+- Plugin-API steht unter der Apache License 2.0 (T-198) (`09eb97a`)
+
+### Fixes
+
+- Datenbankvergleich nimmt die Dateiquelle aus dem eigenen Archiv (T-173) (`b52353a`)
+- Leerzustand der Gewichtung nennt den Weg zur Abfrage (T-98) (`b822d0e`)
+- Von Hand eingegebene MSCI-Nummer wird erkannt (T-175) (`db422ab`)
+- SMI aufnehmen und Symbolwege ohne Serverfehler ablehnen (T-176) (`f4ba7c7`)
+- Kursverlauf bleibt bei mittlerer Fensterbreite im Bild (T-182) (`c9accdb`)
+- Tracebacks ohne lokale Variablen, Dev-Server gibt nur das Dashboard heraus (T-185) (`0cadf7e`)
+- abgelehnte Assets hinterlassen keine Zusatzinfos (T-186) (`5a5ec48`)
+- Grenzen eigener Werte und nicht geführte Gattung auf jedem Weg gleich (T-187) (`8ce8bab`)
+- fehlende Fehlermeldungen und falsch gezeigte Werte (T-188) (`1668436`)
+- Grund eines gescheiterten Betriebsstarts nennen (T-188) (`8dacf5e`)
+- Abbrüche des Quellenprofils nennen Grund und nächsten Befehl (T-191) (`72264a5`)
+- Fremde Webseiten und unbekannte Hostnamen abweisen (T-193) (`9fd87e9`)
+- Fehlertexte von Quellen bleiben im Log (T-194) (`000992b`)
+- API-Dokumentation lädt nichts mehr von fremden Servern (T-195) (`59b662c`)
+- Ausfall einer Fondsdatenquelle bricht die Kursabfrage nicht ab (T-196) (`cadf8e1`)
+
+### Other changes
+
+- Doppelte Regeln zusammengeführt (T-189) (`4309af0`)
+- Datenumzug aus db.py lösen, ungenutzte Pflichtangaben entfernen (T-192) (`c16d645`)
+
+### Documentation
+
+- Swagger-Bild und Unraid-Anleitung nach Prüfung quittiert (T-173) (`022dfb6`)
+- Vorrang eigener Gewichtungen in den READMEs (T-98) (`2c13183`)
+- Bilder und READMEs nach Prüfung quittiert (T-98) (`ec3b8e1`)
+- Bilder und Anleitungen nach Prüfung quittiert (T-175) (`f210be3`)
+- Dashboardbilder nach Prüfung quittiert (T-175) (`75f1dd1`)
+- Swagger-Bild nach Prüfung quittiert (T-176) (`e28321b`)
+- Dashboardbilder und docker/README nach Prüfung quittiert (T-178) (`e55192d`)
+- Dashboardbilder nach Prüfung quittiert (T-179) (`0102c27`)
+- drei Hinweise der Doku-Prüfung quittiert (T-182) (`d43c043`)
+- Screenshots nach der Breitenkorrektur quittiert (T-182) (`b061855`)
+- Bild des Detailbereichs quittiert, zeigt keinen Kursverlauf (T-183) (`bcff5bf`)
+- Bild der API-Doku und Unraid-Anleitung quittiert, beide ohne betroffene Aussage (T-184) (`bc741dc`)
+- Bilder und README gegen T-188 geprüft, nichts zu ändern (`2365b6f`)
+- Hinweise zu Screenshots und README geprüft (T-193) (`98f6100`)
+- Hinweise der Doku-Prüfung nach T-194 quittiert (`5b0e621`)
+- Quittungen auf den zusammengeführten Stand gebracht (T-194) (`9c9c592`)
+- Plugins dürfen unter jeder Lizenz stehen (T-197) (`6b840b3`)
+- Regel für Beiträge wie in StockPortfolio (T-197) (`e376db6`)
+- Sicherheitsprofil berichtigt, alte Arbeitspapiere verschoben (T-200) (`177ab2e`)
+
 ## v1.11.0+261226.1828.fed273 — 2026-12-26
 
 Node 26 as minimum version and in the Docker image; audit fixes for the dev tooling
